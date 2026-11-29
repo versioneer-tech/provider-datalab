@@ -640,7 +640,7 @@ def main():
         # Only this test assigns a vcluster role to the workspace account.
         set_workspace_roles([role])
         try:
-            scope = LAB + (":interactive" if role.endswith("_cluster-admin") else ":" + role.replace("_", "."))
+            scope = LAB + (":interactive" if role.endswith("_cluster-admin") else ":" + role)
             value = token(LAB, next((Path("/oauth") / key).read_text().strip()
                                    for key in ("clientSecret", "client_secret")
                                    if (Path("/oauth") / key).is_file()), scope=scope)
