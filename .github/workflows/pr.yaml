@@ -72,7 +72,7 @@ jobs:
 
       - name: Run file and documentation checks
         run: |
-          python3 scripts/install-tools.py actionlint gitleaks
+          python3 scripts/install-tools.py actionlint gitleaks crdoc
           bash tests/checks.bash
 
       - name: Retain file security reports

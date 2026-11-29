@@ -1,0 +1,31 @@
+# Copyright 2026, EOX (https://eox.at) and Versioneer (https://versioneer.at)
+# SPDX-License-Identifier: Apache-2.0
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: data-s3-runtime
+  namespace: ${runtime_namespace}
+data:
+  resolve-profile.sh: |
+    #!/bin/sh
+    set -eu
+    # Accepted IDs cannot contain JSON escapes or paths.
+    key=$(sed -n 's/.*"user"[[:space:]]*:[[:space:]]*"\([a-z0-9_.-]*\)".*/\1/p')
+    case "$key" in ''|*[!a-z0-9_.-]*) exit 1;; esac
+    test "${#key}" -le 160
+    cat "${1:?Supply the profile directory}/$key.json"
+  start-gateway.sh: |
+    #!/bin/sh
+    set -eu
+    # Watch only policy files. Graceful reload keeps active transfers on old workers.
+    (
+      previous=$(cksum /etc/datalab/s3-profiles/authorization.conf)
+      while sleep 2; do
+        current=$(cksum /etc/datalab/s3-profiles/authorization.conf) || continue
+        if [ "$current" != "$previous" ] && nginx -t; then
+          if nginx -s reload; then previous=$current; fi
+        fi
+      done
+    ) &
+    exec nginx -g 'daemon off;'

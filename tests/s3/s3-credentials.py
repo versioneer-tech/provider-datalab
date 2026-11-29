@@ -16,7 +16,7 @@ import urllib.parse
 import urllib.request
 
 
-def credentials(tenant, issuer, secret):
+def credentials(tenant, issuer, secret, export=None):
     started = time.time()
     request = urllib.request.Request(
         issuer.rstrip("/") + "/protocol/openid-connect/token",
@@ -24,7 +24,7 @@ def credentials(tenant, issuer, secret):
             "grant_type": "client_credentials",
             "client_id": tenant,
             "client_secret": secret,
-            "scope": "openid",
+            "scope": f"openid {tenant}:s3_{export or 'all'}",
         }).encode(),
         headers={"Content-Type": "application/x-www-form-urlencoded"},
     )
@@ -33,10 +33,11 @@ def credentials(tenant, issuer, secret):
     expiry = started + float(token["expires_in"])
     if not token["access_token"] or not math.isfinite(expiry) or expiry <= time.time():
         raise ValueError("Invalid token response")
+    access_key = f"{tenant}.s3.{export or 'all'}"
     return {
         "Version": 1,
-        "AccessKeyId": tenant,
-        "SecretAccessKey": tenant,
+        "AccessKeyId": access_key,
+        "SecretAccessKey": access_key,
         "SessionToken": token["access_token"],
         "Expiration": datetime.datetime.fromtimestamp(expiry, datetime.timezone.utc).isoformat(),
     }
@@ -46,12 +47,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tenant", required=True)
     parser.add_argument("--issuer", required=True)
+    parser.add_argument("--export", help="Configured export name. Defaults to all, which must be declared.")
     args = parser.parse_args()
     secret = os.environ.get("CLIENT_SECRET")
     if not secret:
         parser.error("Set CLIENT_SECRET to the OAuth client secret.")
     try:
-        output = credentials(args.tenant, args.issuer, secret)
+        output = credentials(args.tenant, args.issuer, secret, args.export)
     except urllib.error.HTTPError as error:
         print(f"IAM token request failed (HTTP {error.code}). Check CLIENT_SECRET and client settings.", file=sys.stderr)
         return 1

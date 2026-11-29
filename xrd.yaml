@@ -89,6 +89,44 @@ spec:
                     x-kubernetes-validations:
                     - rule: 'has(self.restoreFrom) == has(oldSelf.restoreFrom) && (!has(self.restoreFrom) || self.restoreFrom == oldSelf.restoreFrom)'
                       message: A volume restore source cannot change after creation.
+                s3:
+                  type: object
+                  description: Read-only virtual S3 exports. Each export has a separate optional OAuth scope. Without exports, no S3 server is created.
+                  properties:
+                    exports:
+                      type: object
+                      default: {}
+                      maxProperties: 20
+                      x-kubernetes-validations:
+                      - rule: 'self.all(k, size(k) >= 3 && size(k) <= 40 && k.matches("^[a-z][a-z0-9-]*[a-z0-9]$"))'
+                        message: Export names must use 3-40 lowercase letters, digits, or hyphens.
+                      additionalProperties:
+                        type: object
+                        required: [source]
+                        x-kubernetes-validations:
+                        - rule: self.source == oldSelf.source
+                          message: An export source cannot change. Add a new export name for a different source.
+                        properties:
+                          source:
+                            type: object
+                            required: [bucket]
+                            properties:
+                              bucket:
+                                type: string
+                                minLength: 3
+                                maxLength: 63
+                                pattern: '^[a-z0-9][a-z0-9.-]*[a-z0-9]$'
+                                x-kubernetes-validations:
+                                - rule: '!self.contains("..") && !self.matches("^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$")'
+                                  message: Select an S3 bucket name, without consecutive dots or an IP address.
+                              prefix:
+                                type: string
+                                default: ''
+                                maxLength: 1024
+                                pattern: '^([^\\\x00-\x1f\x7f]*)$'
+                                x-kubernetes-validations:
+                                - rule: 'self == "" || (!self.startsWith("/") && self.endsWith("/") && !self.contains("//") && self.split("/").all(p, p != "." && p != ".."))'
+                                  message: Use an empty prefix or a relative path ending in /, without empty or dot segments.
                 vclusters:
                   type: object
                   default: {}
@@ -310,6 +348,34 @@ spec:
                             type: string
                             format: date-time
                             description: Creation time of the latest ready snapshot. Absent until a snapshot is ready.
+                s3:
+                  type: object
+                  description: Proxy endpoint and token profiles. Readiness does not grant caller access.
+                  required: [ready, profiles]
+                  properties:
+                    endpoint:
+                      type: string
+                    ready:
+                      type: boolean
+                    profiles:
+                      type: array
+                      x-kubernetes-list-type: atomic
+                      items:
+                        type: object
+                        required: [name, role, scope, accessKeyId, ready]
+                        properties:
+                          name:
+                            type: string
+                          role:
+                            type: string
+                          scope:
+                            type: string
+                          accessKeyId:
+                            type: string
+                          bucket:
+                            type: string
+                          ready:
+                            type: boolean
                 oauth2:
                   type: array
                   description: OAuth2 discovery by client ID. Contains metadata and Secret references only.

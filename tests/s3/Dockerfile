@@ -6,4 +6,5 @@ COPY tests/s3/requirements.txt /test/requirements.txt
 RUN pip install --no-cache-dir --only-binary=:all: --require-hashes -r /test/requirements.txt
 COPY tests/s3/s3-credentials.py /test/s3-credentials.py
 COPY tests/s3/e2e.py /test/e2e.py
+COPY tests/s3/exports.py /test/exports.py
 CMD ["sleep", "infinity"]

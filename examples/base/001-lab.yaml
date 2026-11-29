@@ -8,3 +8,13 @@ metadata:
 spec:
   users:
   - joe
+  s3:
+    exports:
+      all:
+        source:
+          bucket: satellite-data
+          prefix: ""
+      project-a:
+        source:
+          bucket: satellite-data
+          prefix: processed/2026/region-a/

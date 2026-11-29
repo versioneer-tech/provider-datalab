@@ -281,7 +281,8 @@ Enable either `ingress.enabled` or `httpRoute.enabled` for public service
 access. Using both stops reconciliation. On each Datalab's
 hostname, `/v2/` serves the registry and other paths serve Data. Virtual API
 routes use their instance path, such as `/.vc0`. With `httpRoute.enableS3`,
-requests signed by S3 clients use the read-only S3 service on the same host.
+requests signed by S3 clients use the read-only S3 service on the same host
+when the Datalab declares exports in `spec.s3.exports`.
 
 With neither exposure method enabled, use port-forwarding to the Data
 Service. The registry is available only inside the cluster.
@@ -414,7 +415,7 @@ to containers without the corresponding resource settings.
 | `ingress.secret` | Empty | TLS Secret; must be set for Data Ingress. |
 | `ingress.annotations` | `{}` | Annotations on service Ingress objects. |
 | `httpRoute.enabled` | `false` | Public Data and registry Gateway routes. |
-| `httpRoute.enableS3` | `false` | Read-only S3 endpoint; requires `httpRoute.enabled`. |
+| `httpRoute.enableS3` | `false` | Permit the read-only S3 endpoint; requires `httpRoute.enabled`, Data, and explicit `spec.s3.exports`. |
 | `httpRoute.parentName` | Not set | Gateway name; required when Gateway exposure is enabled. |
 | `httpRoute.parentNamespace` | Not set | Gateway namespace; required when Gateway exposure is enabled. |
 | `httpRoute.sectionName` | Not set | HTTPS listener; required when Gateway exposure is enabled. |

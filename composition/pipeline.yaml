@@ -162,6 +162,13 @@ spec:
       apiVersion: python.fn.crossplane.io/v1beta1
       kind: Script
       scriptFile: steps/publish-vcluster-connections.py
+  - step: publish-s3-profiles
+    functionRef:
+      name: crossplane-contrib-function-python
+    input:
+      apiVersion: python.fn.crossplane.io/v1beta1
+      kind: Script
+      scriptFile: steps/publish-s3-profiles.py
   - step: encode-provider-secrets
     functionRef:
       name: crossplane-contrib-function-python

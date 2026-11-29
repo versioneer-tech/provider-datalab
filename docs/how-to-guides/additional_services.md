@@ -1,18 +1,19 @@
 # Additional services
 
-Run services such as Dask or MLflow through a [virtual cluster profile](vcluster.md).
-Set `KUBECONFIG` to its downloaded file. These examples need permission to
-create Pods, Deployments, Services, and PVCs in the target virtual namespace.
-Use port forwarding to open a workload's web interface.
+Install applications through a [virtual cluster profile](vcluster.md). Use a
+namespace profile for ordinary workloads and an administrator profile for
+controllers or CRDs. Set `KUBECONFIG` to the downloaded profile.
 
-Use the [Datalab service fields](usage_concepts.md#postgresql) for managed
-PostgreSQL and Valkey stores. The environment also supplies
-a [shared OCI registry](usage_concepts.md#oci-registry).
+The platform supplies [managed stores](usage_concepts.md#postgresql),
+[connection bindings](connections.md), and [persistent volumes](volumes.md).
+Application owners supply the application image, configuration, and lifecycle.
 
-The MLflow and psql examples below use virtual namespace `demo` and these
-[Secret bindings](connections.md#bind-a-connection). Add them to the Datalab's
-existing `vc0` configuration. The PostgreSQL example also needs `pg0` with a
-`dev` database, as in the [Jeff example](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/002-lab.yaml).
+## Connect to storage and PostgreSQL
+
+The examples below use virtual namespace `demo`. Add these bindings to the
+Datalab's existing `vc0` entry. PostgreSQL also needs a `pg0` store with a `dev`
+database, as in the
+[Jeff example](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/002-lab.yaml).
 
 ```yaml
 spec:
@@ -31,263 +32,87 @@ spec:
           name: postgres-credentials
 ```
 
+Wait for both Secrets to appear before starting the application. The PostgreSQL
+connection uses an administrative account. Use it for approved setup or
+diagnostics; ask the operator for an application account with suitable grants
+for a persistent service. See
+[credential access](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#credential-access).
+
 ## Dask
 
-Dask runs tasks across a scheduler and workers. This example creates one
-scheduler and one worker in the current namespace. Connect to the scheduler
-from Python with `dask.distributed.Client`.
+Follow [Dask's Kubernetes deployment guide](https://docs.dask.org/en/stable/deploying-kubernetes.html)
+for the scheduler, workers, or Dask Gateway. Keep the Python client, scheduler,
+and worker environments compatible. Installing the operator or Gateway needs
+virtual cluster administrator access.
+
+Use a ClusterIP Service and port forwarding for local access. For a scheduler
+Service named `dask-scheduler` in `demo`, open its dashboard with:
 
 ```bash
-kubectl apply -f - <<'EOF'
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: dask-scheduler
-spec:
-  selector:
-    app: dask-scheduler
-  ports:
-    - name: tcp-scheduler
-      port: 8786
-      targetPort: 8786
-    - name: http-dashboard
-      port: 8787
-      targetPort: 8787
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: dask-scheduler
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: dask-scheduler
-  template:
-    metadata:
-      labels:
-        app: dask-scheduler
-    spec:
-      containers:
-        - name: scheduler
-          image: daskdev/dask:2025.4.0
-          args: ["dask-scheduler", "--dashboard-address", ":8787"]
-          ports:
-            - containerPort: 8786
-            - containerPort: 8787
-          startupProbe:
-            httpGet: {path: /health, port: 8787}
-            periodSeconds: 5
-            failureThreshold: 60
-          readinessProbe:
-            httpGet: {path: /health, port: 8787}
-          livenessProbe:
-            httpGet: {path: /health, port: 8787}
-            periodSeconds: 20
-          resources:
-            requests: {cpu: "500m", memory: "1Gi"}
-            limits:   {cpu: "1",    memory: "2Gi"}
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: dask-worker
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: dask-worker
-  template:
-    metadata:
-      labels:
-        app: dask-worker
-    spec:
-      containers:
-        - name: worker
-          image: daskdev/dask:2025.4.0
-          args: ["dask-worker", "tcp://dask-scheduler:8786", "--nthreads", "2", "--memory-limit", "2GB", "--dashboard-address", ":8789"]
-          ports:
-            - containerPort: 8789
-          startupProbe:
-            httpGet: {path: /health, port: 8789}
-            periodSeconds: 5
-            failureThreshold: 60
-          readinessProbe:
-            httpGet: {path: /health, port: 8789}
-          livenessProbe:
-            httpGet: {path: /health, port: 8789}
-            periodSeconds: 20
-          resources:
-            requests: {cpu: "500m", memory: "1Gi"}
-            limits:   {cpu: "1",    memory: "2Gi"}
-EOF
-```
-
-Open the scheduler dashboard with port forwarding:
-
-```bash
-kubectl port-forward svc/dask-scheduler 8787:8787
-```
-
-Dask Gateway needs cluster-wide permissions. Use a virtual cluster
-administrator profile or ask the operator to install it:
-
-```bash
-helm repo add dask https://helm.dask.org
-helm repo update
-helm install dask-gateway dask/dask-gateway \
-  --version 2025.4.0 \
-  -n dask-gateway \
-  --create-namespace \
-  --set gateway.auth.type=simple \
-  --set gateway.auth.simple.password='' \
-  --set traefik.service.type=ClusterIP \
-  --set gateway.backend.image.name=ghcr.io/dask/dask-gateway \
-  --set gateway.backend.image.tag=2025.4.0 \
-  --wait --atomic
+kubectl -n demo port-forward service/dask-scheduler 8787:8787
 ```
 
 ## MLflow
 
-MLflow records experiment runs and their artifacts. This example stores its
-SQLite database on a PVC and artifacts in an existing S3 bucket. Set `BUCKET`
-to a bucket your Datalab can write to. The bound `mlflow-storage` Secret must
-contain `AWS_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY`.
+Use the [MLflow tracking server guide](https://mlflow.org/docs/latest/tracking/server/)
+for application deployment. Supply an image with MLflow and its S3 dependencies
+already installed. Map these environment variables from `mlflow-storage`:
 
-The PVC belongs to `demo`. Check namespace deletion rules and
-the volume's reclaim policy before storing records you need to keep.
-The Deployment stops the old Pod before an update so only one Pod uses SQLite.
-For a shared service, use a managed database and arrange artifact backups
-with the operator.
+| Environment variable | Secret key |
+| --- | --- |
+| `MLFLOW_S3_ENDPOINT_URL` | `AWS_ENDPOINT_URL` |
+| `AWS_ACCESS_KEY_ID` | `AWS_ACCESS_KEY_ID` |
+| `AWS_SECRET_ACCESS_KEY` | `AWS_SECRET_ACCESS_KEY` |
+| `AWS_SESSION_TOKEN` | `AWS_SESSION_TOKEN`, when present |
+
+The source Secret must supply the endpoint and credentials for a bucket that
+the application can write to. Use the backend S3 connection from
+`status.connections`; the proxy in `status.s3` permits reads only. See
+[MLflow's S3 artifact settings](https://mlflow.org/docs/latest/self-hosting/architecture/artifact-store/).
+
+For a small single-instance service, mount a PVC at `/mlflow` and use these
+server arguments, with your bucket name:
 
 ```bash
-export BUCKET=s-jeff
-
-kubectl -n demo apply -f - <<EOF
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: mlflow
-spec:
-  accessModes: ["ReadWriteOnce"]
-  resources:
-    requests:
-      storage: 1Gi
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: mlflow
-spec:
-  selector:
-    app: mlflow
-  ports:
-    - name: http
-      port: 5000
-      targetPort: 5000
-      protocol: TCP
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: mlflow
-spec:
-  replicas: 1
-  strategy:
-    type: Recreate
-  selector:
-    matchLabels:
-      app: mlflow
-  template:
-    metadata:
-      labels:
-        app: mlflow
-    spec:
-      containers:
-        - name: mlflow
-          image: ghcr.io/mlflow/mlflow:v3.14.0
-          command: ["/bin/sh","-lc"]
-          args:
-            - |
-              pip install --no-cache-dir boto3 &&
-              exec mlflow server \
-                --backend-store-uri sqlite:////mlflow/mlflow.db \
-                --serve-artifacts \
-                --artifacts-destination s3://"${BUCKET}"/mlruns \
-                --host 0.0.0.0 --port 5000 \
-                --workers 2
-          ports:
-            - containerPort: 5000
-          resources:
-            requests: { cpu: "100m", memory: "512Mi" }
-            limits:   { cpu: "300m", memory: "2Gi" }
-          env:
-            - name: MLFLOW_S3_ENDPOINT_URL
-              valueFrom:
-                secretKeyRef: { name: mlflow-storage, key: AWS_ENDPOINT_URL }
-            - name: AWS_ACCESS_KEY_ID
-              valueFrom:
-                secretKeyRef: { name: mlflow-storage, key: AWS_ACCESS_KEY_ID }
-            - name: AWS_SECRET_ACCESS_KEY
-              valueFrom:
-                secretKeyRef: { name: mlflow-storage, key: AWS_SECRET_ACCESS_KEY }
-            - name: AWS_SESSION_TOKEN
-              valueFrom:
-                secretKeyRef: { name: mlflow-storage, key: AWS_SESSION_TOKEN, optional: true }
-            - name: AWS_S3_FORCE_PATH_STYLE
-              value: "true"
-            - name: AWS_EC2_METADATA_DISABLED
-              value: "true"
-          volumeMounts:
-            - name: data
-              mountPath: /mlflow
-          startupProbe:
-            httpGet: {path: /, port: 5000}
-            periodSeconds: 5
-            failureThreshold: 120
-          readinessProbe:
-            httpGet: { path: "/", port: 5000 }
-            initialDelaySeconds: 5
-            periodSeconds: 10
-          livenessProbe:
-            httpGet: { path: "/", port: 5000 }
-            initialDelaySeconds: 20
-            periodSeconds: 20
-      volumes:
-        - name: data
-          persistentVolumeClaim:
-            claimName: mlflow
-EOF
+mlflow server \
+  --backend-store-uri sqlite:////mlflow/mlflow.db \
+  --artifacts-destination s3://satellite-data/mlruns \
+  --host 0.0.0.0 \
+  --port 5000
 ```
 
-Open MLflow with port forwarding:
+Use a `Recreate` Deployment strategy so only one Pod writes the SQLite database.
+For a shared service, arrange a database and artifact backup policy with the
+operator. Clients can use the server's artifact proxy without storage credentials.
+
+For a Service named `mlflow` in `demo`, connect through the virtual API:
 
 ```bash
-kubectl -n demo port-forward svc/mlflow 5000:5000
+kubectl -n demo port-forward service/mlflow 5000:5000
 ```
 
-Point your code at the forwarded tracking server:
+In another terminal, set the tracking address:
 
 ```bash
-export MLFLOW_TRACKING_URI="http://127.0.0.1:5000"
+export MLFLOW_TRACKING_URI=http://127.0.0.1:5000
 ```
 
 ## PostgreSQL with psql
 
-Create a psql Pod that reads the bound `postgres-credentials` Secret:
+Replace `__POSTGRES_CLIENT_IMAGE__` with the platform-approved image containing
+`psql`. Create a diagnostic Pod that reads the bound connection:
 
 ```bash
 kubectl -n demo apply -f - <<'EOF'
 apiVersion: v1
 kind: Pod
 metadata:
-  name: pgsql-debug
+  name: postgres-check
 spec:
   restartPolicy: Never
   containers:
   - name: psql
-    image: postgres:17
+    image: __POSTGRES_CLIENT_IMAGE__
     stdin: true
     tty: true
     command: ["psql", "--dbname=dev"]
@@ -305,15 +130,11 @@ spec:
       valueFrom:
         secretKeyRef: {name: postgres-credentials, key: password}
 EOF
+kubectl -n demo wait pod/postgres-check --for=condition=Ready --timeout=5m
+kubectl -n demo attach -it postgres-check
 ```
 
-Attach to the Pod after it starts:
-
-```bash
-kubectl -n demo attach -it pgsql-debug
-```
-
-Check the connection with a temporary table:
+Check the connection without changing persistent tables:
 
 ```sql
 \set ON_ERROR_STOP on
@@ -322,12 +143,15 @@ INSERT INTO datalab_check VALUES ('ready');
 SELECT value FROM datalab_check;
 ```
 
+Exit psql and remove the diagnostic Pod:
+
+```bash
+kubectl -n demo delete pod postgres-check
+```
+
 ## Keep or remove a service
 
-Remove test services when the experiment ends. Before keeping one, agree with
-the platform team on its storage, backups, monitoring, maintenance, and deletion.
-Back up the service data and any application volumes. These examples create
-application PVCs inside the virtual cluster; configure their backups separately.
-[Named volumes](volumes.md) provide host PVCs and snapshot schedules, with a
-separate lifecycle. Bind a named volume to the virtual namespace when the
-application needs its storage and backup policy.
+Before retaining an application, agree with the platform team on storage,
+backups, monitoring, maintenance, and deletion. Application-created PVCs need
+their own backup policy. [Named Datalab volumes](volumes.md) provide host PVCs
+and optional snapshot schedules with a separate lifecycle.

@@ -64,6 +64,9 @@ status:
       namespace: default
     type: registry
   oauth2: []
+  s3:
+    profiles: []
+    ready: false
   volumes: []
 ---
 apiVersion: v1
@@ -1303,8 +1306,8 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: RoleMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-optional-role-s-jeff-interactive-bd1da42b4c-s-jeff-ws-access-51ddbb0936
-  name: s-jeff-interactive-bd1da42b4c-s-jeff-ws-access-51ddbb0936
+    crossplane.io/composition-resource-name: keycloak-optional-role-s-jeff-ws-access.interactive
+  name: s-jeff-ws-access.interactive
   namespace: default
 spec:
   forProvider:
@@ -1327,8 +1330,8 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: RoleMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-optional-role-s-jeff-interactive-bd1da42b4c-s-jeff-ws-admin-edffd60c93
-  name: s-jeff-interactive-bd1da42b4c-s-jeff-ws-admin-edffd60c93
+    crossplane.io/composition-resource-name: keycloak-optional-role-s-jeff-ws-admin.interactive
+  name: s-jeff-ws-admin.interactive
   namespace: default
 spec:
   forProvider:
@@ -1571,8 +1574,8 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: ProtocolMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-selected-role-s-jeff-interactive-bd1da42b4c-s-jeff-ws-access-51ddbb0936
-  name: s-jeff-interactive-bd1da42b4c-s-jeff-ws-access-51ddbb0936
+    crossplane.io/composition-resource-name: keycloak-selected-role-s-jeff-ws-access.interactive
+  name: s-jeff-ws-access.interactive
   namespace: default
 spec:
   forProvider:
@@ -1596,8 +1599,8 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: ProtocolMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-selected-role-s-jeff-interactive-bd1da42b4c-s-jeff-ws-admin-edffd60c93
-  name: s-jeff-interactive-bd1da42b4c-s-jeff-ws-admin-edffd60c93
+    crossplane.io/composition-resource-name: keycloak-selected-role-s-jeff-ws-admin.interactive
+  name: s-jeff-ws-admin.interactive
   namespace: default
 spec:
   forProvider:

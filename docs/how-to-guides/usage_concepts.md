@@ -241,7 +241,7 @@ before you apply these manifests in your claim namespace.
 The [environment examples](https://github.com/versioneer-tech/provider-datalab/blob/main/tests/environmentconfig.yaml)
 show the two configurations. `datalab-custom` demonstrates read-only Data,
 custom quotas and StorageClasses, Pod security, named virtual clusters,
-Gateway and S3 access, and
+Gateway routing for explicit S3 exports, and
 internal network rules. Adapt these settings to your platform's access policy.
 Use `spec.environmentName` for a named override. See
 [environment setup](installation.md#4-set-the-shared-environment).

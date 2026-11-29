@@ -37,7 +37,8 @@ def main():
     source = {
         "apiVersion": "versioneer.at/v1", "kind": "Datalab",
         "metadata": {"name": "s-joe"},
-        "spec": {"environmentName": "datalab-custom", "users": ["joe"]},
+        "spec": {"environmentName": "datalab-custom", "users": ["joe"],
+                 "s3": {"exports": {"all": {"source": {"bucket": "satellite-data", "prefix": ""}}}}},
     }
     resources = render(args, env, source)
     namespace = manifest(resources, "namespace-s-joe")

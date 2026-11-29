@@ -9,11 +9,17 @@ from composition.helpers import (
     _duration_milliseconds,
     _http_route_timeouts,
     _safe_str,
+    _s3_exports,
     _to_dict,
 )
 
 
 def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
+    try:
+        exports = _s3_exports((_to_dict(req.observed.composite.resource).get("spec") or {}))
+    except ValueError as error:
+        response.fatal(rsp, str(error))
+        return
     context = _to_dict(req.context)
     environment = context.get("apiextensions.crossplane.io/environment", {}) or {}
     data = environment.get("packageR") or {}
@@ -30,7 +36,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
     http_route = environment.get("httpRoute") or {}
     ingress_enabled = _boolish(ingress.get("enabled"))
     route_enabled = _boolish(http_route.get("enabled"))
-    s3_enabled = _boolish(http_route.get("enableS3"))
+    s3_enabled = bool(exports) and _boolish(http_route.get("enableS3"))
     try:
         if route_enabled:
             _http_route_timeouts(environment)

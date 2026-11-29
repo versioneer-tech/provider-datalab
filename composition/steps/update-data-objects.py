@@ -13,6 +13,8 @@ from composition.helpers import (
     _extract_data,
     _http_route_timeouts,
     _safe_str,
+    _s3_exports,
+    _s3_profile_data,
     _to_dict,
 )
 from composition.render import _render_template
@@ -103,7 +105,8 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
     route_timeouts = _http_route_timeouts(environment) if route_enabled else {}
     upstream_timeout = _safe_str((environment.get("oauth2Proxy") or {}).get("upstreamTimeout", "3600s"))
     permanent_access = ingress_enabled or route_enabled
-    s3_enabled = _boolish(gateway.get("enableS3"))
+    exports = _s3_exports(spec)
+    s3_enabled = bool(exports) and _boolish(gateway.get("enableS3"))
     gateway_namespace = _safe_str(gateway.get("parentNamespace"))
 
     endpoint_env = {
@@ -369,7 +372,6 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
         runtime_namespace=runtime_namespace,
         s3_labels=s3_labels,
         storage_secret_checksum=storage_secret_checksum,
-        auth_key_arg=f"--auth-key={xr_name},{xr_name}",
         s3_environment=[
             {"name": "RCLONE_CONFIG_UPSTREAM_TYPE", "value": "s3"},
             {"name": "RCLONE_CONFIG_UPSTREAM_ENV_AUTH", "value": "true"},
@@ -404,8 +406,6 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
                 )
             ],
         ],
-        access_key_arg=f"--s3-access-key-id={xr_name}",
-        secret_key_arg=f"--s3-secret-access-key={xr_name}",
     )
     s3_deployment["spec"]["template"]["spec"]["volumes"].append(
         _copy.deepcopy(storage_volume)
@@ -440,6 +440,11 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
         else [],
     )
     if s3_enabled:
+        s3_profiles = _render_template(
+            req, "data/s3-profiles", runtime_namespace=runtime_namespace,
+            profile_data=_s3_profile_data(xr_name, exports),
+        )
+        s3_runtime = _render_template(req, "data/s3-runtime", runtime_namespace=runtime_namespace)
         s3_network_policy["spec"]["policyTypes"].append("Egress")
         s3_network_policy["spec"]["egress"] = _copy.deepcopy(
             network_policy["spec"]["egress"]
@@ -490,10 +495,11 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
                 "  access_log off;",
                 "  client_body_temp_path /tmp/body; proxy_temp_path /tmp/proxy;",
                 "  fastcgi_temp_path /tmp/fastcgi; uwsgi_temp_path /tmp/uwsgi; scgi_temp_path /tmp/scgi;",
-                "  map $http_authorization $tenant_valid {",
-                "    default 0;",
-                f"    ~^AWS4-HMAC-SHA256\\s+Credential={xr_name}/ 1;",
+                "  map $http_authorization $s3_access_key {",
+                '    default "";',
+                "    ~^AWS4-HMAC-SHA256\\s+Credential=([a-z0-9_.-]+)/ $1;",
                 "  }",
+                "  include /etc/datalab/s3-profiles/authorization.conf;",
                 "  server {",
                 "    listen 8080;",
                 "    location = /_live { return 200; }",
@@ -501,7 +507,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
                 "    location = /_auth/ping { proxy_pass http://127.0.0.1:4180/ping; }",
                 "    location = /_auth/ready { proxy_pass http://127.0.0.1:4180/ready; }",
                 "    location / {",
-                "      if ($tenant_valid = 0) { return 403; }",
+                '      if ($s3_allowed_groups = "") { return 403; }',
                 '      if ($http_x_amz_security_token = "") { return 403; }',
                 "      limit_except GET { deny all; }",
                 "      auth_request /_s3_auth;",
@@ -514,7 +520,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
                 '      proxy_set_header Content-Length "";',
                 '      proxy_set_header Cookie "";',
                 '      proxy_set_header Authorization "Bearer $http_x_amz_security_token";',
-                "      proxy_pass http://127.0.0.1:4180/oauth2/auth?;",
+                "      proxy_pass http://127.0.0.1:4180/oauth2/auth?allowed_groups=$s3_allowed_groups;",
                 "    }",
                 "  }",
                 "}",
@@ -535,7 +541,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
             ] = oauth_cookie_checksum
         pod["metadata"]["annotations"][
             "datalabs.versioneer.at/gateway-config-checksum"
-        ] = _hashlib.sha256(gateway_config.encode()).hexdigest()
+        ] = _hashlib.sha256((gateway_config + _json.dumps(s3_runtime["data"], sort_keys=True)).encode()).hexdigest()
         pod["spec"]["volumes"].append(
             {"name": "gateway-config", "configMap": {"name": "data-s3"}}
         )
@@ -675,6 +681,8 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
             emit(f"data-ingress-{xr_name}", permanent_ingress)
     if s3_enabled:
         emit(f"data-s3-config-{xr_name}", s3_config)
+        emit(f"data-s3-profiles-{xr_name}", s3_profiles)
+        emit(f"data-s3-runtime-{xr_name}", s3_runtime)
         emit(
             f"data-s3-deployment-{xr_name}",
             s3_deployment,

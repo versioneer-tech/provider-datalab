@@ -220,12 +220,68 @@ def _resource_name(*parts, limit=63):
     return name[: limit - 11].rstrip("-") + "-" + digest
 
 
+def _identity_name(*parts, limit=63):
+    # Connection labels and object references share these names.
+    name = ".".join(parts)
+    if len(name) <= limit:
+        return name
+    digest = hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:10]
+    return name[: limit - 11].rstrip(".-") + "." + digest
+
+
 def _vcluster_profile(name, instance, group):
-    return _resource_name(name, "vcluster", instance, group, limit=55)
+    return _identity_name(name, "vclusters", instance, group, limit=55)
+
+
+def _s3_exports(spec):
+    exports = (spec.get("s3") or {}).get("exports") or {}
+    if not isinstance(exports, dict) or len(exports) > 20:
+        raise ValueError("s3.exports must contain at most 20 named exports.")
+    result = {}
+    for name, export in sorted(exports.items()):
+        if (not isinstance(name, str)
+                or not re.fullmatch(r"[a-z][a-z0-9-]{1,38}[a-z0-9]", name)):
+            raise ValueError("S3 export names must use 3-40 lowercase letters, digits, or hyphens.")
+        source = export.get("source") if isinstance(export, dict) else None
+        if not isinstance(source, dict):
+            raise ValueError(f"s3.exports.{name}.source must define a bucket and prefix.")
+        bucket, prefix = source.get("bucket"), source.get("prefix", "")
+        if (not isinstance(bucket, str) or not 3 <= len(bucket) <= 63
+                or not re.fullmatch(r"[a-z0-9][a-z0-9.-]*[a-z0-9]", bucket)
+                or ".." in bucket or re.fullmatch(r"[0-9]+(?:\.[0-9]+){3}", bucket)):
+            raise ValueError(f"s3.exports.{name}.source.bucket must be an S3 bucket name.")
+        if (not isinstance(prefix, str) or len(prefix.encode()) > 1024
+                or any(ord(char) < 32 or ord(char) == 127 for char in prefix)
+                or "\\" in prefix or prefix.startswith("/")
+                or (prefix and not prefix.endswith("/")) or "//" in prefix
+                or any(part in (".", "..") for part in prefix.split("/"))):
+            raise ValueError(f"s3.exports.{name}.source.prefix must be empty or a canonical relative path ending in /.")
+        result[name] = {"bucket": bucket, "prefix": prefix}
+    return result
+
+
+def _s3_profile_data(name, exports):
+    profiles, permissions = {}, {}
+    for profile, source in exports.items():
+        access_key = f"{name}.s3.{profile}"
+        upstream = f"{profile}=upstream:{source['bucket']}/{source['prefix']}"
+        profiles[access_key] = {
+            "type": "combine", "_root": "",
+            "upstreams": '"' + upstream.replace('"', '""') + '"',
+            "_secret_access_key": access_key,
+        }
+        permissions[access_key] = f"role:{name}:s3_{profile}"
+    lines = ["map $s3_access_key $s3_allowed_groups {", '  default "";']
+    lines.extend(f'  "{key}" "{value}";' for key, value in sorted(permissions.items()))
+    lines.append("}")
+    return {
+        "authorization.conf": "\n".join(lines) + "\n",
+        **{key + ".json": json.dumps(value, sort_keys=True) for key, value in profiles.items()},
+    }
 
 
 def _vcluster_role(instance, group):
-    return f"vcluster_{instance}_{group}"
+    return f"vclusters_{instance}_{group}"
 
 
 def _vcluster_groups(config):

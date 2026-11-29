@@ -21,7 +21,7 @@ are limited to release and documentation jobs.
 
 | Check | Coverage |
 | --- | --- |
-| File and documentation checks | Generated composition, copyright, strict docs, workflow syntax, and redacted secret scans of current files. Full Git history is not scanned. |
+| File and documentation checks | Generated composition and API reference, copyright, strict docs, workflow syntax, and redacted secret scans of current files. Full Git history is not scanned. |
 | Units and integration | Full units and all eight integration profiles for code changes. Draft PRs defer cluster tests. |
 | Source dependencies | Production scans cover build, documentation, and security-tool Python locks. Full tests audit test dependencies and run source govulncheck on the Go admission module. |
 | Configuration package | Saved package, source, and dependency inventories. |
@@ -182,7 +182,8 @@ A virtual administrator can read all Secrets in that virtual cluster. A user
 who can create Pods in a namespace can usually mount that namespace's Secrets.
 
 The Datalab OAuth client secret permits service-account token requests. Give it
-only to authorized callers. The service account has `ws_api` by default.
+only to authorized callers. Service-account tokens contain `ws_api` by default.
+Optional S3 scopes select the service account's assigned S3 profile roles.
 See [credential Secrets](docs/how-to-guides/authentication.md#credential-secrets-and-machine-access)
 for source and runtime copies.
 
@@ -476,6 +477,25 @@ The S3 service accepts Gateway traffic on port 8080. Data and S3 proxies can
 reach IAM on TCP port 8080 in the configured IAM namespace. Object-storage
 access follows the Datalab's egress rules. Set `iam.namespace` to the namespace
 that contains the Keycloak Pods.
+
+Virtual S3 exports use generated access key identifiers and public signing
+values. The gateway requires a valid workspace JWT and the role for the
+selected export on every request. Workspace roles alone do not grant S3 data
+access. Each export, including `all`, needs an explicit source and its own
+`s3_<export>` role. With no exports, the provider creates no S3 workload or
+endpoint. Keep rclone's listener on loopback; its signing values do not replace
+JWT authorization.
+
+The provider keeps export mappings in a mounted ConfigMap. A local helper
+selects the rclone view, and NGINX reloads generated role checks gracefully.
+Profile additions and removals do not change the S3 Pod template. Export
+sources are immutable; use a new name for a different bucket or prefix.
+Do not reuse deleted names while old tokens or cached views can remain.
+ConfigMap projection and the reload interval delay policy changes. JWT role
+changes take effect when a new token is issued; existing tokens retain their
+claims until expiry. Removing an export denies new requests after its policy
+update reaches the gateway. Requests already authorized can finish within
+normal connection timeouts.
 
 The registry accepts TCP port 5000. Its health port is not exposed by the
 Service or public routes. Object-storage access uses the Datalab's egress rules.

@@ -98,7 +98,9 @@ def main():
     key = 'samples/folder/file with spaces.txt'
     content = f'Datalab S3 range read {time.time_ns()}\n'.encode()
     storage.put_object(Bucket=bucket, Key=key, Body=content)
-    object_path = '/' + bucket + '/' + quote(key, safe='/')
+    virtual_bucket = 'all'
+    object_path = '/' + virtual_bucket + '/' + quote(key, safe='/')
+    assert {item['Name'] for item in client.list_buckets()['Buckets']} == {virtual_bucket}
 
     def show(method, path, response, body):
         print(f'{method} {endpoint}{path} -> {response["ResponseMetadata"]["HTTPStatusCode"]}; '
@@ -108,7 +110,7 @@ def main():
     deadline = time.monotonic() + 30
     while True:
         try:
-            listed = client.list_objects_v2(Bucket=bucket, Prefix='samples/')
+            listed = client.list_objects_v2(Bucket=virtual_bucket, Prefix='samples/')
             if key in [item['Key'] for item in listed.get('Contents', [])]:
                 break
         except ClientError as exc:
@@ -117,15 +119,15 @@ def main():
         if time.monotonic() >= deadline:
             raise AssertionError('The seeded object is not visible through S3.')
         time.sleep(1)
-    show('GET', '/' + bucket + '?list-type=2&prefix=samples%2F', listed,
+    show('GET', '/' + virtual_bucket + '?list-type=2&prefix=samples%2F', listed,
          {'Keys': [item['Key'] for item in listed['Contents']]})
-    head = client.head_object(Bucket=bucket, Key=key)
+    head = client.head_object(Bucket=virtual_bucket, Key=key)
     assert head['ContentLength'] == len(content)
     show('HEAD', object_path, head, {'Content-Length': head['ContentLength']})
-    full = client.get_object(Bucket=bucket, Key=key)
+    full = client.get_object(Bucket=virtual_bucket, Key=key)
     assert full['Body'].read() == content
     show('GET', object_path, full, {'Body': content.decode()})
-    ranged = client.get_object(Bucket=bucket, Key=key, Range='bytes=4-10')
+    ranged = client.get_object(Bucket=virtual_bucket, Key=key, Range='bytes=4-10')
     assert ranged['ResponseMetadata']['HTTPStatusCode'] == 206
     assert ranged['Body'].read() == content[4:11]
     assert ranged['ContentRange'] == f'bytes 4-10/{len(content)}'
@@ -135,13 +137,13 @@ def main():
     for method, operation, extra in (('PUT', 'put_object', {'Body': b'replacement'}),
                                       ('DELETE', 'delete_object', {})):
         try:
-            getattr(client, operation)(Bucket=bucket, Key=key, **extra)
+            getattr(client, operation)(Bucket=virtual_bucket, Key=key, **extra)
         except ClientError as exc:
             assert exc.response['ResponseMetadata']['HTTPStatusCode'] == 403
             show(method, object_path, exc.response, {'Result': 'read-only request rejected'})
         else:
             raise AssertionError('Read-only S3 accepted ' + method)
-    assert client.get_object(Bucket=bucket, Key=key)['Body'].read() == content
+    assert client.get_object(Bucket=virtual_bucket, Key=key)['Body'].read() == content
     storage.delete_object(Bucket=bucket, Key=key)
     storage.delete_bucket(Bucket=bucket)
     print('PASS shared hostname, generated client credentials, S3 reads and read-only enforcement', flush=True)

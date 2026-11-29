@@ -17,19 +17,19 @@ All listed users belong to the Datalab users group.
 
 | Managed group or account | Assigned Datalab client roles |
 | --- | --- |
-| `<datalab>` | `ws_access`, `ws_api`, all explicitly configured additional vcluster profiles |
+| `<datalab>` | `ws_access`, `ws_api`, configured additional vcluster profiles, and S3 profiles |
 | `<datalab>-admin` | `ws_admin`, `ws_api`, all additional profiles, each instance's built-in cluster-admin role |
-| Datalab service account | `ws_api` only |
+| Datalab service account | `ws_api` and S3 profile grants; optional scopes select S3 roles in tokens |
 
 Administrators also inherit the users group's grants. The provider replaces
 managed group grants on each reconciliation. Profile removal or rename removes
 its grants. Direct user assignments are unchanged.
 
-Only `spec.vclusters.<instance>.groups` defines selectable exchange profiles.
+`spec.vclusters.<instance>.groups` defines selectable vcluster exchange profiles.
 The reserved `cluster-admin` entry never adds an exchange scope, even when
 explicitly declared. Empty groups give regular members no vcluster roles;
 administrators retain each declared instance's built-in admin role and profile.
-Role names remain `vcluster_<instance>_<group>`.
+Virtual cluster roles use `vclusters_<instance>_<group>`.
 
 ## OAuth scopes and direct login
 
@@ -43,12 +43,21 @@ For the mapper design and an example, see
 
 | Optional OAuth scope | Permitted roles |
 | --- | --- |
-| `<datalab>:vclusters_<instance>_<group>` | Exactly `vcluster_<instance>_<group>` for an additional configured profile |
+| `<datalab>:vclusters_<instance>_<group>` | Exactly `vclusters_<instance>_<group>` for an additional configured profile |
 | `<datalab>:interactive` | `ws_access`, `ws_admin`, and each instance's built-in cluster-admin role |
+| `<datalab>:s3_<export>` | Exactly `s3_<export>` for a configured S3 export, including `all` |
 
 Scopes permit only roles that the subject holds. They are never realm-default
-scopes. Scope names differ from role names: bare `ws_admin` or
-`vcluster_vc0_namespace-demo` are not generated OAuth scopes.
+scopes. Each profile scope uses its permission role as the suffix after
+`<datalab>:`. Bare role names are not generated OAuth scopes.
+
+Roles in tokens use underscores. Dotted Kubernetes object names identify the
+resources that manage those roles; see the
+[field-by-field naming example](../architecture/0003-token-exchange-for-downscoping.md#use-underscores-in-roles-and-scope-suffixes).
+
+An unscoped service-account token still contains only `ws_api`. That role
+does not grant S3 data reads. Request one S3 profile scope for the selected
+view. See [S3 client access](s3-access.md).
 
 A direct authorization-code request to `s-joe` can use these parameters:
 
@@ -80,7 +89,7 @@ client. The built-in `cluster-admin` kubeconfig helper uses this flow with
 
 The resulting access token represents the user who signs in. Only that user's
 assigned roles can appear. Possession of the client secret does not grant
-cluster-admin. The service account remains assigned only `ws_api`; the helper
+cluster-admin. The service account has no vcluster role grants; the helper
 does not use `grant_type=client_credentials`.
 
 See [human access](vcluster.md#human-access) for login commands, credential
@@ -139,7 +148,7 @@ sub: <same user subject as the caller token>
 aud: [s-joe]
 resource_access:
   s-joe:
-    roles: [ws_api, vcluster_vc0_namespace-demo]
+    roles: [ws_api, vclusters_vc0_namespace-demo]
 ```
 
 This applies to both members and administrators selecting the profile. The

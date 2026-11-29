@@ -299,12 +299,12 @@ def admin_token():
 
 def verify_member_roles(removed, instances):
     expected = set() if removed else {
-        f"vcluster_{instance}_cluster-admin" for instance in instances
+        f"vclusters_{instance}_cluster-admin" for instance in instances
     }
     if not removed and "vc0" in instances:
-        expected.add("vcluster_vc0_namespace-demo")
+        expected.add("vclusters_vc0_namespace-demo")
     if not removed and "vc1" in instances:
-        expected.add("vcluster_vc1_namespace-other")
+        expected.add("vclusters_vc1_namespace-other")
 
     def assigned():
         clients = admin_identity("/admin/realms/integration/clients?clientId=" + LAB)
@@ -318,7 +318,7 @@ def verify_member_roles(removed, instances):
                          + (" " + LAB + ":vclusters_vc1_namespace-other" if "vc1" in instances else "")}),
         )
         roles = set(claims.get("resource_access", {}).get(LAB, {}).get("roles", []))
-        if {role for role in roles if role.startswith("vcluster_")} != expected:
+        if {role for role in roles if role.startswith("vclusters_")} != expected:
             return False
         if ("ws_access" in roles) != (not removed):
             return False
@@ -380,9 +380,9 @@ def verify_user_exchange(api):
         original = claims(subject)
         assert LAB in ([original["aud"]] if isinstance(original["aud"], str) else original["aud"])
         original_roles = set(original.get("resource_access", {}).get(LAB, {}).get("roles", []))
-        expected_original = {"ws_api", "ws_access", "vcluster_vc0_namespace-demo", "vcluster_vc1_namespace-other"} if eligible else set()
+        expected_original = {"ws_api", "ws_access", "vclusters_vc0_namespace-demo", "vclusters_vc1_namespace-other"} if eligible else set()
         if is_admin:
-            expected_original |= {"ws_admin", "vcluster_vc0_cluster-admin", "vcluster_vc1_cluster-admin"}
+            expected_original |= {"ws_admin", "vclusters_vc0_cluster-admin", "vclusters_vc1_cluster-admin"}
         assert original_roles == expected_original
         request = [
             ("grant_type", "urn:ietf:params:oauth:grant-type:token-exchange"),
@@ -401,7 +401,7 @@ def verify_user_exchange(api):
         if eligible:
             assert set(authorization) == {LAB}
             actual_roles = set(authorization[LAB]["roles"])
-            assert actual_roles == {"ws_api", "vcluster_vc0_namespace-demo"}, (
+            assert actual_roles == {"ws_api", "vclusters_vc0_namespace-demo"}, (
                 f"{username}: unexpected exchanged roles {sorted(actual_roles)}"
             )
             assert profile in response["scope"].split()
@@ -477,7 +477,7 @@ def recreate_workspace_client():
 def set_workspace_roles(roles):
     client, mapping = workspace_account()
     assigned = admin_identity(mapping)
-    old = [role for role in assigned if role["name"].startswith("vcluster_")]
+    old = [role for role in assigned if role["name"].startswith("vclusters_")]
     if old:
         admin_identity(mapping, old, method="DELETE")
     if roles:
@@ -640,8 +640,7 @@ def main():
         # Only this test assigns a vcluster role to the workspace account.
         set_workspace_roles([role])
         try:
-            scope = (LAB + ":interactive" if role.endswith("_cluster-admin")
-                     else LAB + ":vclusters_" + role.removeprefix("vcluster_"))
+            scope = LAB + (":interactive" if role.endswith("_cluster-admin") else ":" + role.replace("_", "."))
             value = token(LAB, next((Path("/oauth") / key).read_text().strip()
                                    for key in ("clientSecret", "client_secret")
                                    if (Path("/oauth") / key).is_file()), scope=scope)
@@ -658,7 +657,7 @@ def main():
     print("PASS one workspace OAuth client and no automatic vcluster account grant", flush=True)
 
     if args.other_only:
-        other = granted_token("other", "vcluster_vc1_cluster-admin", "vc1")
+        other = granted_token("other", "vclusters_vc1_cluster-admin", "vc1")
         assert (
             api(
                 "/api/v1/namespaces/default/configmaps/instance-probe",
@@ -678,7 +677,7 @@ def main():
         assert set(claims["resource_access"][LAB]["roles"]) == {"ws_api"}
         api("/api/v1/namespaces", denied, expected=401, instance=instance)
     print("PASS every downloaded profile rejects the workspace account with only ws_api", flush=True)
-    bearer = granted_token("administrator", "vcluster_vc0_cluster-admin")
+    bearer = granted_token("administrator", "vclusters_vc0_cluster-admin")
     if args.volume_binding:
         from volume_bindings import check_volume_binding
         check_volume_binding(api, bearer, args.volume_binding)
@@ -726,14 +725,14 @@ def main():
             flush=True,
         )
         return
-    other = granted_token("other", "vcluster_vc1_cluster-admin", "vc1")
+    other = granted_token("other", "vclusters_vc1_cluster-admin", "vc1")
     api("/api/v1/namespaces", other, instance="vc1")
     api("/api/v1/namespaces", other, expected=(401, 403))
     api("/api/v1/namespaces", bearer, expected=(401, 403), instance="vc1")
     print("PASS each virtual cluster rejects the other profile", flush=True)
-    editor = granted_token("editor", "vcluster_vc0_namespace-demo")
+    editor = granted_token("editor", "vclusters_vc0_namespace-demo")
     verify_user_exchange(api)
-    admin_profile = granted_token("administrator", "vcluster_vc0_namespace-demo")
+    admin_profile = granted_token("administrator", "vclusters_vc0_namespace-demo")
     api("/api/v1/namespaces", admin_profile, expected=403)
     api("/api/v1/namespaces/demo/configmaps", admin_profile)
     print("PASS cluster-admin download keeps the caller's namespace role", flush=True)
@@ -998,7 +997,7 @@ def main():
                 {
                     "kind": "Group",
                     "apiGroup": "rbac.authorization.k8s.io",
-                    "name": f"datalab:{LAB}:vcluster_vc0_namespace-demo",
+                    "name": f"datalab:{LAB}:vclusters_vc0_namespace-demo",
                 }
             ],
         },
@@ -1155,7 +1154,7 @@ def main():
         ("api", ["ws_api"], LAB),
         ("no-role", [], LAB),
         ("unknown-profile", ["vcluster-unconfigured"], LAB),
-        ("wrong-audience", ["vcluster_vc0_cluster-admin"], "another-datalab"),
+        ("wrong-audience", ["vclusters_vc0_cluster-admin"], "another-datalab"),
     ):
         denied = negative_token(label, roles, audience)
         claims = json.loads(base64.urlsafe_b64decode(denied.split(".")[1] + "=="))
@@ -1165,7 +1164,7 @@ def main():
         )
         api("/api/v1/namespaces", denied, expected=(401, 403))
         print("PASS denied " + label, flush=True)
-    set_workspace_roles(["vcluster_vc0_cluster-admin"])
+    set_workspace_roles(["vclusters_vc0_cluster-admin"])
     try:
         wrong_issuer = token(
             Path("/profiles/administrator/client-id").read_text().strip(),
@@ -1177,10 +1176,10 @@ def main():
         set_workspace_roles([])
     claims = json.loads(base64.urlsafe_b64decode(wrong_issuer.split(".")[1] + "=="))
     assert claims["iss"] != ISSUER
-    assert "vcluster_vc0_cluster-admin" in claims["resource_access"][LAB]["roles"]
+    assert "vclusters_vc0_cluster-admin" in claims["resource_access"][LAB]["roles"]
     api("/api/v1/namespaces", wrong_issuer, expected=(401, 403))
     print("PASS denied wrong issuer", flush=True)
-    expired = negative_token("expired", ["vcluster_vc0_cluster-admin"], lifetime=1)
+    expired = negative_token("expired", ["vclusters_vc0_cluster-admin"], lifetime=1)
     time.sleep(3)
     api("/api/v1/namespaces", expired, expected=(401, 403))
     parts = bearer.split(".")

@@ -33,9 +33,8 @@ spec:
         args:
         - serve
         - s3
-        - 'upstream:'
+        - --auth-proxy=/bin/sh /etc/datalab/s3-runtime/resolve-profile.sh /etc/datalab/s3-profiles
         - --addr=127.0.0.1:8081
-        - ${auth_key_arg}
         - --config=/dev/null
         - --cache-dir=/cache
         - --dir-cache-time=10s
@@ -78,18 +77,26 @@ spec:
         readinessProbe:
           exec:
             command:
-            - rclone
-            - lsf
-            - ':s3:'
-            - --config=/dev/null
-            - --s3-provider=Other
-            - --s3-endpoint=http://127.0.0.1:8081
-            - ${access_key_arg}
-            - ${secret_key_arg}
-            - --s3-env-auth=false
+            - sh
+            - -ec
+            - |
+              for profile in /etc/datalab/s3-profiles/*.json; do
+                [ -f "$profile" ] || continue
+                access_key=$(basename "$profile" .json)
+                exec rclone lsf :s3: --config=/dev/null --s3-provider=Other \
+                  --s3-endpoint=http://127.0.0.1:8081 --s3-env-auth=false \
+                  --s3-access-key-id="$access_key" --s3-secret-access-key="$access_key"
+              done
+              exit 1
           periodSeconds: 30
           timeoutSeconds: 20
         volumeMounts:
+        - name: s3-profiles
+          mountPath: /etc/datalab/s3-profiles
+          readOnly: true
+        - name: s3-runtime
+          mountPath: /etc/datalab/s3-runtime
+          readOnly: true
         - name: cache
           mountPath: /cache
         - name: tmp
@@ -98,6 +105,12 @@ spec:
           mountPath: /var/run/datalab/storage
           readOnly: true
       volumes:
+      - name: s3-profiles
+        configMap:
+          name: data-s3-profiles
+      - name: s3-runtime
+        configMap:
+          name: data-s3-runtime
       - name: cache
         emptyDir:
           sizeLimit: 256Mi

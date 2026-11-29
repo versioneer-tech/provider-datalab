@@ -7,6 +7,16 @@ kind: Datalab
 metadata:
   name: s-joe
 spec:
+  s3:
+    exports:
+      all:
+        source:
+          bucket: satellite-data
+          prefix: ''
+      project-a:
+        source:
+          bucket: satellite-data
+          prefix: processed/2026/region-a/
   users:
   - joe
 status:
@@ -27,6 +37,9 @@ status:
       namespace: default
     type: registry
   oauth2: []
+  s3:
+    profiles: []
+    ready: false
   volumes: []
 ---
 apiVersion: v1
@@ -1008,8 +1021,8 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: RoleMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-optional-role-s-joe-interactive-4df9c2363b-s-joe-ws-access-c9d31c80c3
-  name: s-joe-interactive-4df9c2363b-s-joe-ws-access-c9d31c80c3
+    crossplane.io/composition-resource-name: keycloak-optional-role-s-joe-ws-access.interactive
+  name: s-joe-ws-access.interactive
   namespace: default
 spec:
   forProvider:
@@ -1032,8 +1045,8 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: RoleMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-optional-role-s-joe-interactive-4df9c2363b-s-joe-ws-admin-4e256764ec
-  name: s-joe-interactive-4df9c2363b-s-joe-ws-admin-4e256764ec
+    crossplane.io/composition-resource-name: keycloak-optional-role-s-joe-ws-admin.interactive
+  name: s-joe-ws-admin.interactive
   namespace: default
 spec:
   forProvider:
@@ -1045,6 +1058,54 @@ spec:
     realmId: acme
     roleIdRef:
       name: s-joe-ws-admin
+      policy:
+        resolution: Required
+        resolve: Always
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
+apiVersion: client.keycloak.m.crossplane.io/v1alpha1
+kind: RoleMapper
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: keycloak-optional-role-s-joe.s3.all.scope
+  name: s-joe.s3.all.scope
+  namespace: default
+spec:
+  forProvider:
+    clientScopeIdRef:
+      name: s-joe.s3.all.scope
+      policy:
+        resolution: Required
+        resolve: Always
+    realmId: acme
+    roleIdRef:
+      name: s-joe.s3.all
+      policy:
+        resolution: Required
+        resolve: Always
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
+apiVersion: client.keycloak.m.crossplane.io/v1alpha1
+kind: RoleMapper
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: keycloak-optional-role-s-joe.s3.project-a.scope
+  name: s-joe.s3.project-a.scope
+  namespace: default
+spec:
+  forProvider:
+    clientScopeIdRef:
+      name: s-joe.s3.project-a.scope
+      policy:
+        resolution: Required
+        resolve: Always
+    realmId: acme
+    roleIdRef:
+      name: s-joe.s3.project-a
       policy:
         resolution: Required
         resolve: Always
@@ -1069,6 +1130,38 @@ spec:
     name: provider-keycloak
 ---
 apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: ClientScope
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: keycloak-optional-scope-s-joe.s3.all.scope
+  name: s-joe.s3.all.scope
+  namespace: default
+spec:
+  forProvider:
+    includeInTokenScope: true
+    name: s-joe:s3_all
+    realmId: acme
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: ClientScope
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: keycloak-optional-scope-s-joe.s3.project-a.scope
+  name: s-joe.s3.project-a.scope
+  namespace: default
+spec:
+  forProvider:
+    includeInTokenScope: true
+    name: s-joe:s3_project-a
+    realmId: acme
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
 kind: ClientOptionalScopes
 metadata:
   annotations:
@@ -1085,6 +1178,8 @@ spec:
     optionalScopes:
     - s-joe:interactive
     - offline_access
+    - s-joe:s3_all
+    - s-joe:s3_project-a
     realmId: acme
   providerConfigRef:
     kind: ProviderConfig
@@ -1239,6 +1334,14 @@ spec:
       policy:
         resolution: Required
         resolve: Always
+    - name: s-joe.s3.all
+      policy:
+        resolution: Required
+        resolve: Always
+    - name: s-joe.s3.project-a
+      policy:
+        resolution: Required
+        resolve: Always
   providerConfigRef:
     kind: ProviderConfig
     name: provider-keycloak
@@ -1268,6 +1371,54 @@ spec:
       policy:
         resolution: Required
         resolve: Always
+    - name: s-joe.s3.all
+      policy:
+        resolution: Required
+        resolve: Always
+    - name: s-joe.s3.project-a
+      policy:
+        resolution: Required
+        resolve: Always
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
+apiVersion: role.keycloak.m.crossplane.io/v1alpha1
+kind: Role
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: keycloak-s3-role-s-joe.s3.all
+  name: s-joe.s3.all
+  namespace: default
+spec:
+  forProvider:
+    clientIdRef:
+      name: s-joe
+      policy:
+        resolution: Required
+        resolve: Always
+    name: s3_all
+    realmId: acme
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
+apiVersion: role.keycloak.m.crossplane.io/v1alpha1
+kind: Role
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: keycloak-s3-role-s-joe.s3.project-a
+  name: s-joe.s3.project-a
+  namespace: default
+spec:
+  forProvider:
+    clientIdRef:
+      name: s-joe
+      policy:
+        resolution: Required
+        resolve: Always
+    name: s3_project-a
+    realmId: acme
   providerConfigRef:
     kind: ProviderConfig
     name: provider-keycloak
@@ -1276,8 +1427,8 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: ProtocolMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-selected-role-s-joe-interactive-4df9c2363b-s-joe-ws-access-c9d31c80c3
-  name: s-joe-interactive-4df9c2363b-s-joe-ws-access-c9d31c80c3
+    crossplane.io/composition-resource-name: keycloak-selected-role-s-joe-ws-access.interactive
+  name: s-joe-ws-access.interactive
   namespace: default
 spec:
   forProvider:
@@ -1301,8 +1452,8 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: ProtocolMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-selected-role-s-joe-interactive-4df9c2363b-s-joe-ws-admin-4e256764ec
-  name: s-joe-interactive-4df9c2363b-s-joe-ws-admin-4e256764ec
+    crossplane.io/composition-resource-name: keycloak-selected-role-s-joe-ws-admin.interactive
+  name: s-joe-ws-admin.interactive
   namespace: default
 spec:
   forProvider:
@@ -1340,6 +1491,56 @@ spec:
       new.role.name: ws_api
       role: s-joe.ws_api
     name: selected-ws_api
+    protocol: openid-connect
+    protocolMapper: oidc-role-name-mapper
+    realmId: acme
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
+apiVersion: client.keycloak.m.crossplane.io/v1alpha1
+kind: ProtocolMapper
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: keycloak-selected-role-s-joe.s3.all.scope
+  name: s-joe.s3.all.scope
+  namespace: default
+spec:
+  forProvider:
+    clientScopeIdRef:
+      name: s-joe.s3.all.scope
+      policy:
+        resolution: Required
+        resolve: Always
+    config:
+      new.role.name: s3_all
+      role: s-joe.s3_all
+    name: selected-s3_all
+    protocol: openid-connect
+    protocolMapper: oidc-role-name-mapper
+    realmId: acme
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
+apiVersion: client.keycloak.m.crossplane.io/v1alpha1
+kind: ProtocolMapper
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: keycloak-selected-role-s-joe.s3.project-a.scope
+  name: s-joe.s3.project-a.scope
+  namespace: default
+spec:
+  forProvider:
+    clientScopeIdRef:
+      name: s-joe.s3.project-a.scope
+      policy:
+        resolution: Required
+        resolve: Always
+    config:
+      new.role.name: s3_project-a
+      role: s-joe.s3_project-a
+    name: selected-s3_project-a
     protocol: openid-connect
     protocolMapper: oidc-role-name-mapper
     realmId: acme
@@ -1409,6 +1610,70 @@ spec:
     kind: ProviderConfig
     name: provider-keycloak
 ---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: ClientServiceAccountRole
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: keycloak-service-account-s3-role-s-joe.s3.all
+  name: s-joe.s3.all
+  namespace: default
+spec:
+  forProvider:
+    clientId: test-client-id
+    clientIdRef:
+      name: s-joe
+      policy:
+        resolution: Required
+        resolve: Always
+    realmId: acme
+    role: s3_all
+    roleRef:
+      name: s-joe.s3.all
+      policy:
+        resolution: Required
+        resolve: Always
+    serviceAccountUserClientIdRef:
+      name: s-joe
+      policy:
+        resolution: Required
+        resolve: Always
+    serviceAccountUserId: test-service-account-id
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: ClientServiceAccountRole
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: keycloak-service-account-s3-role-s-joe.s3.project-a
+  name: s-joe.s3.project-a
+  namespace: default
+spec:
+  forProvider:
+    clientId: test-client-id
+    clientIdRef:
+      name: s-joe
+      policy:
+        resolution: Required
+        resolve: Always
+    realmId: acme
+    role: s3_project-a
+    roleRef:
+      name: s-joe.s3.project-a
+      policy:
+        resolution: Required
+        resolve: Always
+    serviceAccountUserClientIdRef:
+      name: s-joe
+      policy:
+        resolution: Required
+        resolve: Always
+    serviceAccountUserId: test-service-account-id
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
 apiVersion: protection.crossplane.io/v1beta1
 kind: Usage
 metadata:
@@ -1425,6 +1690,42 @@ spec:
     kind: Role
     resourceRef:
       name: s-joe-ws-access
+  replayDeletion: true
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: Usage
+metadata:
+  name: keycloak-usage-664fd27b6360-s-joe-keycloak-s3-role-s-ed47cc51aa
+  namespace: default
+spec:
+  by:
+    apiVersion: group.keycloak.m.crossplane.io/v1alpha1
+    kind: Roles
+    resourceRef:
+      name: s-joe
+  of:
+    apiVersion: role.keycloak.m.crossplane.io/v1alpha1
+    kind: Role
+    resourceRef:
+      name: s-joe.s3.all
+  replayDeletion: true
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: Usage
+metadata:
+  name: keycloak-usage-7553a958aa08-s-joe-keycloak-s3-role-s-a6b9be6d20
+  namespace: default
+spec:
+  by:
+    apiVersion: group.keycloak.m.crossplane.io/v1alpha1
+    kind: Roles
+    resourceRef:
+      name: s-joe
+  of:
+    apiVersion: role.keycloak.m.crossplane.io/v1alpha1
+    kind: Role
+    resourceRef:
+      name: s-joe.s3.project-a
   replayDeletion: true
 ---
 apiVersion: protection.crossplane.io/v1beta1

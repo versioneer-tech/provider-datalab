@@ -122,5 +122,6 @@ Kubernetes API authentication does not authenticate direct Pod traffic.
 - Datalab provides a stable contract for team infrastructure and storage.
 - Applications can change their controllers and images independently.
 - Persistent volumes can outlive the workloads that mount them.
-- Named volumes require snapshot infrastructure and scoped backup permissions.
+- Volume backups and recovery require snapshot infrastructure and scoped
+  permissions. Volumes without backups need no snapshot service.
 - Snapshot counts and age do not replace Job failure monitoring or restore tests.

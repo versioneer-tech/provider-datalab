@@ -1,3 +1,5 @@
+<!-- Generated from xrd.yaml with scripts/build-api-docs.py. -->
+
 # API Reference
 
 Packages:
@@ -10,16 +12,8 @@ Resource Types:
 
 - [Datalab](#datalab)
 
-
-
-
 ## Datalab
 <sup><sup>[↩ Parent](#versioneeratv1 )</sup></sup>
-
-
-
-
-
 
 A Datalab is a tenant-facing, namespaced composite resource. It defines membership, data services, and virtual clusters.
 
@@ -45,7 +39,7 @@ A Datalab is a tenant-facing, namespaced composite resource. It defines membersh
       <td>true</td>
       </tr>
       <tr>
-      <td><b><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.27/#objectmeta-v1-meta">metadata</a></b></td>
+      <td><b><a href="https://kubernetes.io/docs/reference/kubernetes-api/definitions/object-meta-v1-meta/">metadata</a></b></td>
       <td>object</td>
       <td>Refer to the Kubernetes API documentation for the fields of the `metadata` field.</td>
       <td>true</td>
@@ -66,11 +60,8 @@ A Datalab is a tenant-facing, namespaced composite resource. It defines membersh
       </tr></tbody>
 </table>
 
-
 ### Datalab.spec
 <sup><sup>[↩ Parent](#datalab)</sup></sup>
-
-
 
 Desired configuration of the datalab.
 
@@ -97,6 +88,13 @@ Desired configuration of the datalab.
         <td>string</td>
         <td>
           Optional EnvironmentConfig name. Use a lowercase DNS name with 1 to 63 characters. See the installation guide for selection rules.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#datalabspecs3">s3</a></b></td>
+        <td>object</td>
+        <td>
+          Read-only virtual S3 exports. Each export has a separate optional OAuth scope. Without exports, no S3 server is created.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -142,13 +140,91 @@ Desired configuration of the datalab.
       </tr></tbody>
 </table>
 
+### Datalab.spec.s3
+<sup><sup>[↩ Parent](#datalabspec)</sup></sup>
+
+Read-only virtual S3 exports. Each export has a separate optional OAuth scope. Without exports, no S3 server is created.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#datalabspecs3exportskey">exports</a></b></td>
+        <td>map[string]object</td>
+        <td>
+          <br/>
+          <br/>
+            <i>Validations</i>:<li>self.all(k, size(k) >= 3 && size(k) <= 40 && k.matches("^[a-z][a-z0-9-]*[a-z0-9]$")): Export names must use 3-40 lowercase letters, digits, or hyphens.</li>
+            <i>Default</i>: map[]<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+### Datalab.spec.s3.exports[key]
+<sup><sup>[↩ Parent](#datalabspecs3)</sup></sup>
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#datalabspecs3exportskeysource">source</a></b></td>
+        <td>object</td>
+        <td>
+          <br/>
+        </td>
+        <td>true</td>
+      </tr></tbody>
+</table>
+
+### Datalab.spec.s3.exports[key].source
+<sup><sup>[↩ Parent](#datalabspecs3exportskey)</sup></sup>
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>bucket</b></td>
+        <td>string</td>
+        <td>
+          <br/>
+          <br/>
+            <i>Validations</i>:<li>!self.contains("..") && !self.matches("^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$"): Select an S3 bucket name, without consecutive dots or an IP address.</li>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>prefix</b></td>
+        <td>string</td>
+        <td>
+          <br/>
+          <br/>
+            <i>Validations</i>:<li>self == "" || (!self.startsWith("/") && self.endsWith("/") && !self.contains("//") && self.split("/").all(p, p != "." && p != "..")): Use an empty prefix or a relative path ending in /, without empty or dot segments.</li>
+            <i>Default</i>: <br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
 
 ### Datalab.spec.stores[key]
 <sup><sup>[↩ Parent](#datalabspec)</sup></sup>
-
-
-
-
 
 <table>
     <thead>
@@ -197,13 +273,8 @@ Desired configuration of the datalab.
       </tr></tbody>
 </table>
 
-
 ### Datalab.spec.userOverrides[key]
 <sup><sup>[↩ Parent](#datalabspec)</sup></sup>
-
-
-
-
 
 <table>
     <thead>
@@ -236,11 +307,8 @@ Desired configuration of the datalab.
       </tr></tbody>
 </table>
 
-
 ### Datalab.spec.vclusters[key]
 <sup><sup>[↩ Parent](#datalabspec)</sup></sup>
-
-
 
 Virtual Kubernetes clusters keyed by instance name.
 
@@ -297,13 +365,8 @@ Virtual Kubernetes clusters keyed by instance name.
       </tr></tbody>
 </table>
 
-
 ### Datalab.spec.vclusters[key].groups[index]
 <sup><sup>[↩ Parent](#datalabspecvclusterskey)</sup></sup>
-
-
-
-
 
 <table>
     <thead>
@@ -342,13 +405,8 @@ Virtual Kubernetes clusters keyed by instance name.
       </tr></tbody>
 </table>
 
-
 ### Datalab.spec.vclusters[key].secretBindings[index]
 <sup><sup>[↩ Parent](#datalabspecvclusterskey)</sup></sup>
-
-
-
-
 
 <table>
     <thead>
@@ -385,13 +443,8 @@ Virtual Kubernetes clusters keyed by instance name.
       </tr></tbody>
 </table>
 
-
 ### Datalab.spec.vclusters[key].secretBindings[index].target
 <sup><sup>[↩ Parent](#datalabspecvclusterskeysecretbindingsindex)</sup></sup>
-
-
-
-
 
 <table>
     <thead>
@@ -419,13 +472,8 @@ Virtual Kubernetes clusters keyed by instance name.
       </tr></tbody>
 </table>
 
-
 ### Datalab.spec.vclusters[key].volumeBindings[index]
 <sup><sup>[↩ Parent](#datalabspecvclusterskey)</sup></sup>
-
-
-
-
 
 <table>
     <thead>
@@ -453,13 +501,8 @@ Virtual Kubernetes clusters keyed by instance name.
       </tr></tbody>
 </table>
 
-
 ### Datalab.spec.vclusters[key].volumeBindings[index].target
 <sup><sup>[↩ Parent](#datalabspecvclusterskeyvolumebindingsindex)</sup></sup>
-
-
-
-
 
 <table>
     <thead>
@@ -489,13 +532,8 @@ Virtual Kubernetes clusters keyed by instance name.
       </tr></tbody>
 </table>
 
-
 ### Datalab.spec.volumes[key]
 <sup><sup>[↩ Parent](#datalabspec)</sup></sup>
-
-
-
-
 
 <table>
     <thead>
@@ -532,11 +570,8 @@ Virtual Kubernetes clusters keyed by instance name.
       </tr></tbody>
 </table>
 
-
 ### Datalab.status
 <sup><sup>[↩ Parent](#datalab)</sup></sup>
-
-
 
 Current observed state of the datalab.
 
@@ -564,6 +599,13 @@ Current observed state of the datalab.
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b><a href="#datalabstatuss3">s3</a></b></td>
+        <td>object</td>
+        <td>
+          Proxy endpoint and token profiles. Readiness does not grant caller access.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b><a href="#datalabstatusvclustersindex">vclusters</a></b></td>
         <td>[]object</td>
         <td>
@@ -580,13 +622,8 @@ Current observed state of the datalab.
       </tr></tbody>
 </table>
 
-
 ### Datalab.status.connections[index]
 <sup><sup>[↩ Parent](#datalabstatus)</sup></sup>
-
-
-
-
 
 <table>
     <thead>
@@ -679,13 +716,8 @@ Current observed state of the datalab.
       </tr></tbody>
 </table>
 
-
 ### Datalab.status.connections[index].secretRef
 <sup><sup>[↩ Parent](#datalabstatusconnectionsindex)</sup></sup>
-
-
-
-
 
 <table>
     <thead>
@@ -713,13 +745,8 @@ Current observed state of the datalab.
       </tr></tbody>
 </table>
 
-
 ### Datalab.status.oauth2[index]
 <sup><sup>[↩ Parent](#datalabstatus)</sup></sup>
-
-
-
-
 
 <table>
     <thead>
@@ -770,13 +797,8 @@ Current observed state of the datalab.
       </tr></tbody>
 </table>
 
-
 ### Datalab.status.oauth2[index].secretRef
 <sup><sup>[↩ Parent](#datalabstatusoauth2index)</sup></sup>
-
-
-
-
 
 <table>
     <thead>
@@ -804,13 +826,103 @@ Current observed state of the datalab.
       </tr></tbody>
 </table>
 
+### Datalab.status.s3
+<sup><sup>[↩ Parent](#datalabstatus)</sup></sup>
+
+Proxy endpoint and token profiles. Readiness does not grant caller access.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#datalabstatuss3profilesindex">profiles</a></b></td>
+        <td>[]object</td>
+        <td>
+          <br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>ready</b></td>
+        <td>boolean</td>
+        <td>
+          <br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>endpoint</b></td>
+        <td>string</td>
+        <td>
+          <br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+### Datalab.status.s3.profiles[index]
+<sup><sup>[↩ Parent](#datalabstatuss3)</sup></sup>
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>accessKeyId</b></td>
+        <td>string</td>
+        <td>
+          <br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          <br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>ready</b></td>
+        <td>boolean</td>
+        <td>
+          <br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>role</b></td>
+        <td>string</td>
+        <td>
+          <br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>scope</b></td>
+        <td>string</td>
+        <td>
+          <br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>bucket</b></td>
+        <td>string</td>
+        <td>
+          <br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
 
 ### Datalab.status.vclusters[index]
 <sup><sup>[↩ Parent](#datalabstatus)</sup></sup>
-
-
-
-
 
 <table>
     <thead>
@@ -872,13 +984,8 @@ Current observed state of the datalab.
       </tr></tbody>
 </table>
 
-
 ### Datalab.status.volumes[index]
 <sup><sup>[↩ Parent](#datalabstatus)</sup></sup>
-
-
-
-
 
 <table>
     <thead>
@@ -922,13 +1029,8 @@ Current observed state of the datalab.
       </tr></tbody>
 </table>
 
-
 ### Datalab.status.volumes[index].pvcRef
 <sup><sup>[↩ Parent](#datalabstatusvolumesindex)</sup></sup>
-
-
-
-
 
 <table>
     <thead>
@@ -956,13 +1058,8 @@ Current observed state of the datalab.
       </tr></tbody>
 </table>
 
-
 ### Datalab.status.volumes[index].backup
 <sup><sup>[↩ Parent](#datalabstatusvolumesindex)</sup></sup>
-
-
-
-
 
 <table>
     <thead>

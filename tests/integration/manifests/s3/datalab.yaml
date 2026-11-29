@@ -11,6 +11,16 @@ spec:
     compositionRef: {name: test-datalab}
   environmentName: datalab-custom
   users: [verify-s3]
+  s3:
+    exports:
+      all:
+        source:
+          bucket: verify-s3-data
+          prefix: ""
+      project-a:
+        source:
+          bucket: verify-s3-exports
+          prefix: project-a/
 ---
 apiVersion: v1
 kind: Secret

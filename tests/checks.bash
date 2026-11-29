@@ -9,6 +9,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 reports="${1:-build/file-security/$(date -u +%Y%m%dT%H%M%SZ)-$$}"
 printf 'File security reports: %s\n' "${reports}"
 python3 tests/ci-checks.py
+python3 scripts/build-api-docs.py --check
 build/tools/actionlint -shellcheck=
 python3 scripts/security.py files --reports "${reports}"
 mkdocs build --strict --site-dir build/docs-check

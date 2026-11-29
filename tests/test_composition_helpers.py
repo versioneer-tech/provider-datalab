@@ -46,6 +46,17 @@ class HelperTests(unittest.TestCase):
                 self.assertNotEqual(valkey, store)
                 self.assertLessEqual(len(valkey), 40)
 
+    def test_identity_names_preserve_hyphens_and_distinguish_component_boundaries(self):
+        name = load_helpers("_identity_name")["_identity_name"]
+        self.assertEqual(name("s-joe", "s3", "all"), "s-joe.s3.all")
+        self.assertNotEqual(name("s-joe", "vclusters", "vc0-demo", "admin"),
+                            name("s-joe", "vclusters", "vc0", "demo-admin"))
+        first = name("test-team", "vclusters", "a" * 63, "demo")
+        second = name("test-team", "vclusters", "a" * 62 + "b", "demo")
+        self.assertLessEqual(len(first), 63)
+        self.assertNotEqual(first, second)
+        self.assertEqual(first, name("test-team", "vclusters", "a" * 63, "demo"))
+
 
 if __name__ == "__main__":
     unittest.main()

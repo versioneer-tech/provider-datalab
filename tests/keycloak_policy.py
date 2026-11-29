@@ -68,6 +68,10 @@ def verify_keycloak_policy(resources, image=None):
                    'firstName': 'Test', 'lastName': 'User', 'email': 'test@example.test',
                    'realmRoles': ['offline_access'], 'clientRoles': {client_id: list(role_names.values())},
                    'credentials': [{'type': 'password', 'value': 'test-password', 'temporary': False}]},
+                  {'username': 'test-unassigned', 'enabled': True, 'emailVerified': True,
+                   'firstName': 'Test', 'lastName': 'Unassigned', 'email': 'unassigned@example.test',
+                   'clientRoles': {client_id: ['ws_api']},
+                   'credentials': [{'type': 'password', 'value': 'test-password', 'temporary': False}]},
                   {'username': 'test-member', 'enabled': True, 'emailVerified': True,
                    'firstName': 'Test', 'lastName': 'Member', 'email': 'member@example.test',
                    'groups': ['/' + client_id, '/' + other_client_id],
@@ -196,7 +200,7 @@ def verify_keycloak_policy(resources, image=None):
             assert status == 200, 'Local test user token issuance failed'
             original = claims(human['access_token'])
             original_roles = set(original['resource_access'][client_id]['roles'])
-            assert 'vcluster_vc0_cluster-admin' in original_roles
+            assert 'vclusters_vc0_cluster-admin' in original_roles
             assert claims(human['refresh_token'])['typ'] == 'Offline', 'The CLI login did not receive offline access'
             policies['policies'][0]['enabled'] = True
             status, _ = call('/admin/realms/test-refresh/client-policies/policies', token=admin['access_token'], body=policies)
@@ -215,11 +219,24 @@ def verify_keycloak_policy(resources, image=None):
             assert status == 200, 'The namespace token exchange failed'
             delegated_claims = claims(delegated['access_token'])
             assert delegated_claims['sub'] == original['sub']
-            assert set(delegated_claims['resource_access'][client_id]['roles']) == {'ws_api', 'vcluster_vc0_namespace-demo'}
+            assert set(delegated_claims['resource_access'][client_id]['roles']) == {'ws_api', 'vclusters_vc0_namespace-demo'}
             assert not delegated.get('refresh_token')
+            status, s3 = call(endpoint, {**exchange, 'scope': client_id + ':s3_project-a'})
+            assert status == 200, 'The S3 profile token exchange failed'
+            assert set(claims(s3['access_token'])['resource_access'][client_id]['roles']) == {'ws_api', 's3_project-a'}
+            assert not s3.get('refresh_token')
+            status, unassigned = call(endpoint, {**credentials, 'grant_type': 'password',
+                'username': 'test-unassigned', 'password': 'test-password', 'scope': 'openid'})
+            assert status == 200, 'The user without profile assignments could not log in'
+            for selected in (scope, client_id + ':s3_project-a'):
+                status, missing = call(endpoint, {**exchange, 'subject_token': unassigned['access_token'],
+                    'scope': selected})
+                assert status == 200, 'The exchange without the requested role failed'
+                assert set(claims(missing['access_token'])['resource_access'][client_id]['roles']) == {'ws_api'}, (
+                    'A requested scope emitted an unassigned profile role')
             for selected in [client_id + ':interactive', client_id + ':interactive ' + scope]:
                 status, rejected = call(endpoint, {**exchange, 'scope': selected})
                 assert status == 400 and rejected.get('error') == 'invalid_request', 'Interactive exchange was not rejected'
-            print('PASS real Keycloak exchange keeps only the selected role and rejects interactive and mixed scopes', flush=True)
+            print('PASS real Keycloak exchange selects held vCluster and S3 roles, omits unassigned roles, and rejects interactive scopes', flush=True)
         finally:
             subprocess.run(['docker', 'rm', '-f', name], capture_output=True)

@@ -75,7 +75,7 @@ python3.13 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install --only-binary=:all: --require-hashes \
   -r scripts/requirements.txt -r docs/requirements.txt -r tools/requirements.txt
-python3 scripts/install-tools.py actionlint gitleaks crossplane dyff
+python3 scripts/install-tools.py actionlint gitleaks crdoc crossplane dyff kubectl
 export PATH="$PWD/build/tools:$PATH"
 ```
 
@@ -83,10 +83,9 @@ Add tools when you need the corresponding task:
 
 | Task | Install command |
 | --- | --- |
-| Kubernetes integration | `python3 scripts/install-tools.py kind kubectl helm crane` |
+| Kubernetes integration | `python3 scripts/install-tools.py kind helm crane` |
 | Full unit dependency reports | `python3 scripts/install-tools.py crane trivy govulncheck` |
 | Package security scans | `python3 scripts/install-tools.py crane trivy` |
-| Generate the API reference | `python3 scripts/install-tools.py crdoc` |
 
 ### Build
 
@@ -104,13 +103,28 @@ python3 scripts/build-composition.py --response-ttl 1m --output /tmp/datalab-it-
 
 This keeps the source defaults unchanged. An EnvironmentConfig TTL takes precedence.
 
+Regenerate the API reference after an XRD change:
+
+```bash
+python3 scripts/build-api-docs.py
+```
+
+File checks reject a stale reference. Release documentation uses the same generator.
+
 ### Checks
+
+Each change cycle includes a review of all maintained Markdown, including
+READMEs, guides, ADRs, and the changelog. Check that a reader can complete the
+task, names and examples match the source, and prerequisites and limits are
+clear. Remove repetition, obsolete content, and details that do not help use
+or maintenance. Repeat the review after fixes; automated checks cannot judge
+whether the text is clear or complete.
 
 Use the same commands locally and in CI:
 
 | Command | What it checks |
 | --- | --- |
-| `bash tests/checks.bash` | Documentation, workflow syntax, secret detection, generated composition, copyright, and whitespace. No Docker or cluster needed. |
+| `bash tests/checks.bash` | Strict docs, API reference freshness, workflow syntax, secret detection, generated composition, copyright, and whitespace. No Docker or cluster needed. |
 | `bash tests/unit.bash fast` | Python helper and security-policy tests. No Docker needed. |
 | `bash tests/unit.bash` | All units, render fixtures, admission rules, and real Keycloak login and token exchange. Needs Docker. |
 | `bash tests/integration/run.bash all --kind` | All eight profiles on the dedicated Kind cluster. Run after units pass. |
@@ -125,6 +139,20 @@ running fixtures. Reports stay under `build/test-dependencies/`. Review findings
 and check failures before using the fixtures. Test-only findings are advisory;
 they do not approve a production candidate. Run `bash tests/dependencies.bash`
 for these reports alone. Focused and fast unit commands omit this network check.
+
+For virtual S3 export changes, focused iteration can use:
+
+```bash
+python3 -m unittest discover -s tests -p test_s3_exports.py
+python3 tests/s3-exports.py
+bash tests/integration/verify-s3.bash --exports-only
+```
+
+The last command uses the dedicated Kind target by default. Install the current
+XRD and test Composition first. It reuses the S3 profile's running Keycloak,
+MinIO, Gateway, and certificate. It checks role grants, virtual reads, rejected
+requests, and an open download during profile addition and removal. These
+focused checks do not replace the required full checks before release.
 
 To select the required checks for a pull request:
 
@@ -192,6 +220,7 @@ See [SECURITY.md](SECURITY.md) for private vulnerability reports, access
 boundaries, temporary exceptions, scheduled scans, and the
 [release procedure](SECURITY.md#candidate-and-publication).
 Use [CONTRIBUTING.md](CONTRIBUTING.md) for pull request guidance.
+See [CHANGELOG.md](CHANGELOG.md) for release changes.
 
 ## License
 

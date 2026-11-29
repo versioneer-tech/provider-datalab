@@ -32,6 +32,9 @@ status:
       namespace: default
     type: registry
   oauth2: []
+  s3:
+    profiles: []
+    ready: false
   volumes: []
 ---
 apiVersion: v1
@@ -602,24 +605,6 @@ spec:
           sectionName: workspaces-https
         rules:
         - backendRefs:
-          - name: data-s3
-            port: 8080
-          matches:
-          - headers:
-            - name: User-Agent
-              type: RegularExpression
-              value: ^aws-cli/.*
-          - headers:
-            - name: Authorization
-              type: RegularExpression
-              value: ^AWS4-HMAC-SHA256 .*
-          - queryParams:
-            - name: X-Amz-Algorithm
-              value: AWS4-HMAC-SHA256
-          timeouts:
-            backendRequest: 3600s
-            request: 3600s
-        - backendRefs:
           - name: package-r
             port: 4180
           timeouts:
@@ -635,439 +620,6 @@ spec:
       c.type == 'Accepted' && c.status == 'True' && c.observedGeneration == object.metadata.generation) && p.conditions.exists(c,
       c.type == 'ResolvedRefs' && c.status == 'True' && c.observedGeneration == object.metadata.generation))
     policy: DeriveFromCelQuery
-  watch: true
----
-apiVersion: kubernetes.m.crossplane.io/v1alpha1
-kind: Object
-metadata:
-  name: data-s3-config-s-john
-  namespace: default
-spec:
-  forProvider:
-    manifest:
-      apiVersion: v1
-      data:
-        nginx.conf: |
-          pid /tmp/nginx.pid;
-          error_log /dev/stderr warn;
-          events { worker_connections 1024; }
-          http {
-            access_log off;
-            client_body_temp_path /tmp/body; proxy_temp_path /tmp/proxy;
-            fastcgi_temp_path /tmp/fastcgi; uwsgi_temp_path /tmp/uwsgi; scgi_temp_path /tmp/scgi;
-            map $http_authorization $tenant_valid {
-              default 0;
-              ~^AWS4-HMAC-SHA256\s+Credential=s-john/ 1;
-            }
-            server {
-              listen 8080;
-              location = /_live { return 200; }
-              location = /_ready { proxy_pass http://127.0.0.1:4180/ready; }
-              location = /_auth/ping { proxy_pass http://127.0.0.1:4180/ping; }
-              location = /_auth/ready { proxy_pass http://127.0.0.1:4180/ready; }
-              location / {
-                if ($tenant_valid = 0) { return 403; }
-                if ($http_x_amz_security_token = "") { return 403; }
-                limit_except GET { deny all; }
-                auth_request /_s3_auth;
-                proxy_set_header Host $http_host;
-                proxy_buffering off; proxy_read_timeout 3600s;
-                proxy_pass http://127.0.0.1:8081;
-              }
-              location = /_s3_auth {
-                internal; proxy_pass_request_body off;
-                proxy_set_header Content-Length "";
-                proxy_set_header Cookie "";
-                proxy_set_header Authorization "Bearer $http_x_amz_security_token";
-                proxy_pass http://127.0.0.1:4180/oauth2/auth?;
-              }
-            }
-          }
-      kind: ConfigMap
-      metadata:
-        name: data-s3
-        namespace: s-john
-  providerConfigRef:
-    kind: ProviderConfig
-    name: provider-kubernetes
-  readiness:
-    policy: SuccessfulCreate
-  watch: true
----
-apiVersion: kubernetes.m.crossplane.io/v1alpha1
-kind: Object
-metadata:
-  name: data-s3-deployment-s-john
-  namespace: default
-spec:
-  forProvider:
-    manifest:
-      apiVersion: apps/v1
-      kind: Deployment
-      metadata:
-        labels:
-          app.kubernetes.io/instance: s-john
-          app.kubernetes.io/name: data-s3
-        name: data-s3
-        namespace: s-john
-      spec:
-        replicas: 1
-        revisionHistoryLimit: 2
-        selector:
-          matchLabels:
-            app.kubernetes.io/instance: s-john
-            app.kubernetes.io/name: data-s3
-        template:
-          metadata:
-            annotations:
-              datalabs.versioneer.at/gateway-config-checksum: dd99ffc74b3c0d29df6100579de7911c9537e7fe0f2899d186723a059885df1a
-              datalabs.versioneer.at/storage-secret-checksum: e82525376bdef67fe9224fbf1d48e923712012f517d3b372156910fe74d4647e
-            labels:
-              app.kubernetes.io/instance: s-john
-              app.kubernetes.io/name: data-s3
-          spec:
-            automountServiceAccountToken: false
-            containers:
-            - args:
-              - serve
-              - s3
-              - 'upstream:'
-              - --addr=127.0.0.1:8081
-              - --auth-key=s-john,s-john
-              - --config=/dev/null
-              - --cache-dir=/cache
-              - --dir-cache-time=10s
-              - --read-only
-              env:
-              - name: RCLONE_CONFIG_UPSTREAM_TYPE
-                value: s3
-              - name: RCLONE_CONFIG_UPSTREAM_ENV_AUTH
-                value: 'true'
-              - name: AWS_SHARED_CREDENTIALS_FILE
-                value: /var/run/datalab/storage/aws-credentials
-              - name: RCLONE_CONFIG_UPSTREAM_PROVIDER
-                value: Other
-              - name: RCLONE_CONFIG_UPSTREAM_FORCE_PATH_STYLE
-                value: 'true'
-              - name: RCLONE_CONFIG_UPSTREAM_ENDPOINT
-                valueFrom:
-                  secretKeyRef:
-                    key: AWS_ENDPOINT_URL
-                    name: s-john-storage
-              - name: RCLONE_CONFIG_UPSTREAM_REGION
-                valueFrom:
-                  secretKeyRef:
-                    key: AWS_REGION
-                    name: s-john-storage
-              image: rclone/rclone:1.76.0
-              imagePullPolicy: IfNotPresent
-              livenessProbe:
-                exec:
-                  command:
-                  - sh
-                  - -ec
-                  - |
-                    response=$(wget -S -O /dev/null -T 2 http://127.0.0.1:8081/ 2>&1 || true)
-                    case "$response" in *'403 Forbidden'*) exit 0;; *) exit 1;; esac
-                periodSeconds: 20
-                timeoutSeconds: 3
-              name: s3
-              readinessProbe:
-                exec:
-                  command:
-                  - rclone
-                  - lsf
-                  - ':s3:'
-                  - --config=/dev/null
-                  - --s3-provider=Other
-                  - --s3-endpoint=http://127.0.0.1:8081
-                  - --s3-access-key-id=s-john
-                  - --s3-secret-access-key=s-john
-                  - --s3-env-auth=false
-                periodSeconds: 30
-                timeoutSeconds: 20
-              resources:
-                limits:
-                  cpu: 500m
-                  memory: 512Mi
-                requests:
-                  cpu: 50m
-                  memory: 128Mi
-              securityContext:
-                allowPrivilegeEscalation: false
-                capabilities:
-                  drop:
-                  - ALL
-                readOnlyRootFilesystem: true
-              startupProbe:
-                exec:
-                  command:
-                  - sh
-                  - -ec
-                  - |
-                    response=$(wget -S -O /dev/null -T 2 http://127.0.0.1:8081/ 2>&1 || true)
-                    case "$response" in *'403 Forbidden'*) exit 0;; *) exit 1;; esac
-                failureThreshold: 60
-                periodSeconds: 5
-                timeoutSeconds: 3
-              volumeMounts:
-              - mountPath: /cache
-                name: cache
-              - mountPath: /tmp
-                name: tmp
-              - mountPath: /var/run/datalab/storage
-                name: storage-credentials
-                readOnly: true
-            - args:
-              - --metrics-address=127.0.0.1:44180
-              - --provider=keycloak-oidc
-              - --provider-display-name=acme realm
-              - --client-id=s-john
-              - --client-secret-file=/var/run/datalab/oauth2/client_secret
-              - --cookie-secret-file=/var/run/datalab/oauth2/cookie_secret
-              - --oidc-issuer-url=https://identity.acme.com/realms/acme
-              - --skip-oidc-discovery=true
-              - --login-url=https://identity.acme.com/realms/acme/protocol/openid-connect/auth
-              - --redeem-url=http://keycloak.keycloak:8080/realms/acme/protocol/openid-connect/token
-              - --oidc-jwks-url=http://keycloak.keycloak:8080/realms/acme/protocol/openid-connect/certs
-              - --profile-url=http://keycloak.keycloak:8080/realms/acme/protocol/openid-connect/userinfo
-              - --insecure-oidc-skip-nonce=false
-              - --scope=openid email profile
-              - --code-challenge-method=S256
-              - --redirect-url=https://s-john.lab.acme.com/oauth2/callback
-              - --upstream-timeout=3600s
-              - --email-domain=*
-              - --reverse-proxy=true
-              - --trusted-proxy-ip=10.42.0.0/16
-              - --whitelist-domain=s-john.lab.acme.com
-              - --pass-basic-auth=false
-              - --pass-access-token=false
-              - --pass-authorization-header=false
-              - --pass-user-headers=true
-              - --skip-provider-button=true
-              - --cookie-name=__Host-s-john
-              - --cookie-secure=true
-              - --cookie-httponly=true
-              - --cookie-samesite=lax
-              - --cookie-refresh=1h
-              - --cookie-expire=8h
-              - --cookie-csrf-per-request=true
-              - --cookie-csrf-per-request-limit=5
-              - --silence-ping-logging=true
-              - --http-address=127.0.0.1:4180
-              - --upstream=static://202
-              - --skip-jwt-bearer-tokens=true
-              - --bearer-token-login-fallback=false
-              - --insecure-oidc-allow-unverified-email=true
-              - --allowed-role=s-john:ws_access
-              - --allowed-role=s-john:ws_admin
-              - --allowed-role=s-john:ws_api
-              - --request-logging=false
-              - --auth-logging=false
-              image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
-              imagePullPolicy: IfNotPresent
-              livenessProbe:
-                httpGet:
-                  path: /_auth/ping
-                  port: 8080
-                periodSeconds: 20
-              name: oauth2-proxy
-              readinessProbe:
-                httpGet:
-                  path: /_auth/ready
-                  port: 8080
-                periodSeconds: 10
-              resources:
-                limits:
-                  cpu: 250m
-                  memory: 128Mi
-                requests:
-                  cpu: 20m
-                  memory: 64Mi
-              securityContext:
-                allowPrivilegeEscalation: false
-                capabilities:
-                  drop:
-                  - ALL
-                readOnlyRootFilesystem: true
-                runAsGroup: 65532
-                runAsUser: 65532
-              startupProbe:
-                failureThreshold: 60
-                httpGet:
-                  path: /_auth/ping
-                  port: 8080
-                periodSeconds: 5
-              volumeMounts:
-              - mountPath: /tmp
-                name: tmp
-              - mountPath: /var/run/datalab/oauth2
-                name: oauth2-credentials
-                readOnly: true
-            - args:
-              - -g
-              - daemon off;
-              command:
-              - nginx
-              image: nginx/nginx-unprivileged:1.30.8-alpine-slim@sha256:04c98c78c1de60ddeada00d7d2207dcd146ecd07b61b9941c9a5799cfb258d28
-              livenessProbe:
-                httpGet:
-                  path: /_live
-                  port: s3-gateway
-                periodSeconds: 20
-                timeoutSeconds: 3
-              name: gateway
-              ports:
-              - containerPort: 8080
-                name: s3-gateway
-              readinessProbe:
-                httpGet:
-                  path: /_ready
-                  port: s3-gateway
-              resources:
-                limits:
-                  cpu: 250m
-                  memory: 64Mi
-                requests:
-                  cpu: 10m
-                  memory: 16Mi
-              securityContext:
-                allowPrivilegeEscalation: false
-                capabilities:
-                  drop:
-                  - ALL
-                readOnlyRootFilesystem: true
-              startupProbe:
-                failureThreshold: 30
-                httpGet:
-                  path: /_live
-                  port: s3-gateway
-                periodSeconds: 5
-              volumeMounts:
-              - mountPath: /tmp
-                name: tmp
-              - mountPath: /etc/nginx/nginx.conf
-                name: gateway-config
-                readOnly: true
-                subPath: nginx.conf
-            securityContext:
-              fsGroup: 100
-              runAsGroup: 100
-              runAsNonRoot: true
-              runAsUser: 1000
-              seccompProfile:
-                type: RuntimeDefault
-            volumes:
-            - emptyDir:
-                sizeLimit: 256Mi
-              name: cache
-            - emptyDir:
-                sizeLimit: 128Mi
-              name: tmp
-            - name: storage-credentials
-              secret:
-                defaultMode: 288
-                items:
-                - key: aws-credentials
-                  path: aws-credentials
-                secretName: s-john-storage
-            - name: oauth2-credentials
-              secret:
-                defaultMode: 288
-                items:
-                - key: client_secret
-                  path: client_secret
-                - key: cookie_secret
-                  path: cookie_secret
-                secretName: s-john-oauth2-client
-            - configMap:
-                name: data-s3
-              name: gateway-config
-  providerConfigRef:
-    kind: ProviderConfig
-    name: provider-kubernetes
-  readiness:
-    celQuery: has(object.status) && has(object.status.observedGeneration) && object.status.observedGeneration >=
-      object.metadata.generation && has(object.status.availableReplicas) && object.status.availableReplicas >= 1
-    policy: DeriveFromCelQuery
-  watch: true
----
-apiVersion: kubernetes.m.crossplane.io/v1alpha1
-kind: Object
-metadata:
-  name: data-s3-networkpolicy-s-john
-  namespace: default
-spec:
-  forProvider:
-    manifest:
-      apiVersion: networking.k8s.io/v1
-      kind: NetworkPolicy
-      metadata:
-        labels:
-          app.kubernetes.io/instance: s-john
-          app.kubernetes.io/name: data-s3
-        name: data-s3
-        namespace: s-john
-      spec:
-        egress:
-        - ports:
-          - port: 8080
-            protocol: TCP
-          to:
-          - namespaceSelector:
-              matchLabels:
-                kubernetes.io/metadata.name: keycloak
-        ingress:
-        - from:
-          - namespaceSelector:
-              matchLabels:
-                kubernetes.io/metadata.name: contour
-          ports:
-          - port: 8080
-            protocol: TCP
-        podSelector:
-          matchLabels:
-            app.kubernetes.io/instance: s-john
-            app.kubernetes.io/name: data-s3
-        policyTypes:
-        - Ingress
-        - Egress
-  providerConfigRef:
-    kind: ProviderConfig
-    name: provider-kubernetes
-  readiness:
-    policy: SuccessfulCreate
-  watch: true
----
-apiVersion: kubernetes.m.crossplane.io/v1alpha1
-kind: Object
-metadata:
-  name: data-s3-service-s-john
-  namespace: default
-spec:
-  forProvider:
-    manifest:
-      apiVersion: v1
-      kind: Service
-      metadata:
-        labels:
-          app.kubernetes.io/instance: s-john
-          app.kubernetes.io/name: data-s3
-        name: data-s3
-        namespace: s-john
-      spec:
-        ports:
-        - name: s3
-          port: 8080
-          targetPort: s3-gateway
-        selector:
-          app.kubernetes.io/instance: s-john
-          app.kubernetes.io/name: data-s3
-  providerConfigRef:
-    kind: ProviderConfig
-    name: provider-kubernetes
-  readiness:
-    policy: SuccessfulCreate
   watch: true
 ---
 apiVersion: kubernetes.m.crossplane.io/v1alpha1
@@ -1106,24 +658,6 @@ spec:
 apiVersion: protection.crossplane.io/v1beta1
 kind: Usage
 metadata:
-  name: datalab-usage-0f71b63bb830-s-john-namespace-s-john-d-a16172ae57
-  namespace: default
-spec:
-  by:
-    apiVersion: kubernetes.m.crossplane.io/v1alpha1
-    kind: Object
-    resourceRef:
-      name: data-s3-service-s-john
-  of:
-    apiVersion: kubernetes.m.crossplane.io/v1alpha1
-    kind: Object
-    resourceRef:
-      name: namespace-s-john
-  replayDeletion: true
----
-apiVersion: protection.crossplane.io/v1beta1
-kind: Usage
-metadata:
   name: datalab-usage-4871b0c98762-s-john-namespace-s-john-d-b70bc068fc
   namespace: default
 spec:
@@ -1142,24 +676,6 @@ spec:
 apiVersion: protection.crossplane.io/v1beta1
 kind: Usage
 metadata:
-  name: datalab-usage-52b5642672da-s-john-namespace-s-john-d-c26ab27e06
-  namespace: default
-spec:
-  by:
-    apiVersion: kubernetes.m.crossplane.io/v1alpha1
-    kind: Object
-    resourceRef:
-      name: data-s3-networkpolicy-s-john
-  of:
-    apiVersion: kubernetes.m.crossplane.io/v1alpha1
-    kind: Object
-    resourceRef:
-      name: namespace-s-john
-  replayDeletion: true
----
-apiVersion: protection.crossplane.io/v1beta1
-kind: Usage
-metadata:
   name: datalab-usage-56fe7fe12ee6-s-john-namespace-s-john-n-0c0681d84f
   namespace: default
 spec:
@@ -1168,24 +684,6 @@ spec:
     kind: Object
     resourceRef:
       name: networkpolicy-s-john-allow-internal-egress
-  of:
-    apiVersion: kubernetes.m.crossplane.io/v1alpha1
-    kind: Object
-    resourceRef:
-      name: namespace-s-john
-  replayDeletion: true
----
-apiVersion: protection.crossplane.io/v1beta1
-kind: Usage
-metadata:
-  name: datalab-usage-5974b8b31846-s-john-namespace-s-john-d-53a25a5cab
-  namespace: default
-spec:
-  by:
-    apiVersion: kubernetes.m.crossplane.io/v1alpha1
-    kind: Object
-    resourceRef:
-      name: data-s3-deployment-s-john
   of:
     apiVersion: kubernetes.m.crossplane.io/v1alpha1
     kind: Object
@@ -1366,24 +864,6 @@ spec:
     kind: Object
     resourceRef:
       name: networkpolicy-s-john-deny-ingress
-  of:
-    apiVersion: kubernetes.m.crossplane.io/v1alpha1
-    kind: Object
-    resourceRef:
-      name: namespace-s-john
-  replayDeletion: true
----
-apiVersion: protection.crossplane.io/v1beta1
-kind: Usage
-metadata:
-  name: datalab-usage-b6baa25ad4da-s-john-namespace-s-john-d-de7f63be8e
-  namespace: default
-spec:
-  by:
-    apiVersion: kubernetes.m.crossplane.io/v1alpha1
-    kind: Object
-    resourceRef:
-      name: data-s3-config-s-john
   of:
     apiVersion: kubernetes.m.crossplane.io/v1alpha1
     kind: Object
@@ -1746,8 +1226,8 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: RoleMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-optional-role-s-john-interactive-b006c04221-s-john-ws-access-69369ba4d1
-  name: s-john-interactive-b006c04221-s-john-ws-access-69369ba4d1
+    crossplane.io/composition-resource-name: keycloak-optional-role-s-john-ws-access.interactive
+  name: s-john-ws-access.interactive
   namespace: default
 spec:
   forProvider:
@@ -1770,8 +1250,8 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: RoleMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-optional-role-s-john-interactive-b006c04221-s-john-ws-admin-ada8078621
-  name: s-john-interactive-b006c04221-s-john-ws-admin-ada8078621
+    crossplane.io/composition-resource-name: keycloak-optional-role-s-john-ws-admin.interactive
+  name: s-john-ws-admin.interactive
   namespace: default
 spec:
   forProvider:
@@ -2014,8 +1494,8 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: ProtocolMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-selected-role-s-john-interactive-b006c04221-s-john-ws-access-69369ba4d1
-  name: s-john-interactive-b006c04221-s-john-ws-access-69369ba4d1
+    crossplane.io/composition-resource-name: keycloak-selected-role-s-john-ws-access.interactive
+  name: s-john-ws-access.interactive
   namespace: default
 spec:
   forProvider:
@@ -2039,8 +1519,8 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: ProtocolMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-selected-role-s-john-interactive-b006c04221-s-john-ws-admin-ada8078621
-  name: s-john-interactive-b006c04221-s-john-ws-admin-ada8078621
+    crossplane.io/composition-resource-name: keycloak-selected-role-s-john-ws-admin.interactive
+  name: s-john-ws-admin.interactive
   namespace: default
 spec:
   forProvider:

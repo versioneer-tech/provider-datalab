@@ -4,10 +4,9 @@
 name: gateway
 image: nginx/nginx-unprivileged:1.30.8-alpine-slim@sha256:04c98c78c1de60ddeada00d7d2207dcd146ecd07b61b9941c9a5799cfb258d28
 command:
-- nginx
+- /bin/sh
 args:
-- -g
-- daemon off;
+- /etc/datalab/s3-runtime/start-gateway.sh
 securityContext:
   allowPrivilegeEscalation: false
   readOnlyRootFilesystem: true
@@ -44,6 +43,11 @@ volumeMounts:
 - name: tmp
   mountPath: /tmp
 - name: gateway-config
-  mountPath: /etc/nginx/nginx.conf
-  subPath: nginx.conf
+  mountPath: /etc/nginx
+  readOnly: true
+- name: s3-profiles
+  mountPath: /etc/datalab/s3-profiles
+  readOnly: true
+- name: s3-runtime
+  mountPath: /etc/datalab/s3-runtime
   readOnly: true

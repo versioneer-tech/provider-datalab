@@ -136,6 +136,32 @@ spec:
                 raise ValueError("httpRoute.timeouts.backendRequest must not exceed request; use request: 0s for no request timeout.")
             return timeouts
 
+        def _s3_exports(spec):
+            exports = (spec.get("s3") or {}).get("exports") or {}
+            if not isinstance(exports, dict) or len(exports) > 20:
+                raise ValueError("s3.exports must contain at most 20 named exports.")
+            result = {}
+            for name, export in sorted(exports.items()):
+                if (not isinstance(name, str)
+                        or not re.fullmatch(r"[a-z][a-z0-9-]{1,38}[a-z0-9]", name)):
+                    raise ValueError("S3 export names must use 3-40 lowercase letters, digits, or hyphens.")
+                source = export.get("source") if isinstance(export, dict) else None
+                if not isinstance(source, dict):
+                    raise ValueError(f"s3.exports.{name}.source must define a bucket and prefix.")
+                bucket, prefix = source.get("bucket"), source.get("prefix", "")
+                if (not isinstance(bucket, str) or not 3 <= len(bucket) <= 63
+                        or not re.fullmatch(r"[a-z0-9][a-z0-9.-]*[a-z0-9]", bucket)
+                        or ".." in bucket or re.fullmatch(r"[0-9]+(?:\.[0-9]+){3}", bucket)):
+                    raise ValueError(f"s3.exports.{name}.source.bucket must be an S3 bucket name.")
+                if (not isinstance(prefix, str) or len(prefix.encode()) > 1024
+                        or any(ord(char) < 32 or ord(char) == 127 for char in prefix)
+                        or "\\" in prefix or prefix.startswith("/")
+                        or (prefix and not prefix.endswith("/")) or "//" in prefix
+                        or any(part in (".", "..") for part in prefix.split("/"))):
+                    raise ValueError(f"s3.exports.{name}.source.prefix must be empty or a canonical relative path ending in /.")
+                result[name] = {"bucket": bucket, "prefix": prefix}
+            return result
+
 
         # Copyright 2026, EOX (https://eox.at) and Versioneer (https://versioneer.at)
         # SPDX-License-Identifier: Apache-2.0
@@ -147,6 +173,11 @@ spec:
 
         def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
             if not set_response_ttl(req, rsp, 60):
+                return
+            try:
+                exports = _s3_exports((_to_dict(req.observed.composite.resource).get("spec") or {}))
+            except ValueError as error:
+                response.fatal(rsp, str(error))
                 return
             context = _to_dict(req.context)
             environment = context.get("apiextensions.crossplane.io/environment", {}) or {}
@@ -164,7 +195,7 @@ spec:
             http_route = environment.get("httpRoute") or {}
             ingress_enabled = _boolish(ingress.get("enabled"))
             route_enabled = _boolish(http_route.get("enabled"))
-            s3_enabled = _boolish(http_route.get("enableS3"))
+            s3_enabled = bool(exports) and _boolish(http_route.get("enableS3"))
             try:
                 if route_enabled:
                     _http_route_timeouts(environment)
@@ -1115,11 +1146,45 @@ spec:
             digest = hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:10]
             return name[: limit - 11].rstrip("-") + "-" + digest
 
+        def _identity_name(*parts, limit=63):
+            # Connection labels and object references share these names.
+            name = ".".join(parts)
+            if len(name) <= limit:
+                return name
+            digest = hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:10]
+            return name[: limit - 11].rstrip(".-") + "." + digest
+
         def _vcluster_profile(name, instance, group):
-            return _resource_name(name, "vcluster", instance, group, limit=55)
+            return _identity_name(name, "vclusters", instance, group, limit=55)
+
+        def _s3_exports(spec):
+            exports = (spec.get("s3") or {}).get("exports") or {}
+            if not isinstance(exports, dict) or len(exports) > 20:
+                raise ValueError("s3.exports must contain at most 20 named exports.")
+            result = {}
+            for name, export in sorted(exports.items()):
+                if (not isinstance(name, str)
+                        or not re.fullmatch(r"[a-z][a-z0-9-]{1,38}[a-z0-9]", name)):
+                    raise ValueError("S3 export names must use 3-40 lowercase letters, digits, or hyphens.")
+                source = export.get("source") if isinstance(export, dict) else None
+                if not isinstance(source, dict):
+                    raise ValueError(f"s3.exports.{name}.source must define a bucket and prefix.")
+                bucket, prefix = source.get("bucket"), source.get("prefix", "")
+                if (not isinstance(bucket, str) or not 3 <= len(bucket) <= 63
+                        or not re.fullmatch(r"[a-z0-9][a-z0-9.-]*[a-z0-9]", bucket)
+                        or ".." in bucket or re.fullmatch(r"[0-9]+(?:\.[0-9]+){3}", bucket)):
+                    raise ValueError(f"s3.exports.{name}.source.bucket must be an S3 bucket name.")
+                if (not isinstance(prefix, str) or len(prefix.encode()) > 1024
+                        or any(ord(char) < 32 or ord(char) == 127 for char in prefix)
+                        or "\\" in prefix or prefix.startswith("/")
+                        or (prefix and not prefix.endswith("/")) or "//" in prefix
+                        or any(part in (".", "..") for part in prefix.split("/"))):
+                    raise ValueError(f"s3.exports.{name}.source.prefix must be empty or a canonical relative path ending in /.")
+                result[name] = {"bucket": bucket, "prefix": prefix}
+            return result
 
         def _vcluster_role(instance, group):
-            return f"vcluster_{instance}_{group}"
+            return f"vclusters_{instance}_{group}"
 
         def _vcluster_groups(config):
             groups = {group["name"]: group for group in config.get("groups") or []}
@@ -1323,7 +1388,7 @@ spec:
 
             put_keycloak_role_mapper("keycloak-role-mapper-api", f"{xr_name}-ws-api")
 
-            def put_selected_role(resource, role, scope_resource=None):
+            def put_selected_role(resource, role, scope_resource=None, mapper_resource=None):
                 # Keycloak includes all client-owned roles. Move only selected held roles
                 # into the request's realm role set before the claim mapper runs.
                 body = _render_template(
@@ -1336,8 +1401,7 @@ spec:
                     "name": scope_resource or xr_name,
                     "policy": {"resolution": "Required", "resolve": "Always"},
                 }
-                put("keycloak-selected-role", body,
-                    _resource_name(scope_resource, resource) if scope_resource else resource)
+                put("keycloak-selected-role", body, mapper_resource or resource)
 
             put_selected_role(f"{xr_name}-ws-api", "ws_api")
 
@@ -1365,11 +1429,12 @@ spec:
                     req, "keycloak/client-scope", realm=realm, scope_name=name,
                 ), resource)
                 for role, role_name in roles:
+                    mapper = _identity_name(role, "interactive") if name == interactive_scope else resource
                     put("keycloak-optional-role", _render_template(
                         req, "keycloak/optional-role-scope-mapper", realm=realm,
                         scope_resource=resource, role_resource=role,
-                    ), _resource_name(resource, role))
-                    put_selected_role(role, role_name, resource)
+                    ), mapper)
+                    put_selected_role(role, role_name, resource, mapper)
 
             instances = spec.get("vclusters") or {}
             additional_profiles = [
@@ -1381,6 +1446,15 @@ spec:
                 _vcluster_profile(xr_name, instance, group)
                 for instance, group in additional_profiles
             ]
+            s3_profiles = list(_s3_exports(spec))
+            s3_roles = []
+            for profile in s3_profiles:
+                role = _identity_name(xr_name, "s3", profile, limit=55)
+                s3_roles.append(role)
+                put("keycloak-s3-role", _render_template(
+                    req, "vcluster/identity-role", realm=realm, xr_name=xr_name,
+                    role_name=f"s3_{profile}",
+                ), role)
             admin_roles = [
                 _vcluster_profile(xr_name, instance, "cluster-admin")
                 for instance in sorted(instances)
@@ -1393,8 +1467,14 @@ spec:
             ])
             optional_scopes = [interactive_scope, "offline_access"]
             for (instance, group), role in zip(additional_profiles, additional_roles):
-                scope = f"{xr_name}:vclusters_{instance}_{group}"
-                put_scope(scope, _resource_name(role, "scope"), [(role, _vcluster_role(instance, group))])
+                role_name = _vcluster_role(instance, group)
+                scope = f"{xr_name}:{role_name}"
+                put_scope(scope, _identity_name(role, "scope"), [(role, role_name)])
+                optional_scopes.append(scope)
+
+            for profile, role in zip(s3_profiles, s3_roles):
+                scope = f"{xr_name}:s3_{profile}"
+                put_scope(scope, _identity_name(role, "scope"), [(role, f"s3_{profile}")])
                 optional_scopes.append(scope)
 
             for kind, field, names in (
@@ -1457,6 +1537,7 @@ spec:
                             f"{xr_name}-ws-access",
                             f"{xr_name}-ws-api",
                             *additional_roles,
+                            *s3_roles,
                         ]
                     ],
                 ),
@@ -1471,7 +1552,7 @@ spec:
                     group_name=f"{xr_name}-admin",
                     role_refs=[
                         {"name": role, "policy": {"resolution": "Required", "resolve": "Always"}}
-                        for role in [f"{xr_name}-ws-admin", f"{xr_name}-ws-api", *admin_roles, *additional_roles]
+                        for role in [f"{xr_name}-ws-admin", f"{xr_name}-ws-api", *admin_roles, *additional_roles, *s3_roles]
                     ],
                 ),
                 f"{xr_name}-admin",
@@ -1515,6 +1596,21 @@ spec:
                 ),
                 f"{xr_name}-ws-api",
             )
+
+            for profile, role in zip(s3_profiles, s3_roles):
+                binding = {
+                    "realmId": realm,
+                    "clientIdRef": {"name": xr_name, "policy": {"resolution": "Required", "resolve": "Always"}},
+                    "roleRef": {"name": role, "policy": {"resolution": "Required", "resolve": "Always"}},
+                    "serviceAccountUserClientIdRef": {
+                        "name": xr_name, "policy": {"resolution": "Required", "resolve": "Always"},
+                    },
+                }
+                if service_account_inputs:
+                    binding.update({**service_account_inputs, "role": f"s3_{profile}"})
+                put("keycloak-service-account-s3-role", _render_template(
+                    req, "keycloak/service-account-role", role_binding=binding,
+                ), role)
 
             for instance, config in sorted((spec.get("vclusters") or {}).items()):
                 for group in _vcluster_groups(config):
@@ -2826,7 +2922,7 @@ spec:
             return name[: limit - 11].rstrip("-") + "-" + digest
 
         def _vcluster_role(instance, group):
-            return f"vcluster_{instance}_{group}"
+            return f"vclusters_{instance}_{group}"
 
         def _vcluster_groups(config):
             groups = {group["name"]: group for group in config.get("groups") or []}
@@ -6144,6 +6240,8 @@ spec:
 
         import base64
 
+        import json
+
         import re
 
         from crossplane.function import request, response
@@ -6248,6 +6346,51 @@ spec:
                     return str(value)
             return None
 
+        def _s3_exports(spec):
+            exports = (spec.get("s3") or {}).get("exports") or {}
+            if not isinstance(exports, dict) or len(exports) > 20:
+                raise ValueError("s3.exports must contain at most 20 named exports.")
+            result = {}
+            for name, export in sorted(exports.items()):
+                if (not isinstance(name, str)
+                        or not re.fullmatch(r"[a-z][a-z0-9-]{1,38}[a-z0-9]", name)):
+                    raise ValueError("S3 export names must use 3-40 lowercase letters, digits, or hyphens.")
+                source = export.get("source") if isinstance(export, dict) else None
+                if not isinstance(source, dict):
+                    raise ValueError(f"s3.exports.{name}.source must define a bucket and prefix.")
+                bucket, prefix = source.get("bucket"), source.get("prefix", "")
+                if (not isinstance(bucket, str) or not 3 <= len(bucket) <= 63
+                        or not re.fullmatch(r"[a-z0-9][a-z0-9.-]*[a-z0-9]", bucket)
+                        or ".." in bucket or re.fullmatch(r"[0-9]+(?:\.[0-9]+){3}", bucket)):
+                    raise ValueError(f"s3.exports.{name}.source.bucket must be an S3 bucket name.")
+                if (not isinstance(prefix, str) or len(prefix.encode()) > 1024
+                        or any(ord(char) < 32 or ord(char) == 127 for char in prefix)
+                        or "\\" in prefix or prefix.startswith("/")
+                        or (prefix and not prefix.endswith("/")) or "//" in prefix
+                        or any(part in (".", "..") for part in prefix.split("/"))):
+                    raise ValueError(f"s3.exports.{name}.source.prefix must be empty or a canonical relative path ending in /.")
+                result[name] = {"bucket": bucket, "prefix": prefix}
+            return result
+
+        def _s3_profile_data(name, exports):
+            profiles, permissions = {}, {}
+            for profile, source in exports.items():
+                access_key = f"{name}.s3.{profile}"
+                upstream = f"{profile}=upstream:{source['bucket']}/{source['prefix']}"
+                profiles[access_key] = {
+                    "type": "combine", "_root": "",
+                    "upstreams": '"' + upstream.replace('"', '""') + '"',
+                    "_secret_access_key": access_key,
+                }
+                permissions[access_key] = f"role:{name}:s3_{profile}"
+            lines = ["map $s3_access_key $s3_allowed_groups {", '  default "";']
+            lines.extend(f'  "{key}" "{value}";' for key, value in sorted(permissions.items()))
+            lines.append("}")
+            return {
+                "authorization.conf": "\n".join(lines) + "\n",
+                **{key + ".json": json.dumps(value, sort_keys=True) for key, value in profiles.items()},
+            }
+
 
         # Copyright 2026, EOX (https://eox.at) and Versioneer (https://versioneer.at)
         # SPDX-License-Identifier: Apache-2.0
@@ -6347,7 +6490,8 @@ spec:
             route_timeouts = _http_route_timeouts(environment) if route_enabled else {}
             upstream_timeout = _safe_str((environment.get("oauth2Proxy") or {}).get("upstreamTimeout", "3600s"))
             permanent_access = ingress_enabled or route_enabled
-            s3_enabled = _boolish(gateway.get("enableS3"))
+            exports = _s3_exports(spec)
+            s3_enabled = bool(exports) and _boolish(gateway.get("enableS3"))
             gateway_namespace = _safe_str(gateway.get("parentNamespace"))
 
             endpoint_env = {
@@ -6613,7 +6757,6 @@ spec:
                 runtime_namespace=runtime_namespace,
                 s3_labels=s3_labels,
                 storage_secret_checksum=storage_secret_checksum,
-                auth_key_arg=f"--auth-key={xr_name},{xr_name}",
                 s3_environment=[
                     {"name": "RCLONE_CONFIG_UPSTREAM_TYPE", "value": "s3"},
                     {"name": "RCLONE_CONFIG_UPSTREAM_ENV_AUTH", "value": "true"},
@@ -6648,8 +6791,6 @@ spec:
                         )
                     ],
                 ],
-                access_key_arg=f"--s3-access-key-id={xr_name}",
-                secret_key_arg=f"--s3-secret-access-key={xr_name}",
             )
             s3_deployment["spec"]["template"]["spec"]["volumes"].append(
                 _copy.deepcopy(storage_volume)
@@ -6684,6 +6825,11 @@ spec:
                 else [],
             )
             if s3_enabled:
+                s3_profiles = _render_template(
+                    req, "data/s3-profiles", runtime_namespace=runtime_namespace,
+                    profile_data=_s3_profile_data(xr_name, exports),
+                )
+                s3_runtime = _render_template(req, "data/s3-runtime", runtime_namespace=runtime_namespace)
                 s3_network_policy["spec"]["policyTypes"].append("Egress")
                 s3_network_policy["spec"]["egress"] = _copy.deepcopy(
                     network_policy["spec"]["egress"]
@@ -6734,10 +6880,11 @@ spec:
                         "  access_log off;",
                         "  client_body_temp_path /tmp/body; proxy_temp_path /tmp/proxy;",
                         "  fastcgi_temp_path /tmp/fastcgi; uwsgi_temp_path /tmp/uwsgi; scgi_temp_path /tmp/scgi;",
-                        "  map $http_authorization $tenant_valid {",
-                        "    default 0;",
-                        f"    ~^AWS4-HMAC-SHA256\\s+Credential={xr_name}/ 1;",
+                        "  map $http_authorization $s3_access_key {",
+                        '    default "";',
+                        "    ~^AWS4-HMAC-SHA256\\s+Credential=([a-z0-9_.-]+)/ $1;",
                         "  }",
+                        "  include /etc/datalab/s3-profiles/authorization.conf;",
                         "  server {",
                         "    listen 8080;",
                         "    location = /_live { return 200; }",
@@ -6745,7 +6892,7 @@ spec:
                         "    location = /_auth/ping { proxy_pass http://127.0.0.1:4180/ping; }",
                         "    location = /_auth/ready { proxy_pass http://127.0.0.1:4180/ready; }",
                         "    location / {",
-                        "      if ($tenant_valid = 0) { return 403; }",
+                        '      if ($s3_allowed_groups = "") { return 403; }',
                         '      if ($http_x_amz_security_token = "") { return 403; }',
                         "      limit_except GET { deny all; }",
                         "      auth_request /_s3_auth;",
@@ -6758,7 +6905,7 @@ spec:
                         '      proxy_set_header Content-Length "";',
                         '      proxy_set_header Cookie "";',
                         '      proxy_set_header Authorization "Bearer $http_x_amz_security_token";',
-                        "      proxy_pass http://127.0.0.1:4180/oauth2/auth?;",
+                        "      proxy_pass http://127.0.0.1:4180/oauth2/auth?allowed_groups=$s3_allowed_groups;",
                         "    }",
                         "  }",
                         "}",
@@ -6779,7 +6926,7 @@ spec:
                     ] = oauth_cookie_checksum
                 pod["metadata"]["annotations"][
                     "datalabs.versioneer.at/gateway-config-checksum"
-                ] = _hashlib.sha256(gateway_config.encode()).hexdigest()
+                ] = _hashlib.sha256((gateway_config + _json.dumps(s3_runtime["data"], sort_keys=True)).encode()).hexdigest()
                 pod["spec"]["volumes"].append(
                     {"name": "gateway-config", "configMap": {"name": "data-s3"}}
                 )
@@ -6919,6 +7066,8 @@ spec:
                     emit(f"data-ingress-{xr_name}", permanent_ingress)
             if s3_enabled:
                 emit(f"data-s3-config-{xr_name}", s3_config)
+                emit(f"data-s3-profiles-{xr_name}", s3_profiles)
+                emit(f"data-s3-runtime-{xr_name}", s3_runtime)
                 emit(
                     f"data-s3-deployment-{xr_name}",
                     s3_deployment,
@@ -7045,10 +7194,9 @@ spec:
           name: gateway
           image: nginx/nginx-unprivileged:1.30.8-alpine-slim@sha256:04c98c78c1de60ddeada00d7d2207dcd146ecd07b61b9941c9a5799cfb258d28
           command:
-          - nginx
+          - /bin/sh
           args:
-          - -g
-          - daemon off;
+          - /etc/datalab/s3-runtime/start-gateway.sh
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -7085,8 +7233,13 @@ spec:
           - name: tmp
             mountPath: /tmp
           - name: gateway-config
-            mountPath: /etc/nginx/nginx.conf
-            subPath: nginx.conf
+            mountPath: /etc/nginx
+            readOnly: true
+          - name: s3-profiles
+            mountPath: /etc/datalab/s3-profiles
+            readOnly: true
+          - name: s3-runtime
+            mountPath: /etc/datalab/s3-runtime
             readOnly: true
         data/init-container:
           name: ${name}
@@ -7319,9 +7472,8 @@ spec:
                   args:
                   - serve
                   - s3
-                  - 'upstream:'
+                  - --auth-proxy=/bin/sh /etc/datalab/s3-runtime/resolve-profile.sh /etc/datalab/s3-profiles
                   - --addr=127.0.0.1:8081
-                  - ${auth_key_arg}
                   - --config=/dev/null
                   - --cache-dir=/cache
                   - --dir-cache-time=10s
@@ -7364,18 +7516,26 @@ spec:
                   readinessProbe:
                     exec:
                       command:
-                      - rclone
-                      - lsf
-                      - ':s3:'
-                      - --config=/dev/null
-                      - --s3-provider=Other
-                      - --s3-endpoint=http://127.0.0.1:8081
-                      - ${access_key_arg}
-                      - ${secret_key_arg}
-                      - --s3-env-auth=false
+                      - sh
+                      - -ec
+                      - |
+                        for profile in /etc/datalab/s3-profiles/*.json; do
+                          [ -f "$profile" ] || continue
+                          access_key=$(basename "$profile" .json)
+                          exec rclone lsf :s3: --config=/dev/null --s3-provider=Other \
+                            --s3-endpoint=http://127.0.0.1:8081 --s3-env-auth=false \
+                            --s3-access-key-id="$access_key" --s3-secret-access-key="$access_key"
+                        done
+                        exit 1
                     periodSeconds: 30
                     timeoutSeconds: 20
                   volumeMounts:
+                  - name: s3-profiles
+                    mountPath: /etc/datalab/s3-profiles
+                    readOnly: true
+                  - name: s3-runtime
+                    mountPath: /etc/datalab/s3-runtime
+                    readOnly: true
                   - name: cache
                     mountPath: /cache
                   - name: tmp
@@ -7384,6 +7544,12 @@ spec:
                     mountPath: /var/run/datalab/storage
                     readOnly: true
                 volumes:
+                - name: s3-profiles
+                  configMap:
+                    name: data-s3-profiles
+                - name: s3-runtime
+                  configMap:
+                    name: data-s3-runtime
                 - name: cache
                   emptyDir:
                     sizeLimit: 256Mi
@@ -7403,6 +7569,42 @@ spec:
             policyTypes:
             - Ingress
             ingress: ${ingress_rules}
+        data/s3-profiles:
+          apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: data-s3-profiles
+            namespace: ${runtime_namespace}
+          data: ${profile_data}
+        data/s3-runtime:
+          apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: data-s3-runtime
+            namespace: ${runtime_namespace}
+          data:
+            resolve-profile.sh: |
+              #!/bin/sh
+              set -eu
+              # Accepted IDs cannot contain JSON escapes or paths.
+              key=$(sed -n 's/.*"user"[[:space:]]*:[[:space:]]*"\([a-z0-9_.-]*\)".*/\1/p')
+              case "$key" in ''|*[!a-z0-9_.-]*) exit 1;; esac
+              test "${#key}" -le 160
+              cat "${1:?Supply the profile directory}/$key.json"
+            start-gateway.sh: |
+              #!/bin/sh
+              set -eu
+              # Watch only policy files. Graceful reload keeps active transfers on old workers.
+              (
+                previous=$(cksum /etc/datalab/s3-profiles/authorization.conf)
+                while sleep 2; do
+                  current=$(cksum /etc/datalab/s3-profiles/authorization.conf) || continue
+                  if [ "$current" != "$previous" ] && nginx -t; then
+                    if nginx -s reload; then previous=$current; fi
+                  fi
+                done
+              ) &
+              exec nginx -g 'daemon off;'
         data/s3-service:
           apiVersion: v1
           kind: Service
@@ -9137,8 +9339,16 @@ spec:
             digest = hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:10]
             return name[: limit - 11].rstrip("-") + "-" + digest
 
+        def _identity_name(*parts, limit=63):
+            # Connection labels and object references share these names.
+            name = ".".join(parts)
+            if len(name) <= limit:
+                return name
+            digest = hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:10]
+            return name[: limit - 11].rstrip(".-") + "." + digest
+
         def _vcluster_profile(name, instance, group):
-            return _resource_name(name, "vcluster", instance, group, limit=55)
+            return _identity_name(name, "vclusters", instance, group, limit=55)
 
         def _vcluster_groups(config):
             groups = {group["name"]: group for group in config.get("groups") or []}
@@ -9198,9 +9408,8 @@ spec:
                 issuer = str((env.get("iam") or {})["issuerURL"]).rstrip("/")
                 for group in _vcluster_groups(config):
                     profile = _vcluster_profile(name, instance, group["name"])
-                    connection_name = _resource_name("vcluster", instance, group["name"])
-                    # New names let Crossplane delete old Secrets with stored credentials.
-                    secret_name = _resource_name(name, "vcluster", instance, group["name"], "connection")
+                    connection_name = _identity_name("vclusters", instance, group["name"])
+                    secret_name = _identity_name(name, "vclusters", instance, group["name"], "connection")
                     if group["name"] == "cluster-admin":
                         args = ["-c", CREDENTIAL_HELPER, "--issuer", issuer, "--client-id", name]
                         issuer_ca = (env.get("vcluster") or {}).get("issuerCA")
@@ -9213,8 +9422,9 @@ spec:
                     ).hexdigest()[:12]
                     scope_resource = (
                         _resource_name(name, "interactive") if group["name"] == "cluster-admin"
-                        else _resource_name(profile, "scope")
+                        else _identity_name(profile, "scope")
                     )
+                    mapper = _identity_name(profile, "interactive") if group["name"] == "cluster-admin" else scope_resource
                     complete = not config.get("hibernated", False) and not any(
                         state["name"] == instance and state["phase"] == "Resuming"
                         for state in status.get("vclusters", [])
@@ -9231,10 +9441,10 @@ spec:
                             f"keycloak-client-{name}",
                             f"keycloak-vcluster-role-{profile}",
                             f"keycloak-optional-scope-{scope_resource}",
-                            "keycloak-optional-role-" + _resource_name(scope_resource, profile),
+                            f"keycloak-optional-role-{mapper}",
                             f"keycloak-defaultScopes-{name}",
                             f"keycloak-optionalScopes-{name}",
-                            "keycloak-selected-role-" + _resource_name(scope_resource, profile),
+                            f"keycloak-selected-role-{mapper}",
                             f"keycloak-selected-role-{name}-ws-api",
                             f"keycloak-selected-roles-{name}",
                         ]
@@ -9242,7 +9452,7 @@ spec:
                     kubeconfig = _render_template(
                         req,
                         "vcluster/client-config",
-                        name=_resource_name(name, instance),
+                        name=_identity_name(name, "vclusters", instance),
                         cluster=cluster,
                         profile=profile,
                         contexts_0_context_namespace=(
@@ -9318,6 +9528,171 @@ spec:
                 interactiveMode: ${interactive_mode}
                 command: python3
                 args: ${args}
+  - step: publish-s3-profiles
+    functionRef:
+      name: crossplane-contrib-function-python
+    input:
+      apiVersion: python.fn.crossplane.io/v1beta1
+      kind: Script
+      script: |
+        import hashlib
+
+        import json
+
+        import re
+
+        from crossplane.function import request, response
+
+        from google.protobuf import json_format
+
+        def _to_dict(value):
+            if value is None:
+                return {}
+            if isinstance(value, dict):
+                return value
+            return json_format.MessageToDict(value, preserving_proto_field_name=True)
+
+        def set_response_ttl(req, rsp, default_seconds):
+            rsp.meta.ttl.FromSeconds(default_seconds)
+            environment = (
+                _to_dict(req.context).get("apiextensions.crossplane.io/environment") or {}
+            )
+            datalab = environment.get("datalab") or {}
+            if not isinstance(datalab, dict):
+                response.fatal(rsp, "datalab must be a mapping with optional responseTTL.")
+                return False
+            if "responseTTL" not in datalab:
+                return True
+            match = re.fullmatch(r"([1-9][0-9]*)(s|m|h)", str(datalab["responseTTL"]))
+            if match:
+                seconds = int(match[1]) * {"s": 1, "m": 60, "h": 3600}[match[2]]
+                if seconds <= (2**63 - 1) // 1_000_000_000:
+                    rsp.meta.ttl.FromSeconds(seconds)
+                    return True
+            response.fatal(
+                rsp,
+                "datalab.responseTTL must be a positive whole duration, such as 30s, 5m, "
+                "or 1h, within the signed 64-bit nanosecond limit.",
+            )
+            return False
+
+        def _boolish(value):
+            if isinstance(value, bool):
+                return value
+            return str(value).lower() in ("true", "1", "yes", "on")
+
+        def _extract_manifest(observed_resource):
+            if not observed_resource or not getattr(observed_resource, "resource", None):
+                return {}
+            resource = _to_dict(observed_resource.resource)
+            at_provider = (resource.get("status") or {}).get("atProvider") or {}
+            return at_provider.get("manifest") or (at_provider.get("raw") or {}).get("manifest") or {}
+
+        def _identity_name(*parts, limit=63):
+            # Connection labels and object references share these names.
+            name = ".".join(parts)
+            if len(name) <= limit:
+                return name
+            digest = hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:10]
+            return name[: limit - 11].rstrip(".-") + "." + digest
+
+        def _s3_exports(spec):
+            exports = (spec.get("s3") or {}).get("exports") or {}
+            if not isinstance(exports, dict) or len(exports) > 20:
+                raise ValueError("s3.exports must contain at most 20 named exports.")
+            result = {}
+            for name, export in sorted(exports.items()):
+                if (not isinstance(name, str)
+                        or not re.fullmatch(r"[a-z][a-z0-9-]{1,38}[a-z0-9]", name)):
+                    raise ValueError("S3 export names must use 3-40 lowercase letters, digits, or hyphens.")
+                source = export.get("source") if isinstance(export, dict) else None
+                if not isinstance(source, dict):
+                    raise ValueError(f"s3.exports.{name}.source must define a bucket and prefix.")
+                bucket, prefix = source.get("bucket"), source.get("prefix", "")
+                if (not isinstance(bucket, str) or not 3 <= len(bucket) <= 63
+                        or not re.fullmatch(r"[a-z0-9][a-z0-9.-]*[a-z0-9]", bucket)
+                        or ".." in bucket or re.fullmatch(r"[0-9]+(?:\.[0-9]+){3}", bucket)):
+                    raise ValueError(f"s3.exports.{name}.source.bucket must be an S3 bucket name.")
+                if (not isinstance(prefix, str) or len(prefix.encode()) > 1024
+                        or any(ord(char) < 32 or ord(char) == 127 for char in prefix)
+                        or "\\" in prefix or prefix.startswith("/")
+                        or (prefix and not prefix.endswith("/")) or "//" in prefix
+                        or any(part in (".", "..") for part in prefix.split("/"))):
+                    raise ValueError(f"s3.exports.{name}.source.prefix must be empty or a canonical relative path ending in /.")
+                result[name] = {"bucket": bucket, "prefix": prefix}
+            return result
+
+        def _s3_profile_data(name, exports):
+            profiles, permissions = {}, {}
+            for profile, source in exports.items():
+                access_key = f"{name}.s3.{profile}"
+                upstream = f"{profile}=upstream:{source['bucket']}/{source['prefix']}"
+                profiles[access_key] = {
+                    "type": "combine", "_root": "",
+                    "upstreams": '"' + upstream.replace('"', '""') + '"',
+                    "_secret_access_key": access_key,
+                }
+                permissions[access_key] = f"role:{name}:s3_{profile}"
+            lines = ["map $s3_access_key $s3_allowed_groups {", '  default "";']
+            lines.extend(f'  "{key}" "{value}";' for key, value in sorted(permissions.items()))
+            lines.append("}")
+            return {
+                "authorization.conf": "\n".join(lines) + "\n",
+                **{key + ".json": json.dumps(value, sort_keys=True) for key, value in profiles.items()},
+            }
+
+
+        # Copyright 2026, EOX (https://eox.at) and Versioneer (https://versioneer.at)
+        # SPDX-License-Identifier: Apache-2.0
+
+
+
+        def compose(req, rsp):
+            if not set_response_ttl(req, rsp, 60):
+                return
+            xr = _to_dict(req.observed.composite.resource)
+            name = xr["metadata"]["name"]
+            spec = xr.get("spec") or {}
+            environment = _to_dict(req.context).get("apiextensions.crossplane.io/environment") or {}
+            route = environment.get("httpRoute") or {}
+            exports = _s3_exports(spec)
+            enabled = (bool(exports) and _boolish((environment.get("packageR") or {}).get("enabled", True))
+                       and _boolish(route.get("enabled")) and _boolish(route.get("enableS3")))
+            status = _to_dict(rsp.desired.composite.resource).get("status") or xr.get("status") or {}
+            published = {"ready": False, "profiles": []}
+
+            def ready(key):
+                source = req.observed.resources.get(key)
+                body = _to_dict(source.resource) if source else {}
+                conditions = (body.get("status") or {}).get("conditions") or []
+                return (not body.get("metadata", {}).get("deletionTimestamp")
+                        and any(item.get("type") == "Ready" and item.get("status") == "True" for item in conditions)
+                        and not any(item.get("type") == "Synced" and item.get("status") == "False" for item in conditions))
+
+            if enabled:
+                published["endpoint"] = f"https://{name}.{(environment.get('ingress') or {}).get('domain', 'default')}"
+                observed_profiles = req.observed.resources.get(f"data-s3-profiles-{name}")
+                profile_data = _extract_manifest(observed_profiles).get("data") or {}
+                published["ready"] = profile_data == _s3_profile_data(name, exports) and all(
+                    ready(key) for key in (f"data-s3-deployment-{name}", f"data-route-{name}", f"data-s3-profiles-{name}")
+                )
+                for profile in exports:
+                    role = _identity_name(name, "s3", profile, limit=55)
+                    scope = _identity_name(role, "scope")
+                    entry = {
+                        "name": profile, "role": f"s3_{profile}", "scope": f"{name}:s3_{profile}",
+                        "accessKeyId": f"{name}.s3.{profile}",
+                        "ready": published["ready"] and all(ready(key) for key in (
+                            f"keycloak-s3-role-{role}", f"keycloak-optional-scope-{scope}",
+                            f"keycloak-optional-role-{scope}",
+                            f"keycloak-selected-role-{scope}",
+                            f"keycloak-optionalScopes-{name}",
+                        )),
+                    }
+                    entry["bucket"] = profile
+                    published["profiles"].append(entry)
+            status["s3"] = published
+            rsp.desired.composite.resource.update({"status": status})
   - step: encode-provider-secrets
     functionRef:
       name: crossplane-contrib-function-python

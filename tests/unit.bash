@@ -93,7 +93,7 @@ for file in "${examples[@]}"; do
   fi
 done
 
-suites=(vclusters volumes registry s3-connections service-connections oauth2 token-exchange)
+suites=(vclusters volumes registry s3-connections s3-exports service-connections oauth2 token-exchange)
 if [[ -f "${render_dir}/002x-lab.yaml" ]]; then
   suites+=(backups stores)
 fi

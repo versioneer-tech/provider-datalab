@@ -20,6 +20,9 @@ status:
       namespace: default
     type: registry
   oauth2: []
+  s3:
+    profiles: []
+    ready: false
   volumes: []
 ---
 apiVersion: protection.crossplane.io/v1beta1
@@ -485,8 +488,8 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: RoleMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-optional-role-s-john-interactive-b006c04221-s-john-ws-access-69369ba4d1
-  name: s-john-interactive-b006c04221-s-john-ws-access-69369ba4d1
+    crossplane.io/composition-resource-name: keycloak-optional-role-s-john-ws-access.interactive
+  name: s-john-ws-access.interactive
   namespace: default
 spec:
   forProvider:
@@ -509,8 +512,8 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: RoleMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-optional-role-s-john-interactive-b006c04221-s-john-ws-admin-ada8078621
-  name: s-john-interactive-b006c04221-s-john-ws-admin-ada8078621
+    crossplane.io/composition-resource-name: keycloak-optional-role-s-john-ws-admin.interactive
+  name: s-john-ws-admin.interactive
   namespace: default
 spec:
   forProvider:
@@ -753,8 +756,8 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: ProtocolMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-selected-role-s-john-interactive-b006c04221-s-john-ws-access-69369ba4d1
-  name: s-john-interactive-b006c04221-s-john-ws-access-69369ba4d1
+    crossplane.io/composition-resource-name: keycloak-selected-role-s-john-ws-access.interactive
+  name: s-john-ws-access.interactive
   namespace: default
 spec:
   forProvider:
@@ -778,8 +781,8 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: ProtocolMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-selected-role-s-john-interactive-b006c04221-s-john-ws-admin-ada8078621
-  name: s-john-interactive-b006c04221-s-john-ws-admin-ada8078621
+    crossplane.io/composition-resource-name: keycloak-selected-role-s-john-ws-admin.interactive
+  name: s-john-ws-admin.interactive
   namespace: default
 spec:
   forProvider:

@@ -7,6 +7,8 @@ from crossplane.function.proto.v1 import run_function_pb2 as fnv1
 
 from composition.helpers import (
     _safe_str,
+    _s3_exports,
+    _identity_name,
     _resource_name,
     _to_dict,
     _vcluster_groups,
@@ -193,7 +195,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
 
     put_keycloak_role_mapper("keycloak-role-mapper-api", f"{xr_name}-ws-api")
 
-    def put_selected_role(resource, role, scope_resource=None):
+    def put_selected_role(resource, role, scope_resource=None, mapper_resource=None):
         # Keycloak includes all client-owned roles. Move only selected held roles
         # into the request's realm role set before the claim mapper runs.
         body = _render_template(
@@ -206,8 +208,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
             "name": scope_resource or xr_name,
             "policy": {"resolution": "Required", "resolve": "Always"},
         }
-        put("keycloak-selected-role", body,
-            _resource_name(scope_resource, resource) if scope_resource else resource)
+        put("keycloak-selected-role", body, mapper_resource or resource)
 
     put_selected_role(f"{xr_name}-ws-api", "ws_api")
 
@@ -235,11 +236,12 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
             req, "keycloak/client-scope", realm=realm, scope_name=name,
         ), resource)
         for role, role_name in roles:
+            mapper = _identity_name(role, "interactive") if name == interactive_scope else resource
             put("keycloak-optional-role", _render_template(
                 req, "keycloak/optional-role-scope-mapper", realm=realm,
                 scope_resource=resource, role_resource=role,
-            ), _resource_name(resource, role))
-            put_selected_role(role, role_name, resource)
+            ), mapper)
+            put_selected_role(role, role_name, resource, mapper)
 
     instances = spec.get("vclusters") or {}
     additional_profiles = [
@@ -251,6 +253,15 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
         _vcluster_profile(xr_name, instance, group)
         for instance, group in additional_profiles
     ]
+    s3_profiles = list(_s3_exports(spec))
+    s3_roles = []
+    for profile in s3_profiles:
+        role = _identity_name(xr_name, "s3", profile, limit=55)
+        s3_roles.append(role)
+        put("keycloak-s3-role", _render_template(
+            req, "vcluster/identity-role", realm=realm, xr_name=xr_name,
+            role_name=f"s3_{profile}",
+        ), role)
     admin_roles = [
         _vcluster_profile(xr_name, instance, "cluster-admin")
         for instance in sorted(instances)
@@ -263,8 +274,14 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
     ])
     optional_scopes = [interactive_scope, "offline_access"]
     for (instance, group), role in zip(additional_profiles, additional_roles):
-        scope = f"{xr_name}:vclusters_{instance}_{group}"
-        put_scope(scope, _resource_name(role, "scope"), [(role, _vcluster_role(instance, group))])
+        role_name = _vcluster_role(instance, group)
+        scope = f"{xr_name}:{role_name}"
+        put_scope(scope, _identity_name(role, "scope"), [(role, role_name)])
+        optional_scopes.append(scope)
+
+    for profile, role in zip(s3_profiles, s3_roles):
+        scope = f"{xr_name}:s3_{profile}"
+        put_scope(scope, _identity_name(role, "scope"), [(role, f"s3_{profile}")])
         optional_scopes.append(scope)
 
     for kind, field, names in (
@@ -327,6 +344,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
                     f"{xr_name}-ws-access",
                     f"{xr_name}-ws-api",
                     *additional_roles,
+                    *s3_roles,
                 ]
             ],
         ),
@@ -341,7 +359,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
             group_name=f"{xr_name}-admin",
             role_refs=[
                 {"name": role, "policy": {"resolution": "Required", "resolve": "Always"}}
-                for role in [f"{xr_name}-ws-admin", f"{xr_name}-ws-api", *admin_roles, *additional_roles]
+                for role in [f"{xr_name}-ws-admin", f"{xr_name}-ws-api", *admin_roles, *additional_roles, *s3_roles]
             ],
         ),
         f"{xr_name}-admin",
@@ -385,6 +403,21 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
         ),
         f"{xr_name}-ws-api",
     )
+
+    for profile, role in zip(s3_profiles, s3_roles):
+        binding = {
+            "realmId": realm,
+            "clientIdRef": {"name": xr_name, "policy": {"resolution": "Required", "resolve": "Always"}},
+            "roleRef": {"name": role, "policy": {"resolution": "Required", "resolve": "Always"}},
+            "serviceAccountUserClientIdRef": {
+                "name": xr_name, "policy": {"resolution": "Required", "resolve": "Always"},
+            },
+        }
+        if service_account_inputs:
+            binding.update({**service_account_inputs, "role": f"s3_{profile}"})
+        put("keycloak-service-account-s3-role", _render_template(
+            req, "keycloak/service-account-role", role_binding=binding,
+        ), role)
 
     for instance, config in sorted((spec.get("vclusters") or {}).items()):
         for group in _vcluster_groups(config):

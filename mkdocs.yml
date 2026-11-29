@@ -25,6 +25,8 @@ nav:
       - ADR-002 Managed Database Services: architecture/0002-provide-managed-database-services.md
       - ADR-003 Token Exchange for Downscoping: architecture/0003-token-exchange-for-downscoping.md
       - ADR-004 Token Lifetime for Delegated Access: architecture/0004-token-lifetime-for-delegated-access.md
+      - ADR-005 vCluster Access Profiles: architecture/0005-vcluster-access-profiles.md
+      - ADR-006 Explicit S3 Exports: architecture/0006-explicit-s3-exports.md
 plugins:
   - search
   - mike

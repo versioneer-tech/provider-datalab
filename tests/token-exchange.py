@@ -34,10 +34,10 @@ def main():
         assert binding["exhaustive"]
         return {roles[ref["name"]] for ref in binding["roleIdsRefs"]}
 
-    assert grants(initial, "s-joe") == {"ws_access", "ws_api", "vcluster_vc0_namespace-demo"}
+    assert grants(initial, "s-joe") == {"ws_access", "ws_api", "vclusters_vc0_namespace-demo"}
     assert grants(initial, "s-joe-admin") == {
-        "ws_admin", "ws_api", "vcluster_vc0_namespace-demo",
-        "vcluster_vc0_cluster-admin", "vcluster_vc1_cluster-admin",
+        "ws_admin", "ws_api", "vclusters_vc0_namespace-demo",
+        "vclusters_vc0_cluster-admin", "vclusters_vc1_cluster-admin",
     }
     memberships = {item["groupIdRef"]["name"]: item["members"] for item in params(initial, "Memberships")}
     assert memberships == {"s-joe": ["joe", "jane", "john"], "s-joe-admin": ["joe", "john"]}
@@ -103,9 +103,15 @@ def main():
     assert set(params(removed, "ClientOptionalScopes")[0]["optionalScopes"]) == {"s-joe:interactive", "offline_access"}
     assert old_keys.isdisjoint(removed)
     assert grants(removed, "s-joe") == {"ws_access", "ws_api"}
-    assert grants(removed, "s-joe-admin") == {"ws_admin", "ws_api", "vcluster_vc1_cluster-admin"}
+    assert grants(removed, "s-joe-admin") == {"ws_admin", "ws_api", "vclusters_vc1_cluster-admin"}
     print("PASS profile changes remove obsolete scopes and grants")
-    verify_keycloak_policy(initial)
+    scoped_env = deepcopy(env)
+    scoped_env["data"]["packageR"]["enabled"] = True
+    scoped_source = deepcopy(source)
+    scoped_source["spec"]["s3"] = {"exports": {
+        "project-a": {"source": {"bucket": "satellite-data", "prefix": "project-a/"}},
+    }}
+    verify_keycloak_policy(render(args, scoped_env, scoped_source, []))
 
 
 if __name__ == "__main__":

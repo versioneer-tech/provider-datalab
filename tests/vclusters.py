@@ -14,8 +14,9 @@ import yaml
 from helpers import load_helpers
 from render import arguments, environment, manifest, render
 
-NAMING = load_helpers("_resource_name", "_vcluster_profile")
+NAMING = load_helpers("_resource_name", "_identity_name", "_vcluster_profile")
 resource_name = NAMING["_resource_name"]
+identity_name = NAMING["_identity_name"]
 profile_name = NAMING["_vcluster_profile"]
 
 
@@ -289,12 +290,12 @@ def check_instance_isolation(resources):
             manifest(resources, key("authentication"))["data"]["authentication.json"]
         )
         assert (
-            f"vcluster_{instance}_demo"
+            f"vclusters_{instance}_demo"
             in authentication["jwt"][0]["claimValidationRules"][0]["expression"]
         )
         other = "vc1" if instance == "vc0" else "vc0"
         assert (
-            f"vcluster_{other}_demo"
+            f"vclusters_{other}_demo"
             not in authentication["jwt"][0]["claimValidationRules"][0]["expression"]
         )
         assert configuration(resources, instance)["experimental"]["deploy"]["vcluster"]["manifests"] == ""
@@ -323,7 +324,7 @@ def check_membership(args, env, source, resources):
     )
     for instance in ("vc0", "vc1"):
         profile = profile_name("s-joe", instance, "cluster-admin")
-        assert automatic[f"keycloak-vcluster-role-{profile}"]["spec"]["forProvider"]["name"] == f"vcluster_{instance}_cluster-admin"
+        assert automatic[f"keycloak-vcluster-role-{profile}"]["spec"]["forProvider"]["name"] == f"vclusters_{instance}_cluster-admin"
         bindings = [
             body["spec"]["forProvider"]["manifest"]
             for body in automatic.values()
@@ -333,7 +334,7 @@ def check_membership(args, env, source, resources):
         ]
         assert len(bindings) == 1
         assert bindings[0]["roleRef"]["name"] == "cluster-admin"
-        assert bindings[0]["subjects"] == [{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": f"datalab:s-joe:vcluster_{instance}_cluster-admin"}]
+        assert bindings[0]["subjects"] == [{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": f"datalab:s-joe:vclusters_{instance}_cluster-admin"}]
         assert any(
             c["type"] == "vcluster" and c["instance"] == instance and c["group"] == "cluster-admin"
             for c in automatic["composite"]["status"]["connections"]
@@ -479,7 +480,7 @@ def check_control_plane_settings(args, env, source, resources):
 def check_public_profiles(args, env, source, resources):
     for instance in ("vc0", "vc1"):
         profile = profile_name("s-joe", instance, "demo")
-        scope_resource = resource_name(profile, "scope")
+        scope_resource = identity_name(profile, "scope")
         scope = resources[f"keycloak-optional-scope-{scope_resource}"]["spec"]["forProvider"]
         assert scope["name"] == f"s-joe:vclusters_{instance}_demo"
         mappings = [body["spec"]["forProvider"] for body in resources.values()
@@ -492,12 +493,16 @@ def check_public_profiles(args, env, source, resources):
     assert len(profiles) == 4
     assert all(not c["ready"] for c in profiles)
     for connection in profiles:
+        base = f"vclusters.{connection['instance']}.{connection['group']}"
+        assert connection["name"] == base
+        assert connection["secretRef"]["name"] == f"s-joe.{base}.connection"
         secret = resources[resource_name("connection", connection["secretRef"]["name"])]
         assert "stringData" not in secret
         assert set(secret["data"]) == {"kubeconfig", "client-id", "issuer-url"}
         values = {key: base64.b64decode(value).decode() for key, value in secret["data"].items()}
         assert values["client-id"] == "s-joe"
         config = json.loads(values["kubeconfig"])
+        assert config["current-context"] == f"s-joe.{base}"
         assert config["clusters"][0]["cluster"]["server"] == (
             f"https://s-joe.lab.acme.com/.{connection['instance']}"
         )

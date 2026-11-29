@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 from composition.helpers import (
+    _identity_name,
     _resource_name,
     _to_dict,
     _vcluster_groups,
@@ -53,9 +54,8 @@ def compose(req, rsp):
         issuer = str((env.get("iam") or {})["issuerURL"]).rstrip("/")
         for group in _vcluster_groups(config):
             profile = _vcluster_profile(name, instance, group["name"])
-            connection_name = _resource_name("vcluster", instance, group["name"])
-            # New names let Crossplane delete old Secrets with stored credentials.
-            secret_name = _resource_name(name, "vcluster", instance, group["name"], "connection")
+            connection_name = _identity_name("vclusters", instance, group["name"])
+            secret_name = _identity_name(name, "vclusters", instance, group["name"], "connection")
             if group["name"] == "cluster-admin":
                 args = ["-c", CREDENTIAL_HELPER, "--issuer", issuer, "--client-id", name]
                 issuer_ca = (env.get("vcluster") or {}).get("issuerCA")
@@ -68,8 +68,9 @@ def compose(req, rsp):
             ).hexdigest()[:12]
             scope_resource = (
                 _resource_name(name, "interactive") if group["name"] == "cluster-admin"
-                else _resource_name(profile, "scope")
+                else _identity_name(profile, "scope")
             )
+            mapper = _identity_name(profile, "interactive") if group["name"] == "cluster-admin" else scope_resource
             complete = not config.get("hibernated", False) and not any(
                 state["name"] == instance and state["phase"] == "Resuming"
                 for state in status.get("vclusters", [])
@@ -86,10 +87,10 @@ def compose(req, rsp):
                     f"keycloak-client-{name}",
                     f"keycloak-vcluster-role-{profile}",
                     f"keycloak-optional-scope-{scope_resource}",
-                    "keycloak-optional-role-" + _resource_name(scope_resource, profile),
+                    f"keycloak-optional-role-{mapper}",
                     f"keycloak-defaultScopes-{name}",
                     f"keycloak-optionalScopes-{name}",
-                    "keycloak-selected-role-" + _resource_name(scope_resource, profile),
+                    f"keycloak-selected-role-{mapper}",
                     f"keycloak-selected-role-{name}-ws-api",
                     f"keycloak-selected-roles-{name}",
                 ]
@@ -97,7 +98,7 @@ def compose(req, rsp):
             kubeconfig = _render_template(
                 req,
                 "vcluster/client-config",
-                name=_resource_name(name, instance),
+                name=_identity_name(name, "vclusters", instance),
                 cluster=cluster,
                 profile=profile,
                 contexts_0_context_namespace=(

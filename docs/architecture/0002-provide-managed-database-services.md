@@ -4,7 +4,7 @@
 
 ## Status
 
-Accepted
+Accepted.
 
 ## Context
 
@@ -24,9 +24,9 @@ to request these managed services:
 | Key-value store and cache | Valkey | `spec.stores` with `type: valkey` |
 
 Crossplane creates the service resources. CloudNativePG manages PostgreSQL;
-Kubernetes manages the single-instance Valkey StatefulSet. Services belong to the Datalab and continue to run
-when an application stops. `status.connections` reports their endpoints
-and credential Secret references.
+Kubernetes manages the single-instance Valkey StatefulSet. Services belong to
+the Datalab and continue to run when an application stops. `status.connections`
+reports connection metadata and credential Secret references.
 
 ### Keep user configuration small
 
