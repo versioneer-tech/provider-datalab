@@ -21,9 +21,9 @@ tools = [
   "ruff>=0.14,<1",
   "rumdl>=0.3.10,<0.4",
 ]
-test = ["boto3==1.42.0"]
+test = ["boto3==1.44.13"]
 # The catalog image builds the reviewed version-parser source with these tools.
-catalog = ["stac-fastapi-pgstac[server]==7.2.1", "pypgstac[psycopg]==0.10.0", "psycopg[binary,pool]"]
+catalog = ["stac-fastapi-pgstac[server]==7.4.0", "pypgstac[psycopg]==0.10.2", "psycopg[binary,pool]"]
 catalog-build = ["setuptools>=80", "wheel>=0.45"]
 
 [tool.uv]
