@@ -1,6 +1,6 @@
 # ADR-005: vCluster Access Profiles
 
-> Written: 04.11.2026. Revised: 29.11.2026.
+> Written: 04.11.2026. Revised: 01.12.2026.
 
 ## Status
 
@@ -30,8 +30,9 @@ spec:
 The `role` field selects a Kubernetes ClusterRole such as `view`, `edit`, or
 `admin`. It is separate from the generated Keycloak permission role. The
 provider creates the namespace and RBAC binding and grants the profile to
-Datalab members and administrators. Only administrators receive the built-in
-`cluster-admin` profile for each instance.
+Datalab members, administrators, and the workspace service account. Each also
+receives the built-in `cluster-admin` profile for each instance. Every profile
+has a separate optional scope; no profile role appears by default.
 
 A separately named profile with `namespace: "*"` and `role: cluster-admin`
 grants cluster administration to members as well as administrators. The
@@ -61,8 +62,9 @@ The role definition belongs to the existing Datalab client, `s-joe`.
 [ADR-003](0003-token-exchange-for-downscoping.md) defines how exchange selects
 the requested roles while preserving the user's identity and checking their
 assignments. A scope request alone must not emit other assigned profile roles.
-Exchange must reject the interactive scope and requests that mix it with a
-profile scope.
+Exchange must reject the human `ws_access` and `ws_admin` scopes, including
+requests that mix either with a profile scope. Explicit cluster-admin profile
+scopes are permitted when the subject holds their roles.
 
 ### Report when a connection is ready
 

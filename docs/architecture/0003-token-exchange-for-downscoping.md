@@ -1,6 +1,6 @@
 # ADR-003: Token Exchange for Downscoping
 
-> Written: 04.11.2026. Revised: 29.11.2026.
+> Written: 04.11.2026. Revised: 01.12.2026.
 
 ## Status
 
@@ -16,7 +16,8 @@ for services that accept `ws_api`. That role does not give access to a virtual
 cluster. Some tasks need more permissions, such as writing data in one virtual
 namespace. For those tasks, we let a user
 delegate part of their access through token exchange. The request selects an
-OAuth scope, and the new token keeps the user's identity with fewer roles.
+OAuth scope, and the new token keeps the user's identity with only the
+selected assigned roles.
 
 Device and standard flows inherit the realm's access-token lifespan. Device
 login requests offline access, so the helper can refresh these short-lived
@@ -47,9 +48,10 @@ s-joe
 
 This list defines the roles that belong to the client. Role assignments say
 who holds them. In this example, with no S3 exports, the service account holds
-only `ws_api`. Joe, a Datalab administrator, holds all seven through the users and administrator
-groups. A regular member holds `ws_access`, `ws_api`, and the two additional
-namespace roles, without the built-in administrator roles.
+`ws_api` and all four vcluster profiles. Joe, a Datalab administrator, holds
+all seven through the users and administrator groups. A regular member holds
+all except `ws_admin`. Role grants permit requests; no workspace permission
+role appears in an unscoped token.
 
 In a client-credentials request, the service account is the token's subject.
 In a user-token exchange, Joe is the subject. The Datalab client authenticates
@@ -69,7 +71,7 @@ scope=s-joe:vclusters_vc0_namespace-demo
 audience=s-joe
 ```
 
-The intended result contains `ws_api` and `vclusters_vc0_namespace-demo`.
+The intended result contains only `vclusters_vc0_namespace-demo`.
 
 Keycloak includes roles that the subject holds under the requesting client,
 even when Full Scope Allowed is off. A broad Client Roles mapper then writes
@@ -80,8 +82,8 @@ The optional namespace scope does not filter them out.
 Joe has not gained a new permission. The service that receives his exchanged
 token has received more access than this task needs. It can use his virtual
 cluster administrator roles even though the request selected one namespace.
-Keeping `ws_api` is expected; keeping those unrequested roles defeats the
-purpose of the exchange.
+Any unrequested workspace role, including `ws_api`, gives the receiver more
+permission than this request needs.
 
 This behavior comes from Keycloak's
 [role selection](https://github.com/keycloak/keycloak/blob/26.8.2/services/src/main/java/org/keycloak/protocol/oidc/TokenManager.java#L532).
@@ -91,15 +93,19 @@ This behavior comes from Keycloak's
 ### Select the emitted roles explicitly
 
 The Datalab client uses `basic`, `profile`, and `email` as identity-only
-default scopes. Each additional vcluster profile has an optional scope, so the
-caller must request it explicitly.
+default scopes. Every workspace permission role has its own optional scope,
+including `ws_api`, the human roles, each vcluster profile, and each S3 export.
+The caller must request each permission explicitly.
 
 Each profile scope uses Keycloak's built-in Role Name mapper to select its one
-role, but only when the user holds that role. A dedicated mapper selects
-`ws_api` under the same rule. These mappers put the selected roles into a
+role, but only when the subject holds that role. The optional `ws_api` scope
+uses the same selector rule. These mappers put the selected roles into a
 temporary role set for the current request. A built-in Realm Roles mapper writes
 that set into `resource_access.<datalab>.roles`. This creates no stored realm
 roles or new user assignments. It needs no script or custom Keycloak plugin.
+
+A client Role Name mapper keeps the realm's `offline_access` role out of that
+temporary set. Offline login and refresh must not add it to workspace roles.
 
 The role definitions, assignments, and exchange credentials stay under the
 existing `s-joe` client.
@@ -113,13 +119,14 @@ creates these resources for the namespace example:
 | --- | --- |
 | `Client` | Client ID `s-joe`; `fullScopeAllowed: false`. |
 | `ClientDefaultScopes` | Identity-only `basic`, `profile`, and `email`. |
-| `ClientOptionalScopes` | `offline_access`, `s-joe:interactive`, and each configured profile scope. |
+| `ClientOptionalScopes` | `offline_access` and each workspace permission scope, including built-in cluster-admin. |
 | `Role` | Role value `vclusters_vc0_namespace-demo`, owned by client `s-joe`. |
-| `Roles` | Assign the profile role to the Datalab member and administrator groups. |
+| `Roles` | Assign the profile role to both human groups; `ClientServiceAccountRole` grants it to the service account. |
 | `ClientScope` | Scope name `s-joe:vclusters_vc0_namespace-demo`. |
 | `RoleMapper` | Map that scope to the profile role by resource reference. |
 | `ProtocolMapper` on the profile scope | Select the held profile role with the Role Name mapper. |
 | `ProtocolMapper` on the client | Write the selected temporary roles with the Realm Roles mapper. |
+| Offline Role Name mapper on the client | Keep `offline_access` out of the workspace role claim. |
 
 The profile selector has these `spec.forProvider` fields:
 
@@ -141,9 +148,10 @@ The mapper checks the current user's resolved roles. If the user holds the role,
 it into the temporary realm-role set. The scope controls whether this mapper
 runs. Other client roles stay outside the final claim.
 
-A separate selector on the client selects held `ws_api`. It uses
-`role: s-joe.ws_api` and `new.role.name: ws_api`. A client role-scope mapping
-also includes `ws_api`. The final mapper on the client has these fields:
+A selector on optional scope `s-joe:ws_api` selects held `ws_api`. It uses
+`role: s-joe.ws_api` and `new.role.name: ws_api`. Its role-scope mapping also
+belongs to that optional scope. Neither mapping runs automatically on the
+client. The final claim mapper stays on the client and has these fields:
 
 ```yaml
 clientIdRef:
@@ -172,7 +180,6 @@ aud: [s-joe]
 resource_access:
   s-joe:
     roles:
-    - ws_api
     - vclusters_vc0_namespace-demo
 ```
 
@@ -182,10 +189,10 @@ role receives no such role; the service must check the result before using it.
 A hardcoded claim would not make that check against the user's assignments.
 
 The same selectors handle S3 exports. For example, scope `s-joe:s3_project-a`
-selects held role `s3_project-a`, so the token contains only that role and
-`ws_api`. The [real Keycloak test](https://github.com/versioneer-tech/provider-datalab/blob/main/tests/keycloak_policy.py) checks the
+selects held role `s3_project-a`, so the token contains only that permission
+role. The [real Keycloak test](https://github.com/versioneer-tech/provider-datalab/blob/main/tests/keycloak_policy.py) checks the
 exact role sets for vCluster and S3 exchanges, the user's identity, refresh,
-and rejection of interactive and mixed exchange scopes.
+and rejection of human workspace scopes during exchange.
 
 ### Use underscores in roles and scope suffixes
 
@@ -230,12 +237,24 @@ Underscore role values preserve these stock selectors and one Datalab client.
 Scopes use the same suffix for a direct relation to the permission role.
 Dots in Kubernetes object names do not affect role selection.
 
-### Keep interactive roles out of exchanged tokens
+### Separate human workspace roles from profile access
 
-The separate optional `s-joe:interactive` scope supplies Datalab and built-in
-administrator roles for direct browser login. A client policy rejects this
-scope during token exchange, including requests that mix it with a namespace
-scope. Otherwise, a caller could request it and defeat the restriction.
+Optional `s-joe:ws_access` and `s-joe:ws_admin` scopes select the human
+workspace roles for direct login. A client policy rejects either scope during
+token exchange, including mixed requests. Built-in cluster-admin has a separate
+profile scope and is permitted during exchange when its role is assigned.
+The service account receives no human workspace grants.
+
+### Select from current assignments
+
+Keycloak selects requested roles from the subject's current assignments.
+A cluster-admin-only input token can exchange for a namespace profile when its
+subject also holds that namespace role. The reverse can select cluster-admin
+when the subject holds that grant. The provider does not add a strict
+input-token role or scope subset policy or infer a permission hierarchy.
+Services that request exchange must retain their own caller authorization
+checks. Consumers must reject missing requested roles and unexpected roles.
+Client credentials always use the service account's grants and identity.
 
 ### Enable exchange only after its controls are ready
 
@@ -268,5 +287,5 @@ described in [ADR-001](0001-use-the-datalab-crd-as-the-workspace-contract.md#use
 - Render tests check configuration. Live tests must inspect issued user tokens
   and use them against the virtual API. Namespace access must work, cluster
   access must fail, unassigned roles must stay absent, and exchange with the
-  interactive scope must fail.
+  `ws_access` or `ws_admin` scope must fail.
 - Selecting a kubeconfig profile alone does not reduce a token's permissions.

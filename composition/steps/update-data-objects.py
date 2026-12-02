@@ -473,10 +473,6 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
             "--skip-jwt-bearer-tokens=true",
             "--bearer-token-login-fallback=false",
             "--insecure-oidc-allow-unverified-email=true",
-            *[
-                f"--allowed-role={xr_name}:{role}"
-                for role in ("ws_access", "ws_admin", "ws_api")
-            ],
             "--request-logging=false",
             "--auth-logging=false",
         ]

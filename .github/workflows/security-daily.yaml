@@ -31,14 +31,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
-      - run: python3 -m pip install --only-binary=':all:' --require-hashes -r scripts/requirements.txt
+      - name: Install locked Python tooling
+        run: |
+          python3 scripts/install-tools.py uv
+          echo "$PWD/build/tools" >> "$GITHUB_PATH"
+          build/tools/uv sync --locked
       - name: Read published package tags
         run: |
           mkdir -p "$DOCKER_CONFIG"
-          python3 scripts/install-tools.py crane
+          uv run --locked python scripts/install-tools.py crane
           build/tools/crane ls ghcr.io/versioneer-tech/provider-datalab > build/published-tags.txt
       - name: Select supported releases
         id: releases
@@ -48,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           matrix="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" |
-            python3 scripts/security.py releases --tags "$RELEASE_TAGS" --published-tags-file build/published-tags.txt)"
+            uv run --locked python scripts/security.py releases --tags "$RELEASE_TAGS" --published-tags-file build/published-tags.txt)"
           printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
 
   scan:
@@ -65,21 +69,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
+      - name: Install locked Python tooling
+        run: |
+          python3 scripts/install-tools.py uv
+          echo "$PWD/build/tools" >> "$GITHUB_PATH"
+          build/tools/uv sync --locked
       - name: Install scan tools
         run: |
           mkdir -p "$DOCKER_CONFIG"
-          python3 -m pip install --only-binary=':all:' --require-hashes -r scripts/requirements.txt -r tools/requirements.txt
-          python3 scripts/install-tools.py crane trivy gitleaks
+          uv run --locked python scripts/install-tools.py crane trivy gitleaks
       - name: Download and verify published artifacts
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ matrix.tag }}
-        run: python3 scripts/release.py download --repository "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG"
+        run: uv run --locked python scripts/release.py download --repository "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG"
       - name: Scan saved release and exact source inputs
-        run: python3 scripts/security.py scan
+        run: uv run --locked python scripts/security.py scan
       - name: Show scan summary
         if: always()
         run: |

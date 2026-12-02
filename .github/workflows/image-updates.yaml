@@ -24,16 +24,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
+      - name: Install locked Python tooling
+        run: |
+          python3 scripts/install-tools.py uv
+          echo "$PWD/build/tools" >> "$GITHUB_PATH"
+          build/tools/uv sync --locked
       - name: Install update tools
         run: |
           mkdir -p "$DOCKER_CONFIG"
-          python3 -m pip install --only-binary=':all:' --require-hashes -r scripts/requirements.txt
-          python3 scripts/install-tools.py crane
+          uv run --locked python scripts/install-tools.py crane
       - name: Check production and Crossplane package images
-        run: python3 scripts/check-image-updates.py
+        run: uv run --locked python scripts/check-image-updates.py
       - name: Report available updates
         if: always()
         run: |

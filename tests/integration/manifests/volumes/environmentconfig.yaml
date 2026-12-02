@@ -6,7 +6,7 @@ kind: EnvironmentConfig
 metadata:
   name: datalab-volumes-it
   labels:
-    datalabs.pkg.internal/name: datalab-volumes-it
+    datalabs.versioneer.at/name: datalab-volumes-it
 data:
   iam:
     realm: integration

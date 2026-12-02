@@ -9,7 +9,6 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
-import yaml
 
 from helpers import load_helpers
 from render import arguments, environment, manifest, render
@@ -311,6 +310,7 @@ def check_membership(args, env, source, resources):
     assert automatic["keycloak-memberships-users-s-joe"]["spec"]["forProvider"]["members"] == ["joe", "jane"]
     assert user_roles(automatic) == {
         "s-joe-ws-access", "s-joe-ws-api",
+        *(profile_name("s-joe", instance, "cluster-admin") for instance in ("vc0", "vc1")),
     }
     assert {
         ref["name"] for ref in automatic["keycloak-roles-admin-s-joe-admin"]["spec"]["forProvider"]["roleIdsRefs"]
@@ -367,7 +367,7 @@ def check_membership(args, env, source, resources):
     assert "keycloak-memberships-admins-s-joe-admin" not in vacant
     assert user_roles(vacant) == user_roles(resources)
     assert manifest(vacant, resource_name("vcluster", "s-joe", "vc0", "statefulset")) == manifest(resources, resource_name("vcluster", "s-joe", "vc0", "statefulset"))
-    print("PASS only administrators receive built-in administration; removal clears managed grants")
+    print("PASS members and administrators receive profile grants; removal clears managed grants")
 
 
 def check_secret_bindings(args, env, source):
@@ -515,7 +515,8 @@ def check_public_profiles(args, env, source, resources):
         assert set(user["exec"]) == {"apiVersion", "interactiveMode", "command", "args"}
         if connection["group"] == "cluster-admin":
             assert user["exec"]["interactiveMode"] == "IfAvailable"
-            assert user["exec"]["args"][2:] == ["--issuer", values["issuer-url"], "--client-id", "s-joe"]
+            assert user["exec"]["args"][2:] == ["--issuer", values["issuer-url"], "--client-id", "s-joe",
+                                                "--scope", f"s-joe:vclusters_{connection['instance']}_cluster-admin"]
         else:
             assert user["exec"]["interactiveMode"] == "Never"
             assert user["exec"]["args"][2:] == ["--token-only"]
@@ -540,7 +541,8 @@ def check_instance_removal(args, env, source, resources):
     reduced_resources = render(args, env, reduced, [])
     assert resource_name("vcluster", "s-joe", "vc0", "statefulset") not in reduced_resources
     assert user_roles(reduced_resources) == {
-        "s-joe-ws-access", "s-joe-ws-api", profile_name("s-joe", "vc1", "demo")
+        "s-joe-ws-access", "s-joe-ws-api", profile_name("s-joe", "vc1", "demo"),
+        profile_name("s-joe", "vc1", "cluster-admin"),
     }
     assert manifest(
         reduced_resources, resource_name("vcluster", "s-joe", "vc1", "statefulset")

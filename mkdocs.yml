@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 site_name: provider-datalab
-site_url: https://versioneer-tech.github.io/provider-datalab/
+site_url: https://provider-datalab.versioneer.at/
 repo_url: https://github.com/versioneer-tech/provider-datalab
 repo_name: versioneer-tech/provider-datalab
 copyright: "Copyright &copy; 2026, Versioneer"
@@ -17,7 +17,6 @@ nav:
     - Use a Datalab: how-to-guides/usage_concepts.md
     - S3 client access: how-to-guides/s3-access.md
     - Additional services: how-to-guides/additional_services.md
-  - Security: https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md
   - Reference guides:
     - API: reference-guides/api.md
     - Architecture:
@@ -27,13 +26,20 @@ nav:
       - ADR-004 Token Lifetime for Delegated Access: architecture/0004-token-lifetime-for-delegated-access.md
       - ADR-005 vCluster Access Profiles: architecture/0005-vcluster-access-profiles.md
       - ADR-006 Explicit S3 Exports: architecture/0006-explicit-s3-exports.md
+  - Security: https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md
 plugins:
   - search
   - mike
+validation:
+  links:
+    anchors: warn
+    unrecognized_links: warn
 markdown_extensions:
   - admonition
   - pymdownx.details
   - pymdownx.superfences
+  - toc:
+      permalink: true
 theme:
   name: material
   language: en
@@ -41,7 +47,6 @@ theme:
     - content.code.copy
     - search.suggest
     - toc.follow
-    - toc.permalink
   logo: imgs/logo.png
   favicon: imgs/favicon.ico
   palette:
@@ -50,3 +55,8 @@ theme:
 extra:
   version:
     provider: mike
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/versioneer-tech/provider-datalab
+    - icon: fontawesome/solid/globe
+      link: https://versioneer.at/

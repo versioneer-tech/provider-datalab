@@ -10,7 +10,7 @@ spec:
   crossplane:
     compositionRef: {name: test-datalab}
   environmentName: datalab-custom
-  users: [verify-s3]
+  users: [verify-s3, verify-vcluster-member]
   s3:
     exports:
       all:

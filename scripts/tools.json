@@ -62,5 +62,16 @@
     "url": "https://get.helm.sh/helm-v3.20.0-linux-amd64.tar.gz",
     "sha256": "dbb4c8fc8e19d159d1a63dda8db655f9ffa4aac1b9a6b188b34a40957119b286",
     "member": "linux-amd64/helm"
+  },
+  "hadolint": {
+    "version": "2.15.1",
+    "url": "https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-linux-x86_64",
+    "sha256": "c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507"
+  },
+  "uv": {
+    "version": "0.12.7",
+    "url": "https://github.com/astral-sh/uv/releases/download/0.12.7/uv-x86_64-unknown-linux-gnu.tar.gz",
+    "sha256": "788f18abea7c5f55d6216e4f5613fd89d4d59b631efeec117b2b07fe72f1da21",
+    "member": "uv-x86_64-unknown-linux-gnu/uv"
   }
 }

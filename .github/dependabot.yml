@@ -14,8 +14,8 @@ updates:
         applies-to: version-updates
         patterns: ['*']
         update-types: [minor, patch]
-  - package-ecosystem: pip
-    directories: [/docs, /scripts, /tools]
+  - package-ecosystem: uv
+    directory: /
     commit-message:
       prefix: chore
     schedule:
@@ -36,7 +36,18 @@ updates:
     ignore:
       - dependency-name: '*'
         update-types: [version-update:semver-major]
+      # Kubernetes minor updates need a separate compatibility review.
+      - dependency-name: 'loft-sh/kubernetes'
+        update-types: [version-update:semver-minor]
     groups:
       runtime-images:
         applies-to: version-updates
         patterns: ['*']
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      hooks:
+        patterns: ['*']
+        update-types: [minor, patch]

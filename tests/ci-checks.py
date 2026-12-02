@@ -7,6 +7,7 @@ from pathlib import Path
 import runpy
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -36,6 +37,40 @@ class CheckSelectionTests(unittest.TestCase):
 
         with patch.dict(CHECKS["select_checks"].__globals__, {"git": git}):
             self.assertFalse(CHECKS["select_checks"]("HEAD"))
+
+    def test_explicit_head_ignores_local_files(self):
+        def git(*arguments):
+            if arguments[0] == "rev-parse":
+                return b"1234\n"
+            if arguments[0] == "diff":
+                return b"README.md\0"
+            self.fail("An explicit head must not inspect local files")
+
+        with patch.dict(CHECKS["select_checks"].__globals__, {"git": git}):
+            self.assertTrue(CHECKS["select_checks"]("base", "head"))
+
+    def test_cancelling_staged_runtime_edit_still_requires_full_checks(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "worktree"
+            subprocess.run(["git", "clone", "--quiet", "--shared", "--no-checkout", str(SCRIPT.parents[1]), str(root)],
+                           check=True, capture_output=True)
+            subprocess.run(["git", "sparse-checkout", "set", "--no-cone", "/README.md", "/scripts/ci-checks.py"],
+                           cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "checkout", "--quiet", "HEAD"], cwd=root, check=True, capture_output=True)
+            readme = root / "README.md"
+            readme.write_text(readme.read_text() + "\nReview the documentation.\n")
+
+            def selected():
+                return subprocess.run([sys.executable, str(SCRIPT), "--base", "HEAD"], cwd=root,
+                                      check=True, capture_output=True, text=True).stdout
+
+            self.assertEqual(selected(), "docs_only=true\n")
+            runtime = root / "scripts/ci-checks.py"
+            original = runtime.read_text()
+            runtime.write_text(original + "\n# Test runtime edit.\n")
+            subprocess.run(["git", "add", "--", "scripts/ci-checks.py"], cwd=root, check=True, capture_output=True)
+            runtime.write_text(original)
+            self.assertEqual(selected(), "docs_only=false\n")
 
     def test_empty_or_unavailable_comparison_requires_full_checks(self):
         for arguments in [[], ["--base", "0" * 40, "--head", "HEAD"],

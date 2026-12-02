@@ -18,16 +18,46 @@ and checks behavior against a shared set of function containers. Two workers
 run the behavior suites and report their durations. The real Keycloak tests
 check login, offline refresh, and token exchange.
 
-For focused commands, see [Checks](../README.md#checks). Examples `001`, `002`,
+For focused commands, see [Focused checks](#focused-checks). Examples `001`, `002`,
 and `003` also select the Data exposure, backup/store, and environment checks.
 A focused run does not replace full runtime validation.
+
+## Focused checks
+
+Render one example or run one helper suite from the repository root:
+
+```bash
+uv run --locked bash tests/unit.bash 001
+uv run --locked python -m unittest discover -s tests -p test_credentials.py -v
+```
+
+Use [Fixtures](#fixtures) to review and replace an expected render.
+
+### Focused S3 checks
+
+For virtual S3 export changes, focused iteration can use:
+
+```bash
+uv run --locked python -m unittest discover -s tests -p test_s3_exports.py
+uv run --locked python tests/s3-exports.py
+uv run --locked bash tests/integration/verify-s3.bash --exports-only
+```
+
+The last command uses the dedicated Kind target by default. Install the current
+XRD and test Composition first. It reuses the S3 profile's running Keycloak,
+MinIO, Gateway, and certificate. It checks role grants, virtual reads, rejected
+requests, and an open download during profile addition and removal. Use the
+[S3 integration profile](integration/README.md#run-profiles) to prepare those fixtures.
+Focused checks do not replace the required full checks before release.
 
 ## Test files
 
 | Files | Checks |
 | --- | --- |
 | `test_security.py` | Release selection, candidate checks, scan failures, image digest vulnerability exceptions, expiry, and tool integrity. |
-| `ci-checks.py` | Required check selection, including unknown and untracked files. |
+| `ci-checks.py` | Required check selection, including cancelling staged/unstaged edits and unknown or untracked files. |
+| `test_docs.py`, `test_style.py` | Local and repository links, strict site failures, and recursive Action pin checks. |
+| `test_requirements.py` | Stale security inventories and unchanged exports after a failed refresh. |
 | `test_build.py`, `test_composition_helpers.py` | Build input, TTL values and stable service credentials. |
 | `test_credentials.py`, `test_cleanup.py`, `test_snapshots.py` | Login and token handling, Pod cleanup, snapshot retention and access. |
 | `test_postgres.py`, `test_valkey.py` | PostgreSQL credentials and Valkey snapshot retention, consistency, failure handling, and replacement. |
@@ -46,6 +76,10 @@ internal hash, message, or call order unless the behavior requires it.
 
 The disposable unit-test Keycloak server has ten minutes to build and import its test realm.
 It checks issued tokens for login, offline refresh, and restricted exchange.
+The scenario matrix covers administrators, members, limited identities, and
+the service account with unscoped, namespace, cluster-admin, export, API, and
+combined requests. It saves role-only results in
+`build/permission-scenarios.json`; it saves no tokens or credentials.
 A separate login client omits workspace roles despite group membership.
 With Full Scope Allowed off, explicit role scope mappings restore `ws_access`
 and `ws_api` in a fresh token. Unassigned administrator roles, profile roles,
@@ -70,7 +104,7 @@ values take precedence over environment settings.
 | `004` | `datalab-custom` | Custom service settings |
 
 Renders go to `/tmp`; snapshots are in `tests/expected/`. Normalize a render
-with `python3 tests/render.py /tmp/rendered.yaml`. Review its differences before
+with `uv run --locked python tests/render.py /tmp/rendered.yaml`. Review its differences before
 replacing a snapshot. Reuse an example when it covers the behavior under test.
 
 ## STAC example image

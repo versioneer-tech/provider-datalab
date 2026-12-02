@@ -24,4 +24,4 @@ spec:
     - name: client-scopes
       configuration:
         type: Any
-        scopes: ${interactive_scopes_json}
+        scopes: ${human_scopes_json}

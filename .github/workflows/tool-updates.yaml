@@ -1,0 +1,48 @@
+# Copyright 2026, EOX (https://eox.at) and Versioneer (https://versioneer.at)
+# SPDX-License-Identifier: Apache-2.0
+
+name: Check tool updates
+on:
+  schedule:
+    - cron: '37 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tool-updates-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tool_updates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - name: Install locked Python tooling
+        run: |
+          python3 scripts/install-tools.py uv
+          echo "$PWD/build/tools" >> "$GITHUB_PATH"
+          build/tools/uv sync --locked
+      - name: Check fixed tools and platform inputs
+        run: uv run --locked python scripts/check-tool-updates.py
+      - name: Show update summary
+        if: always()
+        run: |
+          if [[ -f build/tool-updates/summary.md ]]; then
+            cat build/tool-updates/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Retain update report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: tool-updates-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/tool-updates/
+          retention-days: 90
+          if-no-files-found: error

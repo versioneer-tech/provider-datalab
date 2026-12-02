@@ -4,10 +4,12 @@
 
 """Check real export grants and preserve an open download during policy updates."""
 
+import base64
 import hashlib
 import json
 import os
 from pathlib import Path
+import secrets
 import tempfile
 from threading import Event, Thread
 import time
@@ -39,10 +41,16 @@ def http(path, *, form=None, token=None, body=None, method=None):
 
 
 def token(scope):
-    return http(ISSUER + "/protocol/openid-connect/token", form={
+    value = http(ISSUER + "/protocol/openid-connect/token", form={
         "grant_type": "client_credentials", "client_id": TENANT,
         "client_secret": os.environ["CLIENT_SECRET"], "scope": "openid " + scope,
     })["access_token"]
+    payload = value.split(".")[1]
+    claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    selected = {item.removeprefix(TENANT + ":") for item in scope.split() if item.startswith(TENANT + ":")}
+    roles = set(claims.get("resource_access", {}).get(TENANT, {}).get("roles", []))
+    assert roles <= selected, "The S3 token contains an unselected role"
+    return value
 
 
 def reader(access_token, profile=None):
@@ -71,6 +79,44 @@ def wait_for(check, message, timeout=240):
 
 def action(value):
     wait_for(lambda: ACTION.exists() and ACTION.read_text().strip() == value, "No control action: " + value)
+
+
+def verify_permission_requests(admin, root, key):
+    endpoint = ISSUER + "/protocol/openid-connect/token"
+    credentials = {"client_id": TENANT, "client_secret": os.environ["CLIENT_SECRET"]}
+    subjects = [("service-account", token(""))]
+    for label, username in [("user-admin", "verify-s3"), ("user-access", "verify-vcluster-member")]:
+        user = http(root + "/users?" + urlencode({"username": username, "exact": "true"}), token=admin)[0]
+        password = secrets.token_urlsafe(32)
+        path = root + "/users/" + user["id"]
+        http(path, token=admin, body={"firstName": "Integration", "lastName": "User",
+             "email": username + "@example.invalid", "emailVerified": True, "requiredActions": []}, method="PUT")
+        http(path + "/reset-password", token=admin,
+             body={"type": "password", "value": password, "temporary": False}, method="PUT")
+        source = http(endpoint, form={"grant_type": "password", "client_id": "test-login",
+            "username": username, "password": password, "scope": "openid"})["access_token"]
+        subjects.append((label, source))
+    scenarios = [[], ["ws_api"], ["s3_project-a"], ["ws_api", "s3_project-a"], ["s3_all"]]
+    for label, subject in subjects:
+        for roles in scenarios:
+            scope = " ".join(["openid", *(TENANT + ":" + role for role in roles)])
+            forms = [{**credentials, "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+                "subject_token": subject, "subject_token_type": "urn:ietf:params:oauth:token-type:access_token",
+                "requested_token_type": "urn:ietf:params:oauth:token-type:access_token",
+                "audience": TENANT, "scope": scope}]
+            if label == "service-account":
+                forms.append({**credentials, "grant_type": "client_credentials", "scope": scope})
+            for form in forms:
+                result = http(endpoint, form=form)["access_token"]
+                payload = result.split(".")[1]
+                claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+                assert set(claims.get("resource_access", {}).get(TENANT, {}).get("roles", [])) == set(roles), label
+                client = reader(result, "project-a")
+                if "s3_project-a" in roles:
+                    assert client.get_object(Bucket="project-a", Key="report.txt")["Body"].read() == key.encode()
+                else:
+                    denied(client, "project-a", "report.txt")
+    print("PASS human and service-account S3 scopes, exchange, combined access, and unselected export denial", flush=True)
 
 
 def main():
@@ -113,6 +159,11 @@ def main():
             "username": "integration-admin", "password": "integration-admin",
         })["access_token"]
         root = "http://keycloak.keycloak:8080/admin/realms/integration"
+        verify_permission_requests(admin, root, keys[0])
+        admin = http("http://keycloak.keycloak:8080/realms/master/protocol/openid-connect/token", form={
+            "grant_type": "password", "client_id": "admin-cli",
+            "username": "integration-admin", "password": "integration-admin",
+        })["access_token"]
         client_id = http(root + "/clients?" + urlencode({"clientId": TENANT}), token=admin)[0]["id"]
         service_user = http(root + f"/clients/{client_id}/service-account-user", token=admin)["id"]
         role = http(root + f"/clients/{client_id}/roles/s3_project-a", token=admin)
@@ -125,6 +176,10 @@ def main():
         finally:
             http(mappings, token=admin, body=[role], method="POST")
         print("PASS dynamic Keycloak role removal denies both the requested export and export all", flush=True)
+
+        for requested in ("", TENANT + ":ws_api"):
+            denied(reader(token(requested), "project-a"), "project-a", "report.txt")
+        print("PASS unscoped and API-only tokens cannot read S3 exports", flush=True)
 
         first_token = token(TENANT + ":s3_project-a")
         first = reader(first_token, "project-a")

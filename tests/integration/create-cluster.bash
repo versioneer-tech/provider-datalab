@@ -59,4 +59,3 @@ log 'Preparing Kind NetworkPolicy enforcement'
 python3 "${REPO_ROOT}/scripts/components.py" network-policy --manifest | kube apply -f -
 kube rollout status daemonset/kube-network-policies --namespace kube-system --timeout=5m
 "${INTEGRATION_DIR}/kind-storage.bash"
-

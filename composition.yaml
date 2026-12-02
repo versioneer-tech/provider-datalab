@@ -33,10 +33,10 @@ spec:
             maxMatch: 1
             matchLabels:
             - type: Value
-              key: datalabs.pkg.internal/name
+              key: datalabs.versioneer.at/name
               value: datalab
             - type: FromCompositeFieldPath
-              key: datalabs.pkg.internal/name
+              key: datalabs.versioneer.at/name
               valueFromFieldPath: spec.crossplane.compositionRef.name
               fromFieldPathPolicy: Optional
         - type: Selector
@@ -46,7 +46,7 @@ spec:
             maxMatch: 1
             matchLabels:
             - type: FromCompositeFieldPath
-              key: datalabs.pkg.internal/name
+              key: datalabs.versioneer.at/name
               valueFromFieldPath: spec.environmentName
               fromFieldPathPolicy: Optional
         - type: Selector
@@ -56,7 +56,7 @@ spec:
             maxMatch: 1
             matchLabels:
             - type: FromCompositeFieldPath
-              key: datalabs.pkg.internal/name
+              key: datalabs.versioneer.at/name
               valueFromFieldPath: metadata.name
               fromFieldPathPolicy: Optional
       ttl: 10m
@@ -1193,13 +1193,6 @@ spec:
             }
             return [groups[name] for name in sorted(groups)]
 
-        def _vcluster_exchange_groups(config):
-            groups = {
-                group["name"]: group for group in config.get("groups") or []
-                if group["name"] != "cluster-admin"
-            }
-            return [groups[name] for name in sorted(groups)]
-
 
         # Copyright 2026, EOX (https://eox.at) and Versioneer (https://versioneer.at)
         # SPDX-License-Identifier: Apache-2.0
@@ -1373,21 +1366,6 @@ spec:
                 f"{xr_name}-ws-api",
             )
 
-            def put_keycloak_role_mapper(key_base, role_name_override, name_override=None):
-                put(
-                    key_base,
-                    _render_template(
-                        req,
-                        "keycloak/role-scope-mapper",
-                        realm=realm,
-                        xr_name=xr_name,
-                        role_name_override=role_name_override,
-                    ),
-                    name_override or role_name_override,
-                )
-
-            put_keycloak_role_mapper("keycloak-role-mapper-api", f"{xr_name}-ws-api")
-
             def put_selected_role(resource, role, scope_resource=None, mapper_resource=None):
                 # Keycloak includes all client-owned roles. Move only selected held roles
                 # into the request's realm role set before the claim mapper runs.
@@ -1403,33 +1381,44 @@ spec:
                 }
                 put("keycloak-selected-role", body, mapper_resource or resource)
 
-            put_selected_role(f"{xr_name}-ws-api", "ws_api")
+            # Keep the offline session role out of the selected workspace role claim.
+            offline_mapper = _render_template(
+                req, "keycloak/selected-role-mapper", realm=realm,
+                mapper_name="workspace-offline-role", source_role="offline_access",
+                role_name=f"{xr_name}.offline_access",
+            )
+            offline_mapper["spec"]["forProvider"]["clientIdRef"] = {
+                "name": xr_name,
+                "policy": {"resolution": "Required", "resolve": "Always"},
+            }
+            put("keycloak-offline-role", offline_mapper, _resource_name(xr_name, "offline-role"))
 
-            interactive_scope = f"{xr_name}:interactive"
-            interactive_resource = _resource_name(xr_name, "interactive")
-            policy_name = _resource_name(xr_name, "reject-interactive-exchange")
+            human_scopes = [f"{xr_name}:{role}" for role in ("ws_access", "ws_admin")]
+            policy_name = _resource_name(xr_name, "reject-human-role-exchange")
             put("keycloak-exchange-policy-profile", _render_template(
                 req, "keycloak/exchange-policy-profile", realm=realm, policy_name=policy_name,
             ), policy_name)
             put("keycloak-exchange-policy", _render_template(
                 req, "keycloak/exchange-policy", realm=realm, policy_name=policy_name,
-                interactive_scopes_json=json.dumps([interactive_scope]),
+                human_scopes_json=json.dumps(human_scopes),
             ), policy_name)
             for kind, api_version, used_name in (
-                ("ClientScope", "openidclient.keycloak.m.crossplane.io/v1alpha1", interactive_resource),
+                *[("ClientScope", "openidclient.keycloak.m.crossplane.io/v1alpha1",
+                   _resource_name(xr_name, role.replace("_", "-"), "scope"))
+                  for role in ("ws_access", "ws_admin")],
                 ("ClientPolicyProfile", "realm.keycloak.m.crossplane.io/v1alpha1", policy_name),
             ):
                 put("keycloak-policy-usage", _render_template(
                     req, "keycloak/policy-usage", used_api_version=api_version,
                     used_kind=kind, used_name=used_name, policy_name=policy_name,
-                ), _resource_name(xr_name, "exchange-policy-uses", kind.lower()))
+                ), _resource_name(xr_name, "exchange-policy-uses", kind.lower(), used_name))
 
             def put_scope(name, resource, roles):
                 put("keycloak-optional-scope", _render_template(
                     req, "keycloak/client-scope", realm=realm, scope_name=name,
                 ), resource)
                 for role, role_name in roles:
-                    mapper = _identity_name(role, "interactive") if name == interactive_scope else resource
+                    mapper = resource
                     put("keycloak-optional-role", _render_template(
                         req, "keycloak/optional-role-scope-mapper", realm=realm,
                         scope_resource=resource, role_resource=role,
@@ -1437,14 +1426,14 @@ spec:
                     put_selected_role(role, role_name, resource, mapper)
 
             instances = spec.get("vclusters") or {}
-            additional_profiles = [
+            vcluster_profiles = [
                 (instance, group["name"])
                 for instance, config in sorted(instances.items())
-                for group in _vcluster_exchange_groups(config)
+                for group in _vcluster_groups(config)
             ]
-            additional_roles = [
+            vcluster_roles = [
                 _vcluster_profile(xr_name, instance, group)
-                for instance, group in additional_profiles
+                for instance, group in vcluster_profiles
             ]
             s3_profiles = list(_s3_exports(spec))
             s3_roles = []
@@ -1455,18 +1444,13 @@ spec:
                     req, "vcluster/identity-role", realm=realm, xr_name=xr_name,
                     role_name=f"s3_{profile}",
                 ), role)
-            admin_roles = [
-                _vcluster_profile(xr_name, instance, "cluster-admin")
-                for instance in sorted(instances)
-            ]
-            put_scope(interactive_scope, interactive_resource, [
-                (f"{xr_name}-ws-access", "ws_access"),
-                (f"{xr_name}-ws-admin", "ws_admin"),
-                *[(_vcluster_profile(xr_name, instance, "cluster-admin"),
-                   _vcluster_role(instance, "cluster-admin")) for instance in sorted(instances)],
-            ])
-            optional_scopes = [interactive_scope, "offline_access"]
-            for (instance, group), role in zip(additional_profiles, additional_roles):
+            optional_scopes = ["offline_access"]
+            for role in ("ws_access", "ws_admin", "ws_api"):
+                scope = f"{xr_name}:{role}"
+                resource = _resource_name(xr_name, role.replace("_", "-"), "scope")
+                put_scope(scope, resource, [(f"{xr_name}-{role.replace('_', '-')}", role)])
+                optional_scopes.append(scope)
+            for (instance, group), role in zip(vcluster_profiles, vcluster_roles):
                 role_name = _vcluster_role(instance, group)
                 scope = f"{xr_name}:{role_name}"
                 put_scope(scope, _identity_name(role, "scope"), [(role, role_name)])
@@ -1536,7 +1520,7 @@ spec:
                         for role in [
                             f"{xr_name}-ws-access",
                             f"{xr_name}-ws-api",
-                            *additional_roles,
+                            *vcluster_roles,
                             *s3_roles,
                         ]
                     ],
@@ -1552,7 +1536,7 @@ spec:
                     group_name=f"{xr_name}-admin",
                     role_refs=[
                         {"name": role, "policy": {"resolution": "Required", "resolve": "Always"}}
-                        for role in [f"{xr_name}-ws-admin", f"{xr_name}-ws-api", *admin_roles, *additional_roles, *s3_roles]
+                        for role in [f"{xr_name}-ws-admin", f"{xr_name}-ws-api", *vcluster_roles, *s3_roles]
                     ],
                 ),
                 f"{xr_name}-admin",
@@ -1609,6 +1593,21 @@ spec:
                 if service_account_inputs:
                     binding.update({**service_account_inputs, "role": f"s3_{profile}"})
                 put("keycloak-service-account-s3-role", _render_template(
+                    req, "keycloak/service-account-role", role_binding=binding,
+                ), role)
+
+            for (instance, group), role in zip(vcluster_profiles, vcluster_roles):
+                binding = {
+                    "realmId": realm,
+                    "clientIdRef": {"name": xr_name, "policy": {"resolution": "Required", "resolve": "Always"}},
+                    "roleRef": {"name": role, "policy": {"resolution": "Required", "resolve": "Always"}},
+                    "serviceAccountUserClientIdRef": {
+                        "name": xr_name, "policy": {"resolution": "Required", "resolve": "Always"},
+                    },
+                }
+                if service_account_inputs:
+                    binding.update({**service_account_inputs, "role": _vcluster_role(instance, group)})
+                put("keycloak-service-account-vcluster-role", _render_template(
                     req, "keycloak/service-account-role", role_binding=binding,
                 ), role)
 
@@ -1861,7 +1860,7 @@ spec:
               - name: client-scopes
                 configuration:
                   type: Any
-                  scopes: ${interactive_scopes_json}
+                  scopes: ${human_scopes_json}
         keycloak/exchange-policy-profile:
           apiVersion: realm.keycloak.m.crossplane.io/v1alpha1
           kind: ClientPolicyProfile
@@ -1929,25 +1928,6 @@ spec:
               kind: ClientPolicyProfilePolicy
               resourceRef:
                 name: ${policy_name}
-        keycloak/role-scope-mapper:
-          apiVersion: client.keycloak.m.crossplane.io/v1alpha1
-          kind: RoleMapper
-          spec:
-            providerConfigRef:
-              name: provider-keycloak
-              kind: ProviderConfig
-            forProvider:
-              realmId: ${realm}
-              clientIdRef:
-                name: ${xr_name}
-                policy:
-                  resolution: Required
-                  resolve: Always
-              roleIdRef:
-                name: ${role_name_override}
-                policy:
-                  resolution: Required
-                  resolve: Always
         keycloak/selected-role-mapper:
           apiVersion: client.keycloak.m.crossplane.io/v1alpha1
           kind: ProtocolMapper
@@ -6858,10 +6838,6 @@ spec:
                     "--skip-jwt-bearer-tokens=true",
                     "--bearer-token-login-fallback=false",
                     "--insecure-oidc-allow-unverified-email=true",
-                    *[
-                        f"--allowed-role={xr_name}:{role}"
-                        for role in ("ws_access", "ws_admin", "ws_api")
-                    ],
                     "--request-logging=false",
                     "--auth-logging=false",
                 ]
@@ -9350,6 +9326,9 @@ spec:
         def _vcluster_profile(name, instance, group):
             return _identity_name(name, "vclusters", instance, group, limit=55)
 
+        def _vcluster_role(instance, group):
+            return f"vclusters_{instance}_{group}"
+
         def _vcluster_groups(config):
             groups = {group["name"]: group for group in config.get("groups") or []}
             groups["cluster-admin"] = {
@@ -9365,7 +9344,7 @@ spec:
         import hashlib
         import json
 
-        CREDENTIAL_HELPER = '#!/usr/bin/env python3\n\n"""Use a caller token or sign in through the Datalab device flow."""\n\nimport argparse\nimport base64\nfrom binascii import Error as Base64Error\nfrom datetime import datetime, timezone\nfrom getpass import getpass, GetPassWarning\nimport hashlib\nimport json\nimport os\nfrom pathlib import Path\nimport ssl\nimport sys\nimport tempfile\nimport time\nimport warnings\nfrom urllib.error import HTTPError, URLError\nfrom urllib.parse import urlencode\nfrom urllib.request import Request, urlopen\n\n\nclass OAuthError(ValueError):\n    pass\n\n\ndef token_expiry(token):\n    payload = token.split(\'.\')[1]\n    claims = json.loads(base64.urlsafe_b64decode(payload + \'=\' * (-len(payload) % 4)))\n    # The API validates the JWT. This value controls only local token reuse.\n    return float(claims[\'exp\'])\n\n\ndef post(issuer, endpoint, values, context):\n    request = Request(issuer + \'/protocol/openid-connect/\' + endpoint,\n                      data=urlencode(values).encode())\n    try:\n        with urlopen(request, context=context, timeout=30) as result:\n            return json.load(result)\n    except HTTPError as error:\n        try:\n            code = json.load(error).get(\'error\')\n        except (ValueError, AttributeError):\n            code = None\n        # Do not copy server responses: they can contain credentials.\n        raise OAuthError(code or \'token_request_failed\') from None\n\n\ndef device_login(issuer, client, scope, context):\n    device = post(issuer, \'auth/device\', {**client, \'scope\': scope}, context)\n    print(\'Open \' + device[\'verification_uri\'] + \' and enter code \' + device[\'user_code\']\n          + \' to sign in to \' + client[\'client_id\'] + \'.\', file=sys.stderr)\n    deadline = time.monotonic() + float(device[\'expires_in\'])\n    interval = max(1, float(device.get(\'interval\', 5)))\n    while time.monotonic() + interval < deadline:\n        time.sleep(interval)\n        try:\n            return post(issuer, \'token\', {\n                **client, \'grant_type\': \'urn:ietf:params:oauth:grant-type:device_code\',\n                \'device_code\': device[\'device_code\'],\n            }, context)\n        except OAuthError as error:\n            if str(error) == \'slow_down\':\n                interval += 5\n            elif str(error) != \'authorization_pending\':\n                raise\n    raise OAuthError(\'expired_token\')\n\n\ndef read_cache(path):\n    try:\n        value = json.loads(path.read_text())\n        return value if isinstance(value, dict) else {}\n    except (FileNotFoundError, ValueError):\n        return {}\n\n\ndef save_cache(path, value):\n    # Replace the file only after the complete token response is stored.\n    with tempfile.NamedTemporaryFile(mode=\'w\', dir=path.parent, prefix=\'.datalab-token-cache-\', delete=False) as output:\n        temporary = Path(output.name)\n        try:\n            os.chmod(temporary, 0o600)\n            json.dump(value, output)\n            output.close()\n            os.replace(temporary, path)\n        finally:\n            temporary.unlink(missing_ok=True)\n\n\ndef client_secret(args):\n    if args.client_secret_file:\n        secret = Path(args.client_secret_file).read_text().strip()\n    elif args.client_secret_env:\n        secret = os.environ[args.client_secret_env]\n    else:\n        info = os.environ.get(\'KUBERNETES_EXEC_INFO\')\n        interactive = json.loads(info).get(\'spec\', {}).get(\'interactive\', False) if info else True\n        if not interactive or not sys.stdin.isatty():\n            raise ValueError(\'Client secret input requires an interactive terminal\')\n        # Stop instead of echoing the secret if terminal control is unavailable.\n        with warnings.catch_warnings():\n            warnings.simplefilter(\'error\', GetPassWarning)\n            secret = getpass(\'Client secret for \' + args.client_id + \': \', stream=sys.stderr)\n    if not secret:\n        raise ValueError(\'Empty client secret\')\n    return secret\n\n\ndef login(args):\n    scope = \' \'.join(sorted(set([\'openid\', \'offline_access\', *(args.scope or [args.client_id + \':interactive\'])])))\n    key = hashlib.sha256(json.dumps([args.issuer, args.client_id, scope]).encode()).hexdigest()\n    directory = Path(args.cache_dir).expanduser()\n    directory.mkdir(mode=0o700, parents=True, exist_ok=True)\n    if directory.is_symlink():\n        raise ValueError(\'The token cache directory must not be a symbolic link\')\n    os.chmod(directory, 0o700)\n    path = directory / (key + \'.json\')\n    cached = {} if args.force_login else read_cache(path)\n    try:\n        session_expires = float(cached.get(\'session_expires_at\', 0))\n    except (ValueError, TypeError):\n        session_expires = 0\n    if session_expires <= time.time() + 30:\n        cached = {}\n    try:\n        expires = min(float(cached[\'expires_at\']), token_expiry(cached[\'access_token\']))\n        if expires > time.time() + 30:\n            return cached[\'access_token\'], expires\n    except (ValueError, Base64Error, KeyError, IndexError, TypeError):\n        pass\n\n    ca_data = base64.b64decode(args.issuer_ca_data).decode() if args.issuer_ca_data else None\n    context = ssl.create_default_context(cafile=args.issuer_ca, cadata=ca_data)\n    client = {\'client_id\': args.client_id, \'client_secret\': client_secret(args)}\n    token = None\n    if cached.get(\'refresh_token\'):\n        try:\n            token = post(args.issuer, \'token\', {\n                **client, \'grant_type\': \'refresh_token\', \'refresh_token\': cached[\'refresh_token\'],\n            }, context)\n        except OAuthError as error:\n            if str(error) != \'invalid_grant\':\n                raise\n    if token is None:\n        cached = {}\n        token = device_login(args.issuer, client, scope, context)\n        session_expires = time.time() + 30 * 24 * 60 * 60\n    expires = min(time.time() + float(token[\'expires_in\']), token_expiry(token[\'access_token\']), session_expires)\n    if expires <= time.time() + 30:\n        raise ValueError(\'The issued token has expired\')\n    save_cache(path, {\n        \'access_token\': token[\'access_token\'], \'expires_at\': expires,\n        \'refresh_token\': token.get(\'refresh_token\', cached.get(\'refresh_token\')),\n        \'session_expires_at\': session_expires,\n    })\n    return token[\'access_token\'], expires\n\n\ndef main():\n    parser = argparse.ArgumentParser(description=__doc__)\n    parser.add_argument(\'--issuer\')\n    parser.add_argument(\'--client-id\')\n    parser.add_argument(\'--token-only\', action=\'store_true\', help=\'Use only a caller token file; never start login.\')\n    source = parser.add_mutually_exclusive_group()\n    source.add_argument(\'--access-token-file\', default=os.environ.get(\'DATALAB_ACCESS_TOKEN_FILE\'))\n    source.add_argument(\'--client-secret-file\')\n    source.add_argument(\'--client-secret-env\')\n    parser.add_argument(\'--scope\', action=\'append\', help=\'OAuth scope; repeat for more scopes. Default: <client-id>:interactive.\')\n    parser.add_argument(\'--cache-dir\', default=os.environ.get(\'DATALAB_TOKEN_CACHE_DIR\') or str(\n        Path(os.environ.get(\'XDG_CACHE_HOME\') or Path.home() / \'.cache\') / \'datalab\' / \'oidc\'))\n    parser.add_argument(\'--force-login\', action=\'store_true\', help=\'Ignore cached tokens and start device login.\')\n    parser.add_argument(\'--issuer-ca\')\n    parser.add_argument(\'--issuer-ca-data\')\n    args = parser.parse_args()\n    if args.token_only:\n        if args.client_secret_file or args.client_secret_env:\n            parser.error(\'--token-only does not accept client credentials.\')\n        if not args.access_token_file:\n            parser.error(\'Supply --access-token-file or set DATALAB_ACCESS_TOKEN_FILE.\')\n    else:\n        args.client_secret_file = args.client_secret_file or os.environ.get(\'DATALAB_CLIENT_SECRET_FILE\')\n    if sum(bool(value) for value in (args.access_token_file, args.client_secret_file, args.client_secret_env)) > 1:\n        parser.error(\'Supply one access token file or client secret source. Set DATALAB_ACCESS_TOKEN_FILE or DATALAB_CLIENT_SECRET_FILE.\')\n    if not args.access_token_file:\n        if not args.issuer or not args.client_id:\n            parser.error(\'Device login requires --issuer and --client-id.\')\n        if not args.issuer.startswith(\'https://\'):\n            parser.error(\'--issuer must use HTTPS\')\n        args.issuer = args.issuer.rstrip(\'/\')\n    try:\n        if args.access_token_file:\n            token = Path(args.access_token_file).read_text().strip()\n            expires = token_expiry(token)\n        else:\n            token, expires = login(args)\n            expires -= 10\n        credential = {\n            \'apiVersion\': \'client.authentication.k8s.io/v1\', \'kind\': \'ExecCredential\',\n            \'status\': {\'token\': token, \'expirationTimestamp\': datetime.fromtimestamp(\n                expires, timezone.utc).isoformat().replace(\'+00:00\', \'Z\')},\n        }\n    except OAuthError as error:\n        message = {\n            \'access_denied\': \'Device login was denied. Run kubectl again to retry.\',\n            \'expired_token\': \'The device code expired. Run kubectl again for a new code.\',\n            \'invalid_client\': \'Keycloak rejected the client credentials. Check the client ID and secret.\',\n            \'unauthorized_client\': \'Keycloak did not allow this login flow. Check the client settings.\',\n            \'invalid_scope\': \'Keycloak rejected the requested login scopes.\',\n            \'invalid_request\': \'Keycloak rejected the request. Check client policies and the server refresh-event support.\',\n        }.get(str(error), \'Keycloak rejected the token request. Check the client and login settings.\')\n        print(message, file=sys.stderr)\n        return 1\n    except (OSError, URLError, ValueError, Base64Error, KeyError, IndexError, TypeError, OverflowError,\n            EOFError, GetPassWarning):\n        print(\'Could not obtain a Datalab API token. Check the token file, client secret, or device login. \'\n              \'Set DATALAB_ACCESS_TOKEN_FILE or DATALAB_CLIENT_SECRET_FILE, or use an interactive terminal. \'\n              \'For a new login, use --force-login.\', file=sys.stderr)\n        return 1\n    print(json.dumps(credential))\n    return 0\n\n\nif __name__ == \'__main__\':\n    sys.exit(main())\n'
+        CREDENTIAL_HELPER = '#!/usr/bin/env python3\n\n"""Use a caller token or sign in through the Datalab device flow."""\n\nimport argparse\nimport base64\nfrom binascii import Error as Base64Error\nfrom datetime import datetime, timezone\nfrom getpass import getpass, GetPassWarning\nimport hashlib\nimport json\nimport os\nfrom pathlib import Path\nimport ssl\nimport sys\nimport tempfile\nimport time\nimport warnings\nfrom urllib.error import HTTPError, URLError\nfrom urllib.parse import urlencode\nfrom urllib.request import Request, urlopen\n\n\nclass OAuthError(ValueError):\n    pass\n\n\ndef token_expiry(token):\n    payload = token.split(\'.\')[1]\n    claims = json.loads(base64.urlsafe_b64decode(payload + \'=\' * (-len(payload) % 4)))\n    # The API validates the JWT. This value controls only local token reuse.\n    return float(claims[\'exp\'])\n\n\ndef post(issuer, endpoint, values, context):\n    request = Request(issuer + \'/protocol/openid-connect/\' + endpoint,\n                      data=urlencode(values).encode())\n    try:\n        with urlopen(request, context=context, timeout=30) as result:\n            return json.load(result)\n    except HTTPError as error:\n        try:\n            code = json.load(error).get(\'error\')\n        except (ValueError, AttributeError):\n            code = None\n        # Do not copy server responses: they can contain credentials.\n        raise OAuthError(code or \'token_request_failed\') from None\n\n\ndef device_login(issuer, client, scope, context):\n    device = post(issuer, \'auth/device\', {**client, \'scope\': scope}, context)\n    print(\'Open \' + device[\'verification_uri\'] + \' and enter code \' + device[\'user_code\']\n          + \' to sign in to \' + client[\'client_id\'] + \'.\', file=sys.stderr)\n    deadline = time.monotonic() + float(device[\'expires_in\'])\n    interval = max(1, float(device.get(\'interval\', 5)))\n    while time.monotonic() + interval < deadline:\n        time.sleep(interval)\n        try:\n            return post(issuer, \'token\', {\n                **client, \'grant_type\': \'urn:ietf:params:oauth:grant-type:device_code\',\n                \'device_code\': device[\'device_code\'],\n            }, context)\n        except OAuthError as error:\n            if str(error) == \'slow_down\':\n                interval += 5\n            elif str(error) != \'authorization_pending\':\n                raise\n    raise OAuthError(\'expired_token\')\n\n\ndef read_cache(path):\n    try:\n        value = json.loads(path.read_text())\n        return value if isinstance(value, dict) else {}\n    except (FileNotFoundError, ValueError):\n        return {}\n\n\ndef save_cache(path, value):\n    # Replace the file only after the complete token response is stored.\n    with tempfile.NamedTemporaryFile(mode=\'w\', dir=path.parent, prefix=\'.datalab-token-cache-\', delete=False) as output:\n        temporary = Path(output.name)\n        try:\n            os.chmod(temporary, 0o600)\n            json.dump(value, output)\n            output.close()\n            os.replace(temporary, path)\n        finally:\n            temporary.unlink(missing_ok=True)\n\n\ndef client_secret(args):\n    if args.client_secret_file:\n        secret = Path(args.client_secret_file).read_text().strip()\n    elif args.client_secret_env:\n        secret = os.environ[args.client_secret_env]\n    else:\n        info = os.environ.get(\'KUBERNETES_EXEC_INFO\')\n        interactive = json.loads(info).get(\'spec\', {}).get(\'interactive\', False) if info else True\n        if not interactive or not sys.stdin.isatty():\n            raise ValueError(\'Client secret input requires an interactive terminal\')\n        # Stop instead of echoing the secret if terminal control is unavailable.\n        with warnings.catch_warnings():\n            warnings.simplefilter(\'error\', GetPassWarning)\n            secret = getpass(\'Client secret for \' + args.client_id + \': \', stream=sys.stderr)\n    if not secret:\n        raise ValueError(\'Empty client secret\')\n    return secret\n\n\ndef login(args):\n    scope = \' \'.join(sorted(set([\'openid\', \'offline_access\', *(args.scope or [])])))\n    key = hashlib.sha256(json.dumps([args.issuer, args.client_id, scope]).encode()).hexdigest()\n    directory = Path(args.cache_dir).expanduser()\n    directory.mkdir(mode=0o700, parents=True, exist_ok=True)\n    if directory.is_symlink():\n        raise ValueError(\'The token cache directory must not be a symbolic link\')\n    os.chmod(directory, 0o700)\n    path = directory / (key + \'.json\')\n    cached = {} if args.force_login else read_cache(path)\n    try:\n        session_expires = float(cached.get(\'session_expires_at\', 0))\n    except (ValueError, TypeError):\n        session_expires = 0\n    if session_expires <= time.time() + 30:\n        cached = {}\n    try:\n        expires = min(float(cached[\'expires_at\']), token_expiry(cached[\'access_token\']))\n        if expires > time.time() + 30:\n            return cached[\'access_token\'], expires\n    except (ValueError, Base64Error, KeyError, IndexError, TypeError):\n        pass\n\n    ca_data = base64.b64decode(args.issuer_ca_data).decode() if args.issuer_ca_data else None\n    context = ssl.create_default_context(cafile=args.issuer_ca, cadata=ca_data)\n    client = {\'client_id\': args.client_id, \'client_secret\': client_secret(args)}\n    token = None\n    if cached.get(\'refresh_token\'):\n        try:\n            token = post(args.issuer, \'token\', {\n                **client, \'grant_type\': \'refresh_token\', \'refresh_token\': cached[\'refresh_token\'],\n            }, context)\n        except OAuthError as error:\n            if str(error) != \'invalid_grant\':\n                raise\n    if token is None:\n        cached = {}\n        token = device_login(args.issuer, client, scope, context)\n        session_expires = time.time() + 30 * 24 * 60 * 60\n    expires = min(time.time() + float(token[\'expires_in\']), token_expiry(token[\'access_token\']), session_expires)\n    if expires <= time.time() + 30:\n        raise ValueError(\'The issued token has expired\')\n    save_cache(path, {\n        \'access_token\': token[\'access_token\'], \'expires_at\': expires,\n        \'refresh_token\': token.get(\'refresh_token\', cached.get(\'refresh_token\')),\n        \'session_expires_at\': session_expires,\n    })\n    return token[\'access_token\'], expires\n\n\ndef main():\n    parser = argparse.ArgumentParser(description=__doc__)\n    parser.add_argument(\'--issuer\')\n    parser.add_argument(\'--client-id\')\n    parser.add_argument(\'--token-only\', action=\'store_true\', help=\'Use only a caller token file; never start login.\')\n    source = parser.add_mutually_exclusive_group()\n    source.add_argument(\'--access-token-file\', default=os.environ.get(\'DATALAB_ACCESS_TOKEN_FILE\'))\n    source.add_argument(\'--client-secret-file\')\n    source.add_argument(\'--client-secret-env\')\n    parser.add_argument(\'--scope\', action=\'append\', help=\'OAuth scope; repeat for more scopes. No workspace permission scope is requested by default.\')\n    parser.add_argument(\'--cache-dir\', default=os.environ.get(\'DATALAB_TOKEN_CACHE_DIR\') or str(\n        Path(os.environ.get(\'XDG_CACHE_HOME\') or Path.home() / \'.cache\') / \'datalab\' / \'oidc\'))\n    parser.add_argument(\'--force-login\', action=\'store_true\', help=\'Ignore cached tokens and start device login.\')\n    parser.add_argument(\'--issuer-ca\')\n    parser.add_argument(\'--issuer-ca-data\')\n    args = parser.parse_args()\n    if args.token_only:\n        if args.client_secret_file or args.client_secret_env:\n            parser.error(\'--token-only does not accept client credentials.\')\n        if not args.access_token_file:\n            parser.error(\'Supply --access-token-file or set DATALAB_ACCESS_TOKEN_FILE.\')\n    else:\n        args.client_secret_file = args.client_secret_file or os.environ.get(\'DATALAB_CLIENT_SECRET_FILE\')\n    if sum(bool(value) for value in (args.access_token_file, args.client_secret_file, args.client_secret_env)) > 1:\n        parser.error(\'Supply one access token file or client secret source. Set DATALAB_ACCESS_TOKEN_FILE or DATALAB_CLIENT_SECRET_FILE.\')\n    if not args.access_token_file:\n        if not args.issuer or not args.client_id:\n            parser.error(\'Device login requires --issuer and --client-id.\')\n        if not args.issuer.startswith(\'https://\'):\n            parser.error(\'--issuer must use HTTPS\')\n        args.issuer = args.issuer.rstrip(\'/\')\n    try:\n        if args.access_token_file:\n            token = Path(args.access_token_file).read_text().strip()\n            expires = token_expiry(token)\n        else:\n            token, expires = login(args)\n            expires -= 10\n        credential = {\n            \'apiVersion\': \'client.authentication.k8s.io/v1\', \'kind\': \'ExecCredential\',\n            \'status\': {\'token\': token, \'expirationTimestamp\': datetime.fromtimestamp(\n                expires, timezone.utc).isoformat().replace(\'+00:00\', \'Z\')},\n        }\n    except OAuthError as error:\n        message = {\n            \'access_denied\': \'Device login was denied. Run kubectl again to retry.\',\n            \'expired_token\': \'The device code expired. Run kubectl again for a new code.\',\n            \'invalid_client\': \'Keycloak rejected the client credentials. Check the client ID and secret.\',\n            \'unauthorized_client\': \'Keycloak did not allow this login flow. Check the client settings.\',\n            \'invalid_scope\': \'Keycloak rejected the requested login scopes.\',\n            \'invalid_request\': \'Keycloak rejected the request. Check client policies and the server refresh-event support.\',\n        }.get(str(error), \'Keycloak rejected the token request. Check the client and login settings.\')\n        print(message, file=sys.stderr)\n        return 1\n    except (OSError, URLError, ValueError, Base64Error, KeyError, IndexError, TypeError, OverflowError,\n            EOFError, GetPassWarning):\n        print(\'Could not obtain a Datalab API token. Check the token file, client secret, or device login. \'\n              \'Set DATALAB_ACCESS_TOKEN_FILE or DATALAB_CLIENT_SECRET_FILE, or use an interactive terminal. \'\n              \'For a new login, use --force-login.\', file=sys.stderr)\n        return 1\n    print(json.dumps(credential))\n    return 0\n\n\nif __name__ == \'__main__\':\n    sys.exit(main())\n'
 
 
         def compose(req, rsp):
@@ -9411,7 +9390,8 @@ spec:
                     connection_name = _identity_name("vclusters", instance, group["name"])
                     secret_name = _identity_name(name, "vclusters", instance, group["name"], "connection")
                     if group["name"] == "cluster-admin":
-                        args = ["-c", CREDENTIAL_HELPER, "--issuer", issuer, "--client-id", name]
+                        args = ["-c", CREDENTIAL_HELPER, "--issuer", issuer, "--client-id", name,
+                                "--scope", f"{name}:{_vcluster_role(instance, group['name'])}"]
                         issuer_ca = (env.get("vcluster") or {}).get("issuerCA")
                         if issuer_ca:
                             args += ["--issuer-ca-data", base64.b64encode(issuer_ca.encode()).decode()]
@@ -9420,11 +9400,7 @@ spec:
                     binding = hashlib.sha256(
                         f"{group['name']}:{group['namespace']}:{group['role']}".encode()
                     ).hexdigest()[:12]
-                    scope_resource = (
-                        _resource_name(name, "interactive") if group["name"] == "cluster-admin"
-                        else _identity_name(profile, "scope")
-                    )
-                    mapper = _identity_name(profile, "interactive") if group["name"] == "cluster-admin" else scope_resource
+                    scope_resource = _identity_name(profile, "scope")
                     complete = not config.get("hibernated", False) and not any(
                         state["name"] == instance and state["phase"] == "Resuming"
                         for state in status.get("vclusters", [])
@@ -9441,12 +9417,12 @@ spec:
                             f"keycloak-client-{name}",
                             f"keycloak-vcluster-role-{profile}",
                             f"keycloak-optional-scope-{scope_resource}",
-                            f"keycloak-optional-role-{mapper}",
+                            f"keycloak-optional-role-{scope_resource}",
                             f"keycloak-defaultScopes-{name}",
                             f"keycloak-optionalScopes-{name}",
-                            f"keycloak-selected-role-{mapper}",
-                            f"keycloak-selected-role-{name}-ws-api",
+                            f"keycloak-selected-role-{scope_resource}",
                             f"keycloak-selected-roles-{name}",
+                            f"keycloak-offline-role-{_resource_name(name, 'offline-role')}",
                         ]
                     )
                     kubeconfig = _render_template(

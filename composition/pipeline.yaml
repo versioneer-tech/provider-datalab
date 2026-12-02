@@ -31,10 +31,10 @@ spec:
             maxMatch: 1
             matchLabels:
             - type: Value
-              key: datalabs.pkg.internal/name
+              key: datalabs.versioneer.at/name
               value: datalab
             - type: FromCompositeFieldPath
-              key: datalabs.pkg.internal/name
+              key: datalabs.versioneer.at/name
               valueFromFieldPath: spec.crossplane.compositionRef.name
               fromFieldPathPolicy: Optional
         - type: Selector
@@ -44,7 +44,7 @@ spec:
             maxMatch: 1
             matchLabels:
             - type: FromCompositeFieldPath
-              key: datalabs.pkg.internal/name
+              key: datalabs.versioneer.at/name
               valueFromFieldPath: spec.environmentName
               fromFieldPathPolicy: Optional
         - type: Selector
@@ -54,7 +54,7 @@ spec:
             maxMatch: 1
             matchLabels:
             - type: FromCompositeFieldPath
-              key: datalabs.pkg.internal/name
+              key: datalabs.versioneer.at/name
               valueFromFieldPath: metadata.name
               fromFieldPathPolicy: Optional
   - step: validate-data-exposure

@@ -34,7 +34,8 @@ def main():
         assert binding["exhaustive"]
         return {roles[ref["name"]] for ref in binding["roleIdsRefs"]}
 
-    assert grants(initial, "s-joe") == {"ws_access", "ws_api", "vclusters_vc0_namespace-demo"}
+    profile_roles = {"vclusters_vc0_namespace-demo", "vclusters_vc0_cluster-admin", "vclusters_vc1_cluster-admin"}
+    assert grants(initial, "s-joe") == {"ws_access", "ws_api", *profile_roles}
     assert grants(initial, "s-joe-admin") == {
         "ws_admin", "ws_api", "vclusters_vc0_namespace-demo",
         "vclusters_vc0_cluster-admin", "vclusters_vc1_cluster-admin",
@@ -42,8 +43,13 @@ def main():
     memberships = {item["groupIdRef"]["name"]: item["members"] for item in params(initial, "Memberships")}
     assert memberships == {"s-joe": ["joe", "jane", "john"], "s-joe-admin": ["joe", "john"]}
     assert not params(initial, "Client")[0]["standardTokenExchangeEnabled"]
-    account, = params(initial, "ClientServiceAccountRole")
-    assert roles[account["roleRef"]["name"]] == "ws_api"
+    def account_grants(resources):
+        return {roles[item["roleRef"]["name"]] for item in params(resources, "ClientServiceAccountRole")}
+
+    assert account_grants(initial) == {"ws_api", *profile_roles}
+    assert not any("clientIdRef" in item for item in params(initial, "RoleMapper"))
+    optional_scopes = set(params(initial, "ClientOptionalScopes")[0]["optionalScopes"])
+    assert optional_scopes == {"offline_access", *["s-joe:" + role for role in {"ws_access", "ws_admin", "ws_api", *profile_roles}]}
     print("PASS members, administrators, and the service account have separate grants")
 
     configured_env = deepcopy(env)
@@ -73,7 +79,9 @@ def main():
         if body.get("kind") == "Usage":
             body["status"]["conditions"] = [{"type": "Ready", "status": "True"}]
     assert params(render(args, env, source, native_usage), "Client")[0]["standardTokenExchangeEnabled"]
-    stale = deepcopy(next(body for body in observed if body["kind"] == "RoleMapper" and "clientIdRef" in body["spec"]["forProvider"]))
+    stale = deepcopy(next(body for body in observed if body["kind"] == "RoleMapper"))
+    stale["spec"]["forProvider"].pop("clientScopeIdRef")
+    stale["spec"]["forProvider"]["clientIdRef"] = {"name": "s-joe"}
     stale["metadata"]["annotations"]["crossplane.io/composition-resource-name"] = "keycloak-role-mapper-user-s-joe-ws-access"
     assert not params(render(args, env, source, [*observed, stale]), "Client")[0]["standardTokenExchangeEnabled"]
     old_mapper = deepcopy(next(body for body in observed if body.get("kind") == "ProtocolMapper"))
@@ -95,15 +103,19 @@ def main():
     old_keys = {key for key, body in initial.items() if body["kind"] in {"ClientScope", "RoleMapper", "ProtocolMapper"}
                 and "namespace-demo" in json.dumps(body)}
     assert old_keys and old_keys.isdisjoint(changed)
-    assert set(params(changed, "ClientOptionalScopes")[0]["optionalScopes"]) == {"s-joe:interactive", "s-joe:vclusters_vc0_renamed", "offline_access"}
+    common_scopes = {"s-joe:ws_access", "s-joe:ws_admin", "s-joe:ws_api", "offline_access"}
+    assert set(params(changed, "ClientOptionalScopes")[0]["optionalScopes"]) == {
+        *common_scopes, "s-joe:vclusters_vc0_renamed", "s-joe:vclusters_vc0_cluster-admin", "s-joe:vclusters_vc1_cluster-admin"}
     assert not params(changed, "Client")[0]["standardTokenExchangeEnabled"]
     empty = deepcopy(source)
     empty["spec"]["vclusters"] = {"vc1": {"groups": [{"name": "cluster-admin", "namespace": "*", "role": "cluster-admin"}]}}
     removed = render(args, env, empty, observed)
-    assert set(params(removed, "ClientOptionalScopes")[0]["optionalScopes"]) == {"s-joe:interactive", "offline_access"}
+    assert set(params(removed, "ClientOptionalScopes")[0]["optionalScopes"]) == {*common_scopes, "s-joe:vclusters_vc1_cluster-admin"}
     assert old_keys.isdisjoint(removed)
-    assert grants(removed, "s-joe") == {"ws_access", "ws_api"}
+    assert grants(removed, "s-joe") == {"ws_access", "ws_api", "vclusters_vc1_cluster-admin"}
     assert grants(removed, "s-joe-admin") == {"ws_admin", "ws_api", "vclusters_vc1_cluster-admin"}
+    assert account_grants(removed) == {"ws_api", "vclusters_vc1_cluster-admin"}
+    assert not any("namespace-demo" in json.dumps(item) for item in params(removed, "ClientServiceAccountRole"))
     print("PASS profile changes remove obsolete scopes and grants")
     scoped_env = deepcopy(env)
     scoped_env["data"]["packageR"]["enabled"] = True

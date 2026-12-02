@@ -12,7 +12,6 @@ from composition.helpers import (
     _resource_name,
     _to_dict,
     _vcluster_groups,
-    _vcluster_exchange_groups,
     _vcluster_profile,
     _vcluster_role,
 )
@@ -180,21 +179,6 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
         f"{xr_name}-ws-api",
     )
 
-    def put_keycloak_role_mapper(key_base, role_name_override, name_override=None):
-        put(
-            key_base,
-            _render_template(
-                req,
-                "keycloak/role-scope-mapper",
-                realm=realm,
-                xr_name=xr_name,
-                role_name_override=role_name_override,
-            ),
-            name_override or role_name_override,
-        )
-
-    put_keycloak_role_mapper("keycloak-role-mapper-api", f"{xr_name}-ws-api")
-
     def put_selected_role(resource, role, scope_resource=None, mapper_resource=None):
         # Keycloak includes all client-owned roles. Move only selected held roles
         # into the request's realm role set before the claim mapper runs.
@@ -210,33 +194,44 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
         }
         put("keycloak-selected-role", body, mapper_resource or resource)
 
-    put_selected_role(f"{xr_name}-ws-api", "ws_api")
+    # Keep the offline session role out of the selected workspace role claim.
+    offline_mapper = _render_template(
+        req, "keycloak/selected-role-mapper", realm=realm,
+        mapper_name="workspace-offline-role", source_role="offline_access",
+        role_name=f"{xr_name}.offline_access",
+    )
+    offline_mapper["spec"]["forProvider"]["clientIdRef"] = {
+        "name": xr_name,
+        "policy": {"resolution": "Required", "resolve": "Always"},
+    }
+    put("keycloak-offline-role", offline_mapper, _resource_name(xr_name, "offline-role"))
 
-    interactive_scope = f"{xr_name}:interactive"
-    interactive_resource = _resource_name(xr_name, "interactive")
-    policy_name = _resource_name(xr_name, "reject-interactive-exchange")
+    human_scopes = [f"{xr_name}:{role}" for role in ("ws_access", "ws_admin")]
+    policy_name = _resource_name(xr_name, "reject-human-role-exchange")
     put("keycloak-exchange-policy-profile", _render_template(
         req, "keycloak/exchange-policy-profile", realm=realm, policy_name=policy_name,
     ), policy_name)
     put("keycloak-exchange-policy", _render_template(
         req, "keycloak/exchange-policy", realm=realm, policy_name=policy_name,
-        interactive_scopes_json=json.dumps([interactive_scope]),
+        human_scopes_json=json.dumps(human_scopes),
     ), policy_name)
     for kind, api_version, used_name in (
-        ("ClientScope", "openidclient.keycloak.m.crossplane.io/v1alpha1", interactive_resource),
+        *[("ClientScope", "openidclient.keycloak.m.crossplane.io/v1alpha1",
+           _resource_name(xr_name, role.replace("_", "-"), "scope"))
+          for role in ("ws_access", "ws_admin")],
         ("ClientPolicyProfile", "realm.keycloak.m.crossplane.io/v1alpha1", policy_name),
     ):
         put("keycloak-policy-usage", _render_template(
             req, "keycloak/policy-usage", used_api_version=api_version,
             used_kind=kind, used_name=used_name, policy_name=policy_name,
-        ), _resource_name(xr_name, "exchange-policy-uses", kind.lower()))
+        ), _resource_name(xr_name, "exchange-policy-uses", kind.lower(), used_name))
 
     def put_scope(name, resource, roles):
         put("keycloak-optional-scope", _render_template(
             req, "keycloak/client-scope", realm=realm, scope_name=name,
         ), resource)
         for role, role_name in roles:
-            mapper = _identity_name(role, "interactive") if name == interactive_scope else resource
+            mapper = resource
             put("keycloak-optional-role", _render_template(
                 req, "keycloak/optional-role-scope-mapper", realm=realm,
                 scope_resource=resource, role_resource=role,
@@ -244,14 +239,14 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
             put_selected_role(role, role_name, resource, mapper)
 
     instances = spec.get("vclusters") or {}
-    additional_profiles = [
+    vcluster_profiles = [
         (instance, group["name"])
         for instance, config in sorted(instances.items())
-        for group in _vcluster_exchange_groups(config)
+        for group in _vcluster_groups(config)
     ]
-    additional_roles = [
+    vcluster_roles = [
         _vcluster_profile(xr_name, instance, group)
-        for instance, group in additional_profiles
+        for instance, group in vcluster_profiles
     ]
     s3_profiles = list(_s3_exports(spec))
     s3_roles = []
@@ -262,18 +257,13 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
             req, "vcluster/identity-role", realm=realm, xr_name=xr_name,
             role_name=f"s3_{profile}",
         ), role)
-    admin_roles = [
-        _vcluster_profile(xr_name, instance, "cluster-admin")
-        for instance in sorted(instances)
-    ]
-    put_scope(interactive_scope, interactive_resource, [
-        (f"{xr_name}-ws-access", "ws_access"),
-        (f"{xr_name}-ws-admin", "ws_admin"),
-        *[(_vcluster_profile(xr_name, instance, "cluster-admin"),
-           _vcluster_role(instance, "cluster-admin")) for instance in sorted(instances)],
-    ])
-    optional_scopes = [interactive_scope, "offline_access"]
-    for (instance, group), role in zip(additional_profiles, additional_roles):
+    optional_scopes = ["offline_access"]
+    for role in ("ws_access", "ws_admin", "ws_api"):
+        scope = f"{xr_name}:{role}"
+        resource = _resource_name(xr_name, role.replace("_", "-"), "scope")
+        put_scope(scope, resource, [(f"{xr_name}-{role.replace('_', '-')}", role)])
+        optional_scopes.append(scope)
+    for (instance, group), role in zip(vcluster_profiles, vcluster_roles):
         role_name = _vcluster_role(instance, group)
         scope = f"{xr_name}:{role_name}"
         put_scope(scope, _identity_name(role, "scope"), [(role, role_name)])
@@ -343,7 +333,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
                 for role in [
                     f"{xr_name}-ws-access",
                     f"{xr_name}-ws-api",
-                    *additional_roles,
+                    *vcluster_roles,
                     *s3_roles,
                 ]
             ],
@@ -359,7 +349,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
             group_name=f"{xr_name}-admin",
             role_refs=[
                 {"name": role, "policy": {"resolution": "Required", "resolve": "Always"}}
-                for role in [f"{xr_name}-ws-admin", f"{xr_name}-ws-api", *admin_roles, *additional_roles, *s3_roles]
+                for role in [f"{xr_name}-ws-admin", f"{xr_name}-ws-api", *vcluster_roles, *s3_roles]
             ],
         ),
         f"{xr_name}-admin",
@@ -416,6 +406,21 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
         if service_account_inputs:
             binding.update({**service_account_inputs, "role": f"s3_{profile}"})
         put("keycloak-service-account-s3-role", _render_template(
+            req, "keycloak/service-account-role", role_binding=binding,
+        ), role)
+
+    for (instance, group), role in zip(vcluster_profiles, vcluster_roles):
+        binding = {
+            "realmId": realm,
+            "clientIdRef": {"name": xr_name, "policy": {"resolution": "Required", "resolve": "Always"}},
+            "roleRef": {"name": role, "policy": {"resolution": "Required", "resolve": "Always"}},
+            "serviceAccountUserClientIdRef": {
+                "name": xr_name, "policy": {"resolution": "Required", "resolve": "Always"},
+            },
+        }
+        if service_account_inputs:
+            binding.update({**service_account_inputs, "role": _vcluster_role(instance, group)})
+        put("keycloak-service-account-vcluster-role", _render_template(
             req, "keycloak/service-account-role", role_binding=binding,
         ), role)
 

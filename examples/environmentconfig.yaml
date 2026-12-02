@@ -6,7 +6,7 @@ kind: EnvironmentConfig
 metadata:
   name: datalab
   labels:
-    datalabs.pkg.internal/name: datalab
+    datalabs.versioneer.at/name: datalab
 data:
   images:
   iam:

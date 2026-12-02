@@ -1,4 +1,4 @@
-<h1><img src="docs/imgs/logo.png" height="48" alt="Versioneer logo" /> Provider Datalab</h1>
+# <img src="docs/imgs/logo.png" height="48" alt="Versioneer logo" /> Provider Datalab
 
 [![Tests](https://github.com/versioneer-tech/provider-datalab/actions/workflows/pr.yaml/badge.svg?branch=main&event=push)](https://github.com/versioneer-tech/provider-datalab/actions/workflows/pr.yaml)
 [![Package version](https://img.shields.io/github/v/tag/versioneer-tech/provider-datalab?include_prereleases&sort=semver&label=package)](https://github.com/versioneer-tech/provider-datalab/pkgs/container/provider-datalab)
@@ -7,16 +7,26 @@
 Provider Datalab creates team workspaces on Kubernetes. A `Datalab` resource
 declares users, virtual clusters, persistent volumes, and data services.
 Crossplane creates them with the platform's identity, network, and storage settings.
+A platform operator supplies the host cluster and shared services.
 
 > [!NOTE]
 > The `main` branch uses `versioneer.at/v1`.
 > The `legacy` branch maintains the latest `0.12.x` releases, the last series
 > with direct Educates support and limited to `pkg.internal/v1beta2`.
 
-## Get started
+## Documentation
 
-A platform operator must complete [installation](docs/how-to-guides/installation.md)
-first. Team members can then create a Datalab in their claim namespace:
+Use the [documentation site](https://provider-datalab.versioneer.at/),
+[installation guide](docs/how-to-guides/installation.md), and
+[API reference](docs/reference-guides/api.md).
+
+For dataset access, see [S3 clients](docs/how-to-guides/s3-access.md). For a
+searchable catalog, see the [STAC example](docs/how-to-guides/vcluster.md#datalab-stac-catalog).
+
+<a id="get-started"></a>
+<a id="cluster-prerequisites"></a>
+
+After installation, create a Datalab in your team's claim namespace:
 
 ```yaml
 apiVersion: versioneer.at/v1
@@ -26,34 +36,12 @@ metadata:
   namespace: workspace
 spec:
   users: [joe]
-  stores:
-    main:
-      type: postgres
-      storage: 10Gi
-      names: [analytics, catalog]
-    cache:
-      type: valkey
-      storage: 1Gi
-      names: [sessions, jobs]
 ```
 
-Use your team's namespace and existing Keycloak usernames. The operator must
-supply their storage credentials. This example requests one PostgreSQL instance
-with two databases and one Valkey instance. Backups are disabled by default.
-See [Use a Datalab](docs/how-to-guides/usage_concepts.md) for access and backup settings.
-
-| Task | Guide |
-| --- | --- |
-| Install and configure the platform | [Installation](docs/how-to-guides/installation.md) |
-| Create a workspace and use its services | [Use a Datalab](docs/how-to-guides/usage_concepts.md) |
-| Connect with kubectl and run workloads | [Virtual clusters](docs/how-to-guides/vcluster.md) |
-| Bind volumes, take backups, and restore data | [Volumes](docs/how-to-guides/volumes.md) |
-| Connect applications to a service | [Connections](docs/how-to-guides/connections.md) |
-| Configure login and delegated access | [Authentication](docs/how-to-guides/authentication.md) |
-
-The [documentation site](https://provider-datalab.versioneer.at/) includes the
-[API reference](docs/reference-guides/api.md). Complete examples are in
-[examples/base](examples/base).
+Use existing Keycloak usernames. The operator must supply their storage
+credentials. Follow [Use a Datalab](docs/how-to-guides/usage_concepts.md) for
+services and backups, or [Virtual clusters](docs/how-to-guides/vcluster.md)
+for Kubernetes workloads. Complete examples are in [examples/base](examples/base).
 
 ## Development
 
@@ -68,29 +56,30 @@ Use Python from [.python-version](.python-version), Go from
 Docker. The tool installer supports Linux AMD64; its versions and checksums
 are in [scripts/tools.json](scripts/tools.json).
 
-Run these commands from the repository root:
+Set up [uv](https://docs.astral.sh/uv/) and the project from the repository root:
 
 ```bash
-python3.13 -m venv .venv
-. .venv/bin/activate
-python3 -m pip install --only-binary=:all: --require-hashes \
-  -r scripts/requirements.txt -r docs/requirements.txt -r tools/requirements.txt
-python3 scripts/install-tools.py actionlint gitleaks crdoc crossplane dyff kubectl
+python3 scripts/install-tools.py uv
 export PATH="$PWD/build/tools:$PATH"
+uv sync --locked
+uv run --locked python scripts/install-tools.py actionlint gitleaks crdoc hadolint crossplane dyff kubectl
+uv run --locked pre-commit install
 ```
 
 Add tools when you need the corresponding task:
 
 | Task | Install command |
 | --- | --- |
-| Kubernetes integration | `python3 scripts/install-tools.py kind helm crane` |
-| Full unit dependency reports | `python3 scripts/install-tools.py crane trivy govulncheck` |
-| Package security scans | `python3 scripts/install-tools.py crane trivy` |
+| Kubernetes integration | `uv run --locked python scripts/install-tools.py kind helm crane` |
+| Full unit dependency reports | `uv run --locked python scripts/install-tools.py crane trivy govulncheck` |
+| Package security scans | `uv run --locked python scripts/install-tools.py crane trivy` |
 
-### Build
+<a id="build"></a>
+
+### Build and run
 
 ```bash
-python3 scripts/build-composition.py
+uv run --locked python scripts/build-composition.py
 ```
 
 The build combines the pipeline, Python steps, templates, and embedded scripts.
@@ -98,7 +87,7 @@ Checks reject a stale generated composition. For a test-specific TTL, use a
 separate output file:
 
 ```bash
-python3 scripts/build-composition.py --response-ttl 1m --output /tmp/datalab-it-composition.yaml
+uv run --locked python scripts/build-composition.py --response-ttl 1m --output /tmp/datalab-it-composition.yaml
 ```
 
 This keeps the source defaults unchanged. An EnvironmentConfig TTL takes precedence.
@@ -106,58 +95,21 @@ This keeps the source defaults unchanged. An EnvironmentConfig TTL takes precede
 Regenerate the API reference after an XRD change:
 
 ```bash
-python3 scripts/build-api-docs.py
+uv run --locked python scripts/build-api-docs.py
 ```
 
 File checks reject a stale reference. Release documentation uses the same generator.
 
 ### Checks
 
-Each change cycle includes a review of all maintained Markdown, including
-READMEs, guides, ADRs, and the changelog. Check that a reader can complete the
-task, names and examples match the source, and prerequisites and limits are
-clear. Remove repetition, obsolete content, and details that do not help use
-or maintenance. Repeat the review after fixes; automated checks cannot judge
-whether the text is clear or complete.
+Review documentation for the affected behavior and reader paths. Check that
+names, examples, prerequisites, and limits match the source and that a reader
+can complete the task. Automated checks cover all maintained documentation.
 
-Use the same commands locally and in CI:
-
-| Command | What it checks |
-| --- | --- |
-| `bash tests/checks.bash` | Strict docs, API reference freshness, workflow syntax, secret detection, generated composition, copyright, and whitespace. No Docker or cluster needed. |
-| `bash tests/unit.bash fast` | Python helper and security-policy tests. No Docker needed. |
-| `bash tests/unit.bash` | All units, render fixtures, admission rules, and real Keycloak login and token exchange. Needs Docker. |
-| `bash tests/integration/run.bash all --kind` | All eight profiles on the dedicated Kind cluster. Run after units pass. |
-
-File checks keep each run's reports under `build/file-security/` and build the
-documentation in `build/docs-check/`. Use `mkdocs serve` to preview documentation.
-For another Kubernetes target, use the explicit connection and storage options
-in the [integration guide](tests/integration/README.md).
-
-The full unit command checks test dependency updates and vulnerabilities before
-running fixtures. Reports stay under `build/test-dependencies/`. Review findings
-and check failures before using the fixtures. Test-only findings are advisory;
-they do not approve a production candidate. Run `bash tests/dependencies.bash`
-for these reports alone. Focused and fast unit commands omit this network check.
-
-For virtual S3 export changes, focused iteration can use:
+Select the required checks for a pull request:
 
 ```bash
-python3 -m unittest discover -s tests -p test_s3_exports.py
-python3 tests/s3-exports.py
-bash tests/integration/verify-s3.bash --exports-only
-```
-
-The last command uses the dedicated Kind target by default. Install the current
-XRD and test Composition first. It reuses the S3 profile's running Keycloak,
-MinIO, Gateway, and certificate. It checks role grants, virtual reads, rejected
-requests, and an open download during profile addition and removal. These
-focused checks do not replace the required full checks before release.
-
-To select the required checks for a pull request:
-
-```bash
-python3 scripts/ci-checks.py --base origin/main
+uv run --locked python scripts/ci-checks.py --base origin/main
 ```
 
 Use the actual PR base when known. `docs_only=true` requires file/documentation
@@ -169,29 +121,58 @@ The comparison includes committed, staged, unstaged, and untracked changes.
 Draft PRs defer cluster tests until marked ready; manual CI runs select everything.
 The final CI status is `required_checks`.
 
-For focused development, use `bash tests/unit.bash 001` to render one example,
-or `python3 -m unittest discover -s tests -p test_credentials.py -v` for one
-helper suite. These do not replace the full checks for a runtime change.
-See [test coverage and fixtures](tests/README.md) for where to add a regression test.
+Use the same commands locally and in CI. Run file checks first, then units
+before integration:
+
+| Command | What it checks |
+| --- | --- |
+| `uv run --locked bash tests/checks.bash` | Strict docs and links, Markdown/Dockerfile lint, API reference freshness, workflow syntax, secret detection, generated composition, copyright, and whitespace. No Docker or cluster needed. |
+| `uv run --locked bash tests/unit.bash fast` | Python helper and security-policy tests. No Docker needed. |
+| `uv run --locked bash tests/unit.bash` | All units, render fixtures, admission rules, and real Keycloak login and token exchange. Needs Docker. |
+| `uv run --locked bash tests/integration/run.bash all --kind` | All eight profiles on the dedicated Kind cluster. Run after units pass. |
+
+File checks keep each run's reports under `build/file-security/` and build the
+documentation in `build/docs-check/`. Use `uv run --locked mkdocs serve` to preview documentation.
+For another Kubernetes target, use the explicit connection and storage options
+in the [integration guide](tests/integration/README.md).
+
+The full unit command checks test dependency updates and vulnerabilities before
+running fixtures. Reports stay under `build/test-dependencies/`. Review findings
+and check failures before using the fixtures. Test-only findings are advisory;
+they do not approve a production candidate. Run `uv run --locked bash tests/dependencies.bash`
+for these reports alone. Focused and fast unit commands omit this network check.
+
+See the test documentation for [focused unit and S3 checks](tests/README.md#focused-checks),
+[fixture maintenance](tests/README.md#fixtures), and
+[test coverage](tests/README.md#test-files). Focused checks do not replace the
+required full checks for a runtime change.
 
 ### Maintain dependencies
 
-Direct Python dependencies are in `.in` files; matching `.txt` files include
-locked transitive versions and hashes. For a manual change, regenerate the
-affected lock with an installed `uv`, for example:
+Declare Python dependencies in [pyproject.toml](pyproject.toml). The root
+[uv.lock](uv.lock) covers build tools, docs, and tests. The `docs`, `tools`, and
+`test` groups sync by default. The catalog and its build tools have separate
+exports for the container build, including its reviewed source-only dependency.
+
+After an input change, refresh the lock and its hashed requirements exports:
 
 ```bash
-uv pip compile --python-version "$(cat .python-version)" --generate-hashes --no-emit-index-url \
-  scripts/requirements.in -o scripts/requirements.txt
+uv lock
+uv run --locked python scripts/requirements.py export
+uv sync --locked
 ```
 
-Review the resolved packages and install behavior, then repeat the frozen
-install above and run the relevant checks. See the
+File checks reject a stale lock or export. Requirements files serve container
+builds and scoped security inventories; do not edit them directly.
+
+Review the resolved packages and install behavior, then repeat the locked
+sync above and run the relevant checks. See the
 [dependency policy](SECURITY.md#dependency-updates-and-tool-installation).
 
-Dependabot updates production and build manifests on schedule. Test dependencies
-are checked when the full tests run, with no scheduled version updates. Run
-`python3 scripts/check-image-updates.py` to report image updates in the other
+Dependabot checks the root Python lock and Actions weekly, and template images
+daily. A weekly report covers fixed tools and external inputs. Test images and
+Go modules are checked when the full tests run. Run
+`uv run --locked python scripts/check-image-updates.py` to report image updates in the other
 source formats. Use `--reports <new-directory>` for another run. Scan and test
 replacement images before changing their pins. `scripts/components.json` holds
 shared platform image pins and checked URLs for charts and bootstrap manifests.
@@ -200,26 +181,20 @@ Update the lock and source image defaults together, then run all checks.
 
 On Kind, the full integration run installs a saved Configuration from the
 Crossplane offline cache before the service tests. Supply an existing candidate
-with `tests/integration/run.bash all --kind --candidate <directory>/datalab.xpkg`.
+with `uv run --locked bash tests/integration/run.bash all --kind --candidate <directory>/datalab.xpkg`.
 The check verifies the package digest, installation status, and installed
 Composition.
 
-## Cluster prerequisites
+See [CONTRIBUTING.md](CONTRIBUTING.md) for pull request guidance.
 
-Use the [installation prerequisites](docs/how-to-guides/installation.md#prerequisites)
-for Crossplane, identity, storage, networking, PostgreSQL, and snapshot setup.
+<a id="security-and-releases"></a>
+<a id="health-checks"></a>
 
-## Health checks
+## Security
 
-See the [component health checks](SECURITY.md#health-checks) for readiness,
-startup, liveness, and their limits.
-
-## Security and releases
-
-See [SECURITY.md](SECURITY.md) for private vulnerability reports, access
-boundaries, temporary exceptions, scheduled scans, and the
+See [SECURITY.md](SECURITY.md) for vulnerability reports, access boundaries,
+[health checks](SECURITY.md#health-checks), dependency policy, and the
 [release procedure](SECURITY.md#candidate-and-publication).
-Use [CONTRIBUTING.md](CONTRIBUTING.md) for pull request guidance.
 See [CHANGELOG.md](CHANGELOG.md) for release changes.
 
 ## License

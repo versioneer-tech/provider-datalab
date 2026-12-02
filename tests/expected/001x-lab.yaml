@@ -849,14 +849,14 @@ apiVersion: realm.keycloak.m.crossplane.io/v1alpha1
 kind: ClientPolicyProfile
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-exchange-policy-profile-s-joe-reject-interactive-exchange-807773c462
-  name: s-joe-reject-interactive-exchange-807773c462
+    crossplane.io/composition-resource-name: keycloak-exchange-policy-profile-s-joe-reject-human-role-exchange-c0652870e0
+  name: s-joe-reject-human-role-exchange-c0652870e0
   namespace: default
 spec:
   forProvider:
     executor:
     - name: reject-request
-    name: s-joe-reject-interactive-exchange-807773c462
+    name: s-joe-reject-human-role-exchange-c0652870e0
     realmId: acme
   providerConfigRef:
     kind: ProviderConfig
@@ -866,8 +866,8 @@ apiVersion: realm.keycloak.m.crossplane.io/v1alpha1
 kind: ClientPolicyProfilePolicy
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-exchange-policy-s-joe-reject-interactive-exchange-807773c462
-  name: s-joe-reject-interactive-exchange-807773c462
+    crossplane.io/composition-resource-name: keycloak-exchange-policy-s-joe-reject-human-role-exchange-c0652870e0
+  name: s-joe-reject-human-role-exchange-c0652870e0
   namespace: default
 spec:
   forProvider:
@@ -876,13 +876,13 @@ spec:
         grant_types: '["urn:ietf:params:oauth:grant-type:token-exchange"]'
       name: grant-type
     - configuration:
-        scopes: '["s-joe:interactive"]'
+        scopes: '["s-joe:ws_access", "s-joe:ws_admin"]'
         type: Any
       name: client-scopes
     enabled: true
-    name: s-joe-reject-interactive-exchange-807773c462
+    name: s-joe-reject-human-role-exchange-c0652870e0
     profilesRefs:
-    - name: s-joe-reject-interactive-exchange-807773c462
+    - name: s-joe-reject-human-role-exchange-c0652870e0
       policy:
         resolution: Required
         resolve: Always
@@ -1018,16 +1018,41 @@ spec:
     name: provider-keycloak
 ---
 apiVersion: client.keycloak.m.crossplane.io/v1alpha1
+kind: ProtocolMapper
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: keycloak-offline-role-s-joe-offline-role-e0e6899a83
+  name: s-joe-offline-role-e0e6899a83
+  namespace: default
+spec:
+  forProvider:
+    clientIdRef:
+      name: s-joe
+      policy:
+        resolution: Required
+        resolve: Always
+    config:
+      new.role.name: s-joe.offline_access
+      role: offline_access
+    name: workspace-offline-role
+    protocol: openid-connect
+    protocolMapper: oidc-role-name-mapper
+    realmId: acme
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
+apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: RoleMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-optional-role-s-joe-ws-access.interactive
-  name: s-joe-ws-access.interactive
+    crossplane.io/composition-resource-name: keycloak-optional-role-s-joe-ws-access-scope-53fe351de2
+  name: s-joe-ws-access-scope-53fe351de2
   namespace: default
 spec:
   forProvider:
     clientScopeIdRef:
-      name: s-joe-interactive-4df9c2363b
+      name: s-joe-ws-access-scope-53fe351de2
       policy:
         resolution: Required
         resolve: Always
@@ -1045,19 +1070,43 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: RoleMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-optional-role-s-joe-ws-admin.interactive
-  name: s-joe-ws-admin.interactive
+    crossplane.io/composition-resource-name: keycloak-optional-role-s-joe-ws-admin-scope-2917e06d08
+  name: s-joe-ws-admin-scope-2917e06d08
   namespace: default
 spec:
   forProvider:
     clientScopeIdRef:
-      name: s-joe-interactive-4df9c2363b
+      name: s-joe-ws-admin-scope-2917e06d08
       policy:
         resolution: Required
         resolve: Always
     realmId: acme
     roleIdRef:
       name: s-joe-ws-admin
+      policy:
+        resolution: Required
+        resolve: Always
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
+apiVersion: client.keycloak.m.crossplane.io/v1alpha1
+kind: RoleMapper
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: keycloak-optional-role-s-joe-ws-api-scope-f5078b3855
+  name: s-joe-ws-api-scope-f5078b3855
+  namespace: default
+spec:
+  forProvider:
+    clientScopeIdRef:
+      name: s-joe-ws-api-scope-f5078b3855
+      policy:
+        resolution: Required
+        resolve: Always
+    realmId: acme
+    roleIdRef:
+      name: s-joe-ws-api
       policy:
         resolution: Required
         resolve: Always
@@ -1117,13 +1166,45 @@ apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
 kind: ClientScope
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-optional-scope-s-joe-interactive-4df9c2363b
-  name: s-joe-interactive-4df9c2363b
+    crossplane.io/composition-resource-name: keycloak-optional-scope-s-joe-ws-access-scope-53fe351de2
+  name: s-joe-ws-access-scope-53fe351de2
   namespace: default
 spec:
   forProvider:
     includeInTokenScope: true
-    name: s-joe:interactive
+    name: s-joe:ws_access
+    realmId: acme
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: ClientScope
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: keycloak-optional-scope-s-joe-ws-admin-scope-2917e06d08
+  name: s-joe-ws-admin-scope-2917e06d08
+  namespace: default
+spec:
+  forProvider:
+    includeInTokenScope: true
+    name: s-joe:ws_admin
+    realmId: acme
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: ClientScope
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: keycloak-optional-scope-s-joe-ws-api-scope-f5078b3855
+  name: s-joe-ws-api-scope-f5078b3855
+  namespace: default
+spec:
+  forProvider:
+    includeInTokenScope: true
+    name: s-joe:ws_api
     realmId: acme
   providerConfigRef:
     kind: ProviderConfig
@@ -1176,8 +1257,10 @@ spec:
         resolution: Required
         resolve: Always
     optionalScopes:
-    - s-joe:interactive
     - offline_access
+    - s-joe:ws_access
+    - s-joe:ws_admin
+    - s-joe:ws_api
     - s-joe:s3_all
     - s-joe:s3_project-a
     realmId: acme
@@ -1189,40 +1272,60 @@ apiVersion: protection.crossplane.io/v1beta1
 kind: Usage
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-policy-usage-s-joe-exchange-policy-uses-clientpolicyprofile-917cba2bef
-  name: s-joe-exchange-policy-uses-clientpolicyprofile-917cba2bef
+    crossplane.io/composition-resource-name: keycloak-policy-usage-s-joe-exchange-policy-uses-clientpolicyprofile-s-joe-9cd35c0659
+  name: s-joe-exchange-policy-uses-clientpolicyprofile-s-joe-9cd35c0659
   namespace: default
 spec:
   by:
     apiVersion: realm.keycloak.m.crossplane.io/v1alpha1
     kind: ClientPolicyProfilePolicy
     resourceRef:
-      name: s-joe-reject-interactive-exchange-807773c462
+      name: s-joe-reject-human-role-exchange-c0652870e0
   of:
     apiVersion: realm.keycloak.m.crossplane.io/v1alpha1
     kind: ClientPolicyProfile
     resourceRef:
-      name: s-joe-reject-interactive-exchange-807773c462
+      name: s-joe-reject-human-role-exchange-c0652870e0
   replayDeletion: true
 ---
 apiVersion: protection.crossplane.io/v1beta1
 kind: Usage
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-policy-usage-s-joe-exchange-policy-uses-clientscope-b355b63964
-  name: s-joe-exchange-policy-uses-clientscope-b355b63964
+    crossplane.io/composition-resource-name: keycloak-policy-usage-s-joe-exchange-policy-uses-clientscope-s-joe-ws-acce-15e17fafee
+  name: s-joe-exchange-policy-uses-clientscope-s-joe-ws-acce-15e17fafee
   namespace: default
 spec:
   by:
     apiVersion: realm.keycloak.m.crossplane.io/v1alpha1
     kind: ClientPolicyProfilePolicy
     resourceRef:
-      name: s-joe-reject-interactive-exchange-807773c462
+      name: s-joe-reject-human-role-exchange-c0652870e0
   of:
     apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
     kind: ClientScope
     resourceRef:
-      name: s-joe-interactive-4df9c2363b
+      name: s-joe-ws-access-scope-53fe351de2
+  replayDeletion: true
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: Usage
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: keycloak-policy-usage-s-joe-exchange-policy-uses-clientscope-s-joe-ws-admi-90d3cb426d
+  name: s-joe-exchange-policy-uses-clientscope-s-joe-ws-admi-90d3cb426d
+  namespace: default
+spec:
+  by:
+    apiVersion: realm.keycloak.m.crossplane.io/v1alpha1
+    kind: ClientPolicyProfilePolicy
+    resourceRef:
+      name: s-joe-reject-human-role-exchange-c0652870e0
+  of:
+    apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+    kind: ClientScope
+    resourceRef:
+      name: s-joe-ws-admin-scope-2917e06d08
   replayDeletion: true
 ---
 apiVersion: role.keycloak.m.crossplane.io/v1alpha1
@@ -1261,30 +1364,6 @@ spec:
         resolve: Always
     name: ws_api
     realmId: acme
-  providerConfigRef:
-    kind: ProviderConfig
-    name: provider-keycloak
----
-apiVersion: client.keycloak.m.crossplane.io/v1alpha1
-kind: RoleMapper
-metadata:
-  annotations:
-    crossplane.io/composition-resource-name: keycloak-role-mapper-api-s-joe-ws-api
-  name: s-joe-ws-api
-  namespace: default
-spec:
-  forProvider:
-    clientIdRef:
-      name: s-joe
-      policy:
-        resolution: Required
-        resolve: Always
-    realmId: acme
-    roleIdRef:
-      name: s-joe-ws-api
-      policy:
-        resolution: Required
-        resolve: Always
   providerConfigRef:
     kind: ProviderConfig
     name: provider-keycloak
@@ -1427,13 +1506,13 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: ProtocolMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-selected-role-s-joe-ws-access.interactive
-  name: s-joe-ws-access.interactive
+    crossplane.io/composition-resource-name: keycloak-selected-role-s-joe-ws-access-scope-53fe351de2
+  name: s-joe-ws-access-scope-53fe351de2
   namespace: default
 spec:
   forProvider:
     clientScopeIdRef:
-      name: s-joe-interactive-4df9c2363b
+      name: s-joe-ws-access-scope-53fe351de2
       policy:
         resolution: Required
         resolve: Always
@@ -1452,13 +1531,13 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: ProtocolMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-selected-role-s-joe-ws-admin.interactive
-  name: s-joe-ws-admin.interactive
+    crossplane.io/composition-resource-name: keycloak-selected-role-s-joe-ws-admin-scope-2917e06d08
+  name: s-joe-ws-admin-scope-2917e06d08
   namespace: default
 spec:
   forProvider:
     clientScopeIdRef:
-      name: s-joe-interactive-4df9c2363b
+      name: s-joe-ws-admin-scope-2917e06d08
       policy:
         resolution: Required
         resolve: Always
@@ -1477,13 +1556,13 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: ProtocolMapper
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: keycloak-selected-role-s-joe-ws-api
-  name: s-joe-ws-api
+    crossplane.io/composition-resource-name: keycloak-selected-role-s-joe-ws-api-scope-f5078b3855
+  name: s-joe-ws-api-scope-f5078b3855
   namespace: default
 spec:
   forProvider:
-    clientIdRef:
-      name: s-joe
+    clientScopeIdRef:
+      name: s-joe-ws-api-scope-f5078b3855
       policy:
         resolution: Required
         resolve: Always

@@ -17,24 +17,22 @@ All listed users belong to the Datalab users group.
 
 | Managed group or account | Assigned Datalab client roles |
 | --- | --- |
-| `<datalab>` | `ws_access`, `ws_api`, configured additional vcluster profiles, and S3 profiles |
-| `<datalab>-admin` | `ws_admin`, `ws_api`, all additional profiles, each instance's built-in cluster-admin role |
-| Datalab service account | `ws_api` and S3 profile grants; optional scopes select S3 roles in tokens |
+| `<datalab>` | `ws_access`, `ws_api`, every vcluster profile including built-in cluster-admin, and S3 exports |
+| `<datalab>-admin` | `ws_admin`, `ws_api`, every vcluster profile including built-in cluster-admin, and S3 exports |
+| Datalab service account | `ws_api`, every vcluster profile including built-in cluster-admin, and S3 exports; no human workspace roles |
 
 Administrators also inherit the users group's grants. The provider replaces
 managed group grants on each reconciliation. Profile removal or rename removes
-its grants. Direct user assignments are unchanged.
+its managed group and service-account grants. Direct user assignments are unchanged.
 
-`spec.vclusters.<instance>.groups` defines selectable vcluster exchange profiles.
-The reserved `cluster-admin` entry never adds an exchange scope, even when
-explicitly declared. Empty groups give regular members no vcluster roles;
-administrators retain each declared instance's built-in admin role and profile.
-Virtual cluster roles use `vclusters_<instance>_<group>`.
+`spec.vclusters.<instance>.groups` defines additional vcluster profiles. Each
+instance also has a built-in `cluster-admin` profile, including when `groups`
+is empty. Virtual cluster roles use `vclusters_<instance>_<group>`.
 
 ## OAuth scopes and direct login
 
-Tokens contain `ws_api` when the subject holds that role. Optional scopes
-select additional roles from the subject's grants. The provider writes the
+Every workspace permission requires its own optional scope. Each scope
+selects only its matching role from the subject's current grants. The provider writes the
 selected roles under `resource_access.<datalab>.roles`. Default identity
 scopes are `basic`, `profile`, and `email`; see the
 [identity requirements](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#identity-prerequisites).
@@ -43,8 +41,10 @@ For the mapper design and an example, see
 
 | Optional OAuth scope | Permitted roles |
 | --- | --- |
-| `<datalab>:vclusters_<instance>_<group>` | Exactly `vclusters_<instance>_<group>` for an additional configured profile |
-| `<datalab>:interactive` | `ws_access`, `ws_admin`, and each instance's built-in cluster-admin role |
+| `<datalab>:ws_access` | `ws_access`; direct human login only |
+| `<datalab>:ws_admin` | `ws_admin`; direct human login only |
+| `<datalab>:ws_api` | `ws_api` |
+| `<datalab>:vclusters_<instance>_<group>` | Exactly `vclusters_<instance>_<group>`, including built-in cluster-admin |
 | `<datalab>:s3_<export>` | Exactly `s3_<export>` for a configured S3 export, including `all` |
 
 Scopes permit only roles that the subject holds. They are never realm-default
@@ -55,9 +55,8 @@ Roles in tokens use underscores. Dotted Kubernetes object names identify the
 resources that manage those roles; see the
 [field-by-field naming example](../architecture/0003-token-exchange-for-downscoping.md#use-underscores-in-roles-and-scope-suffixes).
 
-An unscoped service-account token still contains only `ws_api`. That role
-does not grant S3 data reads. Request one S3 profile scope for the selected
-view. See [S3 client access](s3-access.md).
+An unscoped token contains no workspace permission roles. Request one S3
+export scope for the selected view; `ws_api` is not needed for S3 reads. See [S3 client access](s3-access.md).
 
 A direct authorization-code request to `s-joe` can use these parameters:
 
@@ -65,32 +64,33 @@ A direct authorization-code request to `s-joe` can use these parameters:
 client_id=s-joe
 response_type=code
 redirect_uri=http://localhost:8080/callback
-scope=openid profile email s-joe:interactive s-joe:vclusters_vc0_namespace-demo
+scope=openid profile email s-joe:ws_access s-joe:vclusters_vc0_namespace-demo
 ```
 
 Add `http://localhost:8080/callback` to `EnvironmentConfig.data.iam.redirectURIs`
 for this example. Set `iam.webOrigins` only for additional browser origins.
 The Data callback is included by default.
 
-For a namespace-only direct login, omit `s-joe:interactive`. Follow the
+For a namespace-only direct login, request only the namespace permission
+scope and the required identity scopes. Follow the
 [login client requirements](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#login-clients)
 when implementing the flow.
 
 You can also use a separate login client in the same realm. Its scope mappings
-control the roles in its tokens. Before exchanging one of those tokens through
-the Datalab client, check that it contains the Datalab audience and the
-requested roles. Configure those claims on the separate login client.
+control the roles in its tokens. Configure the Datalab audience on that client
+before exchanging its tokens. Exchange selects from the subject's current
+assignments; the selected role need not appear in the input token.
 
 ### CLI device login
 
 The provider enables Device Authorization Grant on the existing confidential
 client. The built-in `cluster-admin` kubeconfig helper uses this flow with
-`openid offline_access <datalab>:interactive`. No localhost callback is needed.
+`openid offline_access <datalab>:vclusters_<instance>_cluster-admin`. No localhost callback is needed.
 
 The resulting access token represents the user who signs in. Only that user's
-assigned roles can appear. Possession of the client secret does not grant
-cluster-admin. The service account has no vcluster role grants; the helper
-does not use `grant_type=client_credentials`.
+assigned roles can appear. The helper does not use `grant_type=client_credentials`. That separate grant
+represents the service account, which holds every configured vcluster profile.
+Anyone who holds the client secret can request those service-account roles.
 
 See [human access](vcluster.md#human-access) for login commands, credential
 files, and token cache behavior. Additional profiles use a caller-supplied
@@ -119,8 +119,8 @@ and policy are ready. No extra setting is required.
 
 Token exchange uses the Datalab client credentials and the caller's access
 token. The result is limited by the caller's roles. Exchange rejects the
-`<datalab>:interactive` scope, including requests that combine it with profile
-scopes. Direct login can still use it.
+`<datalab>:ws_access` and `<datalab>:ws_admin` scopes, including requests that
+combine either with profile scopes. Direct human login can still use them.
 
 Post this form to the configured realm's token endpoint and authenticate as
 the confidential `s-joe` client:
@@ -148,7 +148,7 @@ sub: <same user subject as the caller token>
 aud: [s-joe]
 resource_access:
   s-joe:
-    roles: [ws_api, vclusters_vc0_namespace-demo]
+    roles: [vclusters_vc0_namespace-demo]
 ```
 
 This applies to both members and administrators selecting the profile. The
@@ -188,6 +188,35 @@ signature, validity, and configured Datalab roles.
 Its username is `sub`; groups are `datalab:<datalab>:<role>`. Virtual
 RoleBinding and ClusterRoleBinding rules apply.
 
+### Role selection scenarios
+
+Administrators and regular members hold the same profile grants. Their human
+workspace roles differ: administrators also hold `ws_admin`. The service
+account holds profile and API grants, with neither human workspace role.
+
+| Identity and flow | Permission scopes requested | Workspace roles in the result |
+| --- | --- | --- |
+| Administrator or member, token exchange | `<datalab>:vclusters_vc0_namespace-demo` | `vclusters_vc0_namespace-demo` |
+| Administrator or member, token exchange | `<datalab>:s3_project-a` | `s3_project-a` |
+| Any assigned identity, direct request or exchange | `<datalab>:ws_api` | `ws_api` |
+| Service account, client credentials | `<datalab>:vclusters_vc0_cluster-admin` | `vclusters_vc0_cluster-admin` |
+| Service account, client credentials | Namespace and export scopes | Only the two selected profile roles |
+| Any identity, request without permission scopes | None | None |
+| Regular member or service account, direct request | `<datalab>:ws_admin` | None |
+| Administrator, direct human login | `<datalab>:ws_admin` | `ws_admin` |
+| Any identity, token exchange | Either human workspace scope | Request rejected |
+| Identity without the selected profile grant | That profile's scope | No selected profile role; the consumer must reject missing permission |
+
+Keycloak checks current assignments when it selects roles. A cluster-admin-only
+input token can exchange for a namespace profile if its subject holds that
+profile grant. The namespace role need not already appear in the input token.
+The reverse is also possible when cluster-admin is assigned. Exchange does not
+enforce a role or scope subset of its input token. A service that requests
+exchange must still apply its own caller authorization checks.
+Client credentials select from the service account's grants and do not
+preserve a human identity. A kubeconfig or token file does not reduce a token's
+permissions. To delegate fewer roles, request a new token with fewer scopes.
+
 ## Credential Secrets and machine access
 
 Workload clients use the [virtual API and Kubernetes RBAC](vcluster.md#api-access).
@@ -206,8 +235,9 @@ need this copy. Storage and database Secrets do not contain OAuth credentials.
 
 Anyone with the client secret can request a service-account token. Grant read
 access only to authorized callers. With `grant_type=client_credentials` and no
-optional scopes, the Datalab service account receives only
-`ws_api`.
+permission scopes, the Datalab service account receives no workspace permission
+roles. Request each required profile or API scope explicitly. This flow always
+uses the service account, regardless of which human supplied the client secret.
 
 Virtual API profile Secrets contain public settings and no credentials. See
 [virtual API access](vcluster.md#api-access) for credential files. Permission to

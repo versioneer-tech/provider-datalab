@@ -2,21 +2,52 @@
 # SPDX-License-Identifier: Apache-2.0
 
 default_stages: [pre-commit]
-default_install_hook_types: [pre-commit, commit-msg, pre-push]
-default_language_version:
-  python: python3.13
+default_install_hook_types: [pre-commit]
 
 repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # v6.0.0
+    hooks:
+      - id: check-merge-conflict
+        language: system
+        entry: uv run --locked check-merge-conflict
+      - id: check-case-conflict
+        language: system
+        entry: uv run --locked check-case-conflict
+      - id: check-yaml
+        language: system
+        entry: uv run --locked check-yaml
+        args: [--allow-multiple-documents]
+        # Jinja directives are checked through the generated Composition.
+        exclude: ^templates/
+      - id: check-json
+        language: system
+        entry: uv run --locked check-json
+      - id: check-toml
+        language: system
+        entry: uv run --locked check-toml
+      - id: trailing-whitespace
+        language: system
+        entry: uv run --locked trailing-whitespace-fixer
+      - id: end-of-file-fixer
+        language: system
+        entry: uv run --locked end-of-file-fixer
   - repo: local
     hooks:
       - id: composition-current
         name: Generated composition is current
-        entry: python3 scripts/build-composition.py --check
+        entry: uv run --locked python scripts/build-composition.py --check
         language: system
         pass_filenames: false
         files: ^(composition/|templates/|scripts/vcluster-credentials.py|scripts/vcluster-cleanup.py|scripts/volume-snapshot.py|scripts/valkey-snapshot.py|scripts/build-composition.py|scripts/requirements.txt|composition.yaml)
       - id: copyright-header
         name: Copyright header
-        entry: ./scripts/copyright.py
+        entry: uv run --locked python scripts/copyright.py
         language: system
         types_or: [yaml]
+      - id: repository-files
+        name: File, documentation, and security checks
+        entry: uv run --locked bash tests/files.bash
+        language: system
+        pass_filenames: false
+        always_run: true

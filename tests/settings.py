@@ -11,7 +11,7 @@ from render import arguments, environment, manifest, render
 def main():
     args = arguments()
     env = environment()
-    env["metadata"].update(name="datalab-custom", labels={"datalabs.pkg.internal/name": "datalab-custom"})
+    env["metadata"].update(name="datalab-custom", labels={"datalabs.versioneer.at/name": "datalab-custom"})
     env["data"].update({
         "packageR": {"enabled": True, "readOnlyMount": True},
         "registry": {"enabled": False},

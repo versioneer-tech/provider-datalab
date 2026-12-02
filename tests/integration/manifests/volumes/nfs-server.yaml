@@ -94,18 +94,21 @@ spec:
         - name: nfs
           containerPort: 2049
         readinessProbe:
-          tcpSocket:
-            port: nfs
+          # A TCP handshake can succeed while NFS request workers are blocked.
+          exec:
+            command: [rpcinfo, -n, '2049', -t, 127.0.0.1, '100003', '4']
           initialDelaySeconds: 3
           periodSeconds: 3
+          timeoutSeconds: 3
         startupProbe:
-          tcpSocket:
-            port: nfs
+          exec:
+            command: [rpcinfo, -n, '2049', -t, 127.0.0.1, '100003', '4']
           periodSeconds: 3
           failureThreshold: 60
+          timeoutSeconds: 3
         livenessProbe:
-          tcpSocket:
-            port: nfs
+          exec:
+            command: [rpcinfo, -n, '2049', -t, 127.0.0.1, '100003', '4']
           periodSeconds: 20
           timeoutSeconds: 3
         resources:

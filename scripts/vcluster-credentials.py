@@ -111,7 +111,7 @@ def client_secret(args):
 
 
 def login(args):
-    scope = ' '.join(sorted(set(['openid', 'offline_access', *(args.scope or [args.client_id + ':interactive'])])))
+    scope = ' '.join(sorted(set(['openid', 'offline_access', *(args.scope or [])])))
     key = hashlib.sha256(json.dumps([args.issuer, args.client_id, scope]).encode()).hexdigest()
     directory = Path(args.cache_dir).expanduser()
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -169,7 +169,7 @@ def main():
     source.add_argument('--access-token-file', default=os.environ.get('DATALAB_ACCESS_TOKEN_FILE'))
     source.add_argument('--client-secret-file')
     source.add_argument('--client-secret-env')
-    parser.add_argument('--scope', action='append', help='OAuth scope; repeat for more scopes. Default: <client-id>:interactive.')
+    parser.add_argument('--scope', action='append', help='OAuth scope; repeat for more scopes. No workspace permission scope is requested by default.')
     parser.add_argument('--cache-dir', default=os.environ.get('DATALAB_TOKEN_CACHE_DIR') or str(
         Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'datalab' / 'oidc'))
     parser.add_argument('--force-login', action='store_true', help='Ignore cached tokens and start device login.')

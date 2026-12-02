@@ -10,6 +10,7 @@ from composition.helpers import (
     _to_dict,
     _vcluster_groups,
     _vcluster_profile,
+    _vcluster_role,
 )
 from composition.render import _render_template
 
@@ -57,7 +58,8 @@ def compose(req, rsp):
             connection_name = _identity_name("vclusters", instance, group["name"])
             secret_name = _identity_name(name, "vclusters", instance, group["name"], "connection")
             if group["name"] == "cluster-admin":
-                args = ["-c", CREDENTIAL_HELPER, "--issuer", issuer, "--client-id", name]
+                args = ["-c", CREDENTIAL_HELPER, "--issuer", issuer, "--client-id", name,
+                        "--scope", f"{name}:{_vcluster_role(instance, group['name'])}"]
                 issuer_ca = (env.get("vcluster") or {}).get("issuerCA")
                 if issuer_ca:
                     args += ["--issuer-ca-data", base64.b64encode(issuer_ca.encode()).decode()]
@@ -66,11 +68,7 @@ def compose(req, rsp):
             binding = hashlib.sha256(
                 f"{group['name']}:{group['namespace']}:{group['role']}".encode()
             ).hexdigest()[:12]
-            scope_resource = (
-                _resource_name(name, "interactive") if group["name"] == "cluster-admin"
-                else _identity_name(profile, "scope")
-            )
-            mapper = _identity_name(profile, "interactive") if group["name"] == "cluster-admin" else scope_resource
+            scope_resource = _identity_name(profile, "scope")
             complete = not config.get("hibernated", False) and not any(
                 state["name"] == instance and state["phase"] == "Resuming"
                 for state in status.get("vclusters", [])
@@ -87,12 +85,12 @@ def compose(req, rsp):
                     f"keycloak-client-{name}",
                     f"keycloak-vcluster-role-{profile}",
                     f"keycloak-optional-scope-{scope_resource}",
-                    f"keycloak-optional-role-{mapper}",
+                    f"keycloak-optional-role-{scope_resource}",
                     f"keycloak-defaultScopes-{name}",
                     f"keycloak-optionalScopes-{name}",
-                    f"keycloak-selected-role-{mapper}",
-                    f"keycloak-selected-role-{name}-ws-api",
+                    f"keycloak-selected-role-{scope_resource}",
                     f"keycloak-selected-roles-{name}",
+                    f"keycloak-offline-role-{_resource_name(name, 'offline-role')}",
                 ]
             )
             kubeconfig = _render_template(

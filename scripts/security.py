@@ -139,11 +139,15 @@ def external_images(source, scope="all"):
                 if IMAGE.fullmatch(value) and ("/" in value or re.fullmatch(
                         r"(?:python|nginx|registry|alpine|busybox):[\w.-]+(?:@sha256:[0-9a-f]{64})?", value)):
                     references.add(value)
-    for name in ("functions.yaml", "02-providers.yaml"):
-        for document in yaml.safe_load_all((source / "dependencies" / name).read_text()):
+    for path in (source / "dependencies").rglob("*"):
+        if not path.is_file() or path.suffix not in {".yml", ".yaml"}:
+            continue
+        for document in yaml.safe_load_all(path.read_text()):
             if document and document.get("spec", {}).get("package"):
                 references.add(document["spec"]["package"])
-    for path in (source / "templates").rglob("*.yaml"):
+    for path in (source / "templates").rglob("*"):
+        if not path.is_file() or path.suffix not in {".yml", ".yaml"}:
+            continue
         for reference in re.findall(r"(?m)^\s*image:\s*['\"]?([^\s'\"]+)", path.read_text()):
             if IMAGE.fullmatch(reference):
                 references.add(reference)
@@ -159,7 +163,7 @@ def external_images(source, scope="all"):
     references.update(node["image"] for node in kind["nodes"])
     for directory in ("tests/integration", "tests/vcluster", "tests/s3", "examples"):
         for path in (source / directory).rglob("*"):
-            if not path.is_file() or path.suffix not in (".yaml", ".bash", ".py"):
+            if not path.is_file() or path.suffix not in (".yml", ".yaml", ".bash", ".py"):
                 continue
             text = path.read_text()
             if path.suffix == ".py":
@@ -429,7 +433,8 @@ def scan(candidate, reports, allow_dirty=False, scope="production"):
             summary["external_components"] = images
             shutil.copyfile(candidate / "external-components.json", reports / "external-components.json")
             locks = LOCKFILES if scope == "production" else TEST_LOCKFILES
-            source_args = (["fs", "--skip-dirs", str(source / "tests"), str(source)] if scope == "production"
+            # The root lock also contains test-only groups; scan the scoped exports.
+            source_args = (["fs", "--skip-dirs", str(source / "tests"), "--skip-files", str(source / "uv.lock"), str(source)] if scope == "production"
                            else ["fs", str(source / "tests")])
             targets = [("source", source_args, None)] + [
                 (label, ["image", "--image-src", "remote", "--platform", "linux/amd64", item["immutable"]], item["immutable"])

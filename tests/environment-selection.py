@@ -20,7 +20,7 @@ from crossplane.function.proto.v1 import run_function_pb2_grpc as fnv1_grpc
 from google.protobuf.json_format import MessageToDict
 
 data = json.load(sys.stdin)
-label = 'datalabs.pkg.internal/name'
+label = 'datalabs.versioneer.at/name'
 with grpc.insecure_channel(data['target'] + ':9443') as channel:
     stub = fnv1_grpc.FunctionRunnerServiceStub(channel)
     layers = ('default', 'composition', 'named', 'datalab')
@@ -80,7 +80,7 @@ with grpc.insecure_channel(data['target'] + ':9443') as channel:
                        for name in names[1:] if name not in [c['metadata']['name'] for c in configs])
         configs.append({
             'metadata': {'name': 'test-storage-config',
-                         'labels': {'storages.pkg.internal/name': composition}},
+                         'labels': {'storages.versioneer.at/name': composition}},
             'data': {'ingress': {'domain': 'storage.example.test'}},
         })
         rsp = stub.RunFunction(req, timeout=10)

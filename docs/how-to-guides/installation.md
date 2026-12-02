@@ -190,7 +190,7 @@ configs do not set. Missing configs and an omitted `spec.environmentName`
 are skipped.
 
 Each config selected by the last three lookups must have the label
-`datalabs.pkg.internal/name` equal to its own `metadata.name`. Add the
+`datalabs.versioneer.at/name` equal to its own `metadata.name`. Add the
 Provider Storage label separately when a config serves both providers.
 Keep names and labels unique. Each lookup uses at most one match. If several
 configs match, the function sorts by `metadata.name` and uses the first.
@@ -205,7 +205,7 @@ kind: EnvironmentConfig
 metadata:
   name: datalab
   labels:
-    datalabs.pkg.internal/name: datalab
+    datalabs.versioneer.at/name: datalab
 data:
   iam:
     realm: acme
@@ -255,7 +255,7 @@ kind: EnvironmentConfig
 metadata:
   name: team-datalab
   labels:
-    datalabs.pkg.internal/name: team-datalab
+    datalabs.versioneer.at/name: team-datalab
 data:
   datalab:
     responseTTL: 5m
@@ -365,7 +365,7 @@ not override these settings.
 
 Set image overrides under `data.images` in the EnvironmentConfig. Use a full
 image reference with a version tag and digest. Omitted settings use the
-[source defaults](https://github.com/versioneer-tech/provider-datalab/blob/main/composition/defaults.py).
+[source defaults](https://github.com/versioneer-tech/provider-datalab/tree/main/composition/steps).
 
 | Setting | Use |
 | --- | --- |
@@ -496,7 +496,7 @@ for host network ranges, cross-namespace rules, and policy checks.
 ## 5. Supply storage credentials
 
 Create the object-storage bucket and credentials through your platform's
-storage process or [Provider Storage](https://provider-storage.versioneer.at/).
+storage process or [Provider Storage](https://versioneer-tech.github.io/provider-storage/).
 Provider Datalab reads an existing input Secret with the same name as the Datalab.
 
 The Secret must exist in `storage.secretNamespace` and contain

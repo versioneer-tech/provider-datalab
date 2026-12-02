@@ -20,8 +20,19 @@ def main():
     assert "s-joe.s3.project-a.json" in profiles
     assert "s3_project-a" in profiles["authorization.conf"]
     assert "ws_api" not in profiles["authorization.conf"]
+    proxy = next(container for container in manifest(first, "data-s3-deployment-s-joe")["spec"]["template"]["spec"]["containers"]
+                 if container["name"] == "oauth2-proxy")
+    assert not any(arg.startswith(("--allowed-role=", "--allowed-group=")) for arg in proxy["args"])
     roles = {entry["spec"]["forProvider"]["name"] for entry in first.values() if entry["kind"] == "Role"}
     assert {"s3_all", "s3_project-a"} <= roles
+    export_roles = {entry["metadata"]["name"] for entry in first.values()
+                    if entry["kind"] == "Role" and entry["spec"]["forProvider"]["name"].startswith("s3_")}
+    account_roles = {entry["spec"]["forProvider"]["roleRef"]["name"] for entry in first.values()
+                     if entry["kind"] == "ClientServiceAccountRole"}
+    assert export_roles <= account_roles
+    for entry in first.values():
+        if entry["kind"] == "Roles":
+            assert export_roles <= {ref["name"] for ref in entry["spec"]["forProvider"]["roleIdsRefs"]}
     scopes = {entry["spec"]["forProvider"]["name"] for entry in first.values() if entry["kind"] == "ClientScope"}
     assert {"s-joe:s3_all", "s-joe:s3_project-a"} <= scopes
     published = first["composite"]["status"]["s3"]
@@ -73,6 +84,12 @@ def main():
                        for entry in unconfigured.values())
         assert not any(entry["kind"] == "ClientScope" and ":s3_" in entry["spec"]["forProvider"]["name"]
                        for entry in removed.values())
+        assert not any(entry["kind"] == "ClientServiceAccountRole"
+                       and entry["spec"]["forProvider"]["roleRef"]["name"] in export_roles
+                       for entry in removed.values())
+        for entry in removed.values():
+            if entry["kind"] == "Roles":
+                assert export_roles.isdisjoint(ref["name"] for ref in entry["spec"]["forProvider"]["roleIdsRefs"])
         route = manifest(removed, "data-route-s-joe")
         assert all(backend["name"] != "data-s3" for rule in route["spec"]["rules"]
                    for backend in rule.get("backendRefs", []))

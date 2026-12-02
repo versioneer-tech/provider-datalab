@@ -29,6 +29,9 @@ def verify_keycloak_policy(resources, image=None):
                   for item in resources.values() if item.get('kind') == 'Role'}
     member_grants = next(item for item in params('Roles') if item['groupIdRef']['name'] == client_id)
     member_roles = [role_names[item['name']] for item in member_grants['roleIdsRefs']]
+    admin_grants = next(item for item in params('Roles') if item['groupIdRef']['name'] == client_id + '-admin')
+    admin_roles = [role_names[item['name']] for item in admin_grants['roleIdsRefs']]
+    account_roles = {role_names[item['roleRef']['name']] for item in params('ClientServiceAccountRole')}
     login_client_id = 'test-workspace-api'
     other_client_id = 'test-other-workspace'
     root_mappers, scope_mappers = [], {name: [] for name in scopes.values()}
@@ -63,10 +66,11 @@ def verify_keycloak_policy(resources, image=None):
         'roles': {'client': {client_id: [{'name': name} for name in role_names.values()],
                              other_client_id: [{'name': 'ws_access'}]}},
         'groups': [{'name': client_id, 'clientRoles': {client_id: member_roles}},
+                   {'name': client_id + '-admin', 'clientRoles': {client_id: admin_roles}},
                    {'name': other_client_id, 'clientRoles': {other_client_id: ['ws_access']}}],
         'users': [{'username': 'test-user', 'enabled': True, 'emailVerified': True,
                    'firstName': 'Test', 'lastName': 'User', 'email': 'test@example.test',
-                   'realmRoles': ['offline_access'], 'clientRoles': {client_id: list(role_names.values())},
+                   'realmRoles': ['offline_access'], 'groups': ['/' + client_id, '/' + client_id + '-admin'],
                    'credentials': [{'type': 'password', 'value': 'test-password', 'temporary': False}]},
                   {'username': 'test-unassigned', 'enabled': True, 'emailVerified': True,
                    'firstName': 'Test', 'lastName': 'Unassigned', 'email': 'unassigned@example.test',
@@ -75,9 +79,14 @@ def verify_keycloak_policy(resources, image=None):
                   {'username': 'test-member', 'enabled': True, 'emailVerified': True,
                    'firstName': 'Test', 'lastName': 'Member', 'email': 'member@example.test',
                    'groups': ['/' + client_id, '/' + other_client_id],
+                   'credentials': [{'type': 'password', 'value': 'test-password', 'temporary': False}]},
+                  {'username': 'test-limited', 'enabled': True, 'emailVerified': True,
+                   'firstName': 'Test', 'lastName': 'Limited', 'email': 'limited@example.test',
+                   'clientRoles': {client_id: ['vclusters_vc0_namespace-demo']},
                    'credentials': [{'type': 'password', 'value': 'test-password', 'temporary': False}]}],
         'clients': [{'clientId': client_id, 'secret': 'test-secret', 'protocol': 'openid-connect',
                      'publicClient': False, 'directAccessGrantsEnabled': True, 'standardFlowEnabled': True,
+                     'serviceAccountsEnabled': True,
                      'fullScopeAllowed': False, 'defaultClientScopes': ['basic', 'profile', 'email'],
                      'optionalClientScopes': params('ClientOptionalScopes')[0]['optionalScopes'],
                      'attributes': {'standard.token.exchange.enabled': 'true',
@@ -177,11 +186,18 @@ def verify_keycloak_policy(resources, image=None):
                                             token=admin['access_token'])
             assert status == 200 and len(workspace_clients) == 1, 'The workspace client was not found'
             workspace_path = admin_path + '/' + workspace_clients[0]['id']
-            permitted_roles = []
-            for role in ('ws_access', 'ws_api', 'ws_admin'):
+            representations = {}
+            for role in role_names.values():
                 status, representation = call(workspace_path + '/roles/' + role, token=admin['access_token'])
                 assert status == 200, 'The workspace role was not found'
-                permitted_roles.append(representation)
+                representations[role] = representation
+            permitted_roles = [representations[role] for role in ('ws_access', 'ws_api', 'ws_admin')]
+            status, account = call(workspace_path + '/service-account-user', token=admin['access_token'])
+            assert status == 200
+            account_path = '/admin/realms/test-refresh/users/' + account['id'] + '/role-mappings/clients/' + workspace_clients[0]['id']
+            status, _ = call(account_path, token=admin['access_token'],
+                             body=[representations[role] for role in sorted(account_roles)], method='POST')
+            assert status == 204, 'The composed service-account grants were not applied'
             mapping_path = admin_path + '/' + login_client_id + '/scope-mappings/clients/' + workspace_clients[0]['id']
             status, _ = call(mapping_path, token=admin['access_token'], body=permitted_roles, method='POST')
             assert status == 204, 'The separate client role scope mappings were not added'
@@ -196,12 +212,18 @@ def verify_keycloak_policy(resources, image=None):
             print('PASS separate login needs explicit role scopes and includes only held workspace roles', flush=True)
             credentials = {'client_id': client_id, 'client_secret': 'test-secret'}
             status, human = call(endpoint, {**credentials, 'grant_type': 'password', 'username': 'test-user',
-                'password': 'test-password', 'scope': 'openid offline_access ' + client_id + ':interactive'})
+                'password': 'test-password', 'scope': 'openid offline_access ' + ' '.join(
+                    client_id + ':' + role for role in sorted(set(member_roles + admin_roles)))})
             assert status == 200, 'Local test user token issuance failed'
             original = claims(human['access_token'])
             original_roles = set(original['resource_access'][client_id]['roles'])
-            assert 'vclusters_vc0_cluster-admin' in original_roles
+            assert original_roles == set(member_roles + admin_roles), 'Offline login emitted an unselected role'
             assert claims(human['refresh_token'])['typ'] == 'Offline', 'The CLI login did not receive offline access'
+            status, identity_only = call(endpoint, {**credentials, 'grant_type': 'password', 'username': 'test-user',
+                'password': 'test-password', 'scope': 'openid offline_access'})
+            assert status == 200
+            assert not claims(identity_only['access_token']).get('resource_access', {}).get(client_id, {}).get('roles'), (
+                'Offline access emitted a workspace role without a permission scope')
             policies['policies'][0]['enabled'] = True
             status, _ = call('/admin/realms/test-refresh/client-policies/policies', token=admin['access_token'], body=policies)
             assert status == 204, 'Local test policy activation failed'
@@ -219,11 +241,11 @@ def verify_keycloak_policy(resources, image=None):
             assert status == 200, 'The namespace token exchange failed'
             delegated_claims = claims(delegated['access_token'])
             assert delegated_claims['sub'] == original['sub']
-            assert set(delegated_claims['resource_access'][client_id]['roles']) == {'ws_api', 'vclusters_vc0_namespace-demo'}
+            assert set(delegated_claims['resource_access'][client_id]['roles']) == {'vclusters_vc0_namespace-demo'}
             assert not delegated.get('refresh_token')
             status, s3 = call(endpoint, {**exchange, 'scope': client_id + ':s3_project-a'})
             assert status == 200, 'The S3 profile token exchange failed'
-            assert set(claims(s3['access_token'])['resource_access'][client_id]['roles']) == {'ws_api', 's3_project-a'}
+            assert set(claims(s3['access_token'])['resource_access'][client_id]['roles']) == {'s3_project-a'}
             assert not s3.get('refresh_token')
             status, unassigned = call(endpoint, {**credentials, 'grant_type': 'password',
                 'username': 'test-unassigned', 'password': 'test-password', 'scope': 'openid'})
@@ -232,11 +254,119 @@ def verify_keycloak_policy(resources, image=None):
                 status, missing = call(endpoint, {**exchange, 'subject_token': unassigned['access_token'],
                     'scope': selected})
                 assert status == 200, 'The exchange without the requested role failed'
-                assert set(claims(missing['access_token'])['resource_access'][client_id]['roles']) == {'ws_api'}, (
+                assert not claims(missing['access_token']).get('resource_access', {}).get(client_id, {}).get('roles'), (
                     'A requested scope emitted an unassigned profile role')
-            for selected in [client_id + ':interactive', client_id + ':interactive ' + scope]:
+            for selected in [client_id + ':' + role + suffix
+                             for role in ('ws_access', 'ws_admin') for suffix in ('', ' ' + scope)]:
                 status, rejected = call(endpoint, {**exchange, 'scope': selected})
-                assert status == 400 and rejected.get('error') == 'invalid_request', 'Interactive exchange was not rejected'
-            print('PASS real Keycloak exchange selects held vCluster and S3 roles, omits unassigned roles, and rejects interactive scopes', flush=True)
+                assert status == 400 and rejected.get('error') == 'invalid_request', 'Human-role exchange was not rejected'
+            print('PASS real Keycloak exchange selects held vCluster and S3 roles, omits unassigned roles, and rejects human scopes', flush=True)
+
+            scenarios = [
+                ('unscoped', []),
+                ('namespace-only', ['vclusters_vc0_namespace-demo']),
+                ('cluster-admin-only', ['vclusters_vc0_cluster-admin']),
+                ('export-only', ['s3_project-a']),
+                ('API-only', ['ws_api']),
+                ('combined', ['vclusters_vc0_namespace-demo', 's3_project-a', 'ws_api']),
+                ('human-access', ['ws_access']),
+                ('human-admin', ['ws_admin']),
+            ]
+            identities = [
+                ('user-admin', 'test-user', set(member_roles + admin_roles)),
+                ('user-access', 'test-member', set(member_roles)),
+                ('namespace-user', 'test-limited', {'vclusters_vc0_namespace-demo'}),
+                ('API-user', 'test-unassigned', {'ws_api'}),
+                ('service-account', None, account_roles),
+            ]
+            report = []
+            for label, username, assigned in identities:
+                direct = {**credentials, 'grant_type': 'client_credentials'}
+                if username:
+                    direct.update(grant_type='password', username=username, password='test-password')
+                status, original_token = call(endpoint, {**direct, 'scope': 'openid ' + ' '.join(
+                    client_id + ':' + role for role in sorted(assigned))})
+                assert status == 200, (label, 'initial login', status)
+                subject = claims(original_token['access_token'])['sub']
+                assert (subject == account['id']) == (username is None), 'Client credentials used a human identity'
+                for mode in ('direct', 'exchange'):
+                    for scenario, requested in scenarios:
+                        values = direct if mode == 'direct' else {
+                            **exchange, 'subject_token': original_token['access_token'],
+                        }
+                        status, result = call(endpoint, {**values, 'scope': 'openid ' + ' '.join(
+                            client_id + ':' + role for role in requested)})
+                        denied = mode == 'exchange' and bool({'ws_access', 'ws_admin'} & set(requested))
+                        if denied:
+                            assert status == 400 and result.get('error') == 'invalid_request', (label, scenario, mode, status)
+                            actual = []
+                        else:
+                            assert status == 200, (label, scenario, mode, status)
+                            payload = claims(result['access_token'])
+                            actual = sorted(payload.get('resource_access', {}).get(client_id, {}).get('roles', []))
+                            assert set(actual) == set(requested) & assigned, (label, mode, scenario, actual)
+                            assert payload['sub'] == subject, 'Exchange changed the subject'
+                            audiences = payload.get('aud', [])
+                            assert client_id in ([audiences] if isinstance(audiences, str) else audiences)
+                            assert not (set(payload.get('resource_access', {})) - {client_id})
+                            if mode == 'exchange':
+                                assert not result.get('refresh_token')
+                        report.append({'identity': label, 'mode': mode, 'scenario': scenario,
+                                       'grant_type': values['grant_type'],
+                                       'requested_roles': requested, 'roles': actual, 'rejected': denied})
+
+                for source_role, target_role in [
+                    ('vclusters_vc0_cluster-admin', 'vclusters_vc0_namespace-demo'),
+                    ('vclusters_vc0_namespace-demo', 'vclusters_vc0_cluster-admin'),
+                    ('ws_api', 'vclusters_vc0_namespace-demo'),
+                    (None, 's3_project-a'),
+                ]:
+                    status, source_token = call(endpoint, {**direct, 'scope': 'openid' + (
+                        ' ' + client_id + ':' + source_role if source_role else '')})
+                    assert status == 200
+                    status, result = call(endpoint, {**exchange, 'subject_token': source_token['access_token'],
+                        'scope': client_id + ':' + target_role})
+                    assert status == 200
+                    actual = claims(result['access_token']).get('resource_access', {}).get(client_id, {}).get('roles', [])
+                    assert set(actual) == ({target_role} & assigned), (label, source_role, target_role, actual)
+                    report.append({'identity': label, 'mode': 'exchange', 'scenario': 'assigned-role-selection',
+                                   'grant_type': exchange['grant_type'],
+                                   'input_role': source_role, 'requested_roles': [target_role],
+                                   'roles': sorted(actual), 'rejected': False})
+            namespace_role = 'vclusters_vc0_namespace-demo'
+            for label, username in [('namespace-user', 'test-limited'), ('service-account', None)]:
+                status, admin = call('/realms/master/protocol/openid-connect/token', {
+                    'grant_type': 'password', 'client_id': 'admin-cli',
+                    'username': 'test-admin', 'password': 'test-admin-password'})
+                assert status == 200
+                direct = {**credentials, 'grant_type': 'client_credentials'}
+                if username:
+                    direct.update(grant_type='password', username=username, password='test-password')
+                status, source_token = call(endpoint, {**direct, 'scope': client_id + ':' + namespace_role})
+                assert status == 200
+                payload = claims(source_token['access_token'])
+                assert payload['resource_access'][client_id]['roles'] == [namespace_role]
+                mapping = '/admin/realms/test-refresh/users/' + payload['sub'] + '/role-mappings/clients/' + workspace_clients[0]['id']
+                status, _ = call(mapping, token=admin['access_token'],
+                                 body=[representations[namespace_role]], method='DELETE')
+                assert status == 204, (label, 'Could not remove the test role grant', status)
+                try:
+                    status, result = call(endpoint, {**exchange, 'subject_token': source_token['access_token'],
+                        'scope': client_id + ':' + namespace_role})
+                    assert status == 200
+                    actual = claims(result['access_token']).get('resource_access', {}).get(client_id, {}).get('roles', [])
+                    assert not actual, 'Exchange retained a removed role grant'
+                    report.append({'identity': label, 'mode': 'exchange', 'scenario': 'revoked-current-grant',
+                                   'grant_type': exchange['grant_type'],
+                                   'input_role': namespace_role, 'requested_roles': [namespace_role],
+                                   'roles': [], 'rejected': False})
+                finally:
+                    status, _ = call(mapping, token=admin['access_token'],
+                                     body=[representations[namespace_role]], method='POST')
+                    assert status == 204
+            destination = Path('build/permission-scenarios.json')
+            destination.parent.mkdir(exist_ok=True)
+            destination.write_text(json.dumps(report, indent=2) + '\n')
+            print(f'PASS {len(report)} issued-token scenarios for user-admin, user-access, limited users, and the service account', flush=True)
         finally:
             subprocess.run(['docker', 'rm', '-f', name], capture_output=True)

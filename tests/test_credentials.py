@@ -123,12 +123,28 @@ class VclusterCredentialTests(unittest.TestCase):
         self.assertTrue(device_url.endswith("/auth/device"))
         self.assertEqual(authorization, {
             "client_id": ["s-joe"], "client_secret": ["separate-client-secret"],
-            "scope": ["offline_access openid s-joe:interactive"],
+            "scope": ["offline_access openid"],
         })
         for _, request in self.requests[1:]:
             self.assertEqual(request["grant_type"], ["urn:ietf:params:oauth:grant-type:device_code"])
             self.assertEqual(request["device_code"], ["test-device"])
             self.assertEqual(request["client_secret"], ["separate-client-secret"])
+
+    def test_device_login_requests_only_explicit_permission_scopes(self):
+        code, _, error = self.run_helper(
+            {"TEST_CLIENT_SECRET": "test-secret"},
+            self.response(self.device(), {
+                "access_token": self.access_token(), "expires_in": 300,
+                "refresh_token": "test-refresh",
+            }),
+            ["--client-secret-env", "TEST_CLIENT_SECRET",
+             "--scope", "s-joe:vclusters_vc0_cluster-admin",
+             "--scope", "s-joe:s3_project-a"],
+        )
+        self.assertEqual(code, 0, error)
+        self.assertEqual(self.requests[0][1]["scope"], [
+            "offline_access openid s-joe:s3_project-a s-joe:vclusters_vc0_cluster-admin",
+        ])
 
     def test_expired_access_token_refreshes_without_device_login(self):
         with TemporaryDirectory(prefix="test-vcluster-credentials-") as directory:

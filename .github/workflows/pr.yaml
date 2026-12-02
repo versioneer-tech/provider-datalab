@@ -61,19 +61,19 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
-          cache: pip
-          cache-dependency-path: docs/requirements.txt
-
-      - name: Install documentation tools
-        run: python3 -m pip install --only-binary=':all:' --require-hashes -r docs/requirements.txt
+      - name: Install locked Python tooling
+        run: |
+          python3 scripts/install-tools.py uv
+          echo "$PWD/build/tools" >> "$GITHUB_PATH"
+          build/tools/uv sync --locked
 
       - name: Run file and documentation checks
         run: |
-          python3 scripts/install-tools.py actionlint gitleaks crdoc
-          bash tests/checks.bash
+          uv run --locked python scripts/install-tools.py actionlint gitleaks crdoc hadolint
+          uv run --locked bash tests/checks.bash
 
       - name: Retain file security reports
         if: always()
@@ -101,27 +101,29 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
-          cache: pip
-          cache-dependency-path: scripts/requirements.txt
+      - name: Install locked Python tooling
+        run: |
+          python3 scripts/install-tools.py uv
+          echo "$PWD/build/tools" >> "$GITHUB_PATH"
+          build/tools/uv sync --locked
 
       - name: Set up Go
-        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: .go-version
           cache-dependency-path: tests/admission/go.sum
 
       - name: Install test CLIs
         run: |
-          python3 scripts/install-tools.py crossplane dyff kind kubectl helm crane trivy govulncheck
+          uv run --locked python scripts/install-tools.py crossplane dyff kind kubectl helm crane trivy govulncheck
           echo "$PWD/build/tools" >> "$GITHUB_PATH"
 
       - name: Run Composition unit tests
         run: |
-          python3 -m pip install --only-binary=':all:' --require-hashes -r scripts/requirements.txt -r tools/requirements.txt
-          tests/unit.bash
+          uv run --locked bash tests/unit.bash
 
       - name: Retain test dependency reports
         if: always()
@@ -148,11 +150,11 @@ jobs:
 
       - name: Run all Kubernetes integration profiles
         if: env.RUN_INTEGRATION == 'true'
-        run: tests/integration/run.bash all --kind
+        run: uv run --locked bash tests/integration/run.bash all --kind
 
       - name: Collect integration diagnostics
         if: failure() && env.RUN_INTEGRATION == 'true'
-        run: tests/integration/diagnostics.bash
+        run: uv run --locked bash tests/integration/diagnostics.bash
 
       - name: Report deferred integration checks
         if: env.RUN_INTEGRATION != 'true'
@@ -171,18 +173,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
+      - name: Install locked Python tooling
+        run: |
+          python3 scripts/install-tools.py uv
+          echo "$PWD/build/tools" >> "$GITHUB_PATH"
+          build/tools/uv sync --locked
       - name: Install scan tools
         run: |
           mkdir -p "$DOCKER_CONFIG"
-          python3 -m pip install --only-binary=':all:' --require-hashes -r scripts/requirements.txt -r tools/requirements.txt
-          python3 scripts/install-tools.py crossplane crane trivy gitleaks
+          uv run --locked python scripts/install-tools.py crossplane crane trivy gitleaks
       - name: Build production candidate
         env:
           SOURCE_COMMIT: ${{ github.sha }}
-        run: python3 scripts/security.py prepare --version "0.0.0-rc.${GITHUB_RUN_NUMBER}" --commit "$SOURCE_COMMIT"
+        run: uv run --locked python scripts/security.py prepare --version "0.0.0-rc.${GITHUB_RUN_NUMBER}" --commit "$SOURCE_COMMIT"
       - name: Save candidate
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -191,7 +197,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       - name: Scan saved candidate
-        run: python3 scripts/security.py scan
+        run: uv run --locked python scripts/security.py scan
       - name: Show scan summary
         if: always()
         run: |

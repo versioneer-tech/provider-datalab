@@ -51,8 +51,7 @@ configured object-storage credentials.
 | `Expiration` | Token expiry |
 
 The signing values are public tenant identifiers. They do not grant access
-without a valid JWT. The token must include `s-jane` in `aud`, with `ws_api`
-and `s3_all` under `resource_access.s-jane.roles` for export `all`. Workspace
+without a valid JWT. The token must include `s-jane` in `aud`, with `s3_all` under `resource_access.s-jane.roles` for export `all`. Workspace
 roles alone do not grant S3 reads. The helper requests `s-jane:s3_all`.
 The export and upstream storage policy limit which objects the client can read.
 Missing or invalid tokens cannot use a browser cookie or an unsigned request
@@ -148,7 +147,7 @@ spec:
 ```
 
 For Datalab `s-joe`, request the optional scope `s-joe:s3_project-a`. The
-resulting token needs `ws_api` and `s3_project-a`. Select the view with these
+resulting token needs only the `s3_project-a` permission role. Select the view with these
 signing values:
 
 ```text

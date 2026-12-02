@@ -37,7 +37,7 @@ def environment():
         "apiVersion": "apiextensions.crossplane.io/v1beta1",
         "kind": "EnvironmentConfig",
         "metadata": {"name": "datalab",
-                     "labels": {"datalabs.pkg.internal/name": "datalab"}},
+                     "labels": {"datalabs.versioneer.at/name": "datalab"}},
         "data": {
             "database": {"snapshotClassName": "test-snapshots"},
             "iam": {"realm": "acme", "issuerURL": "https://identity.acme.com/realms/acme",

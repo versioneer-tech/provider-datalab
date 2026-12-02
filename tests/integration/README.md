@@ -34,7 +34,7 @@ For an existing cluster, supply its kubeconfig, context, StorageClass, Service
 CIDR, and comma-separated Pod CIDRs. Use values from the selected cluster:
 
 ```bash
-tests/integration/run.bash all \
+uv run --locked bash tests/integration/run.bash all \
   --kubeconfig /tmp/datalab-test.kubeconfig --context datalab-test \
   --storage-class standard-rwo \
   --snapshot-class workspace-snapshots \
@@ -87,8 +87,8 @@ a different class from workload and snapshot-test PVCs.
 Run all profiles with one platform setup, or select one profile:
 
 ```bash
-tests/integration/run.bash all --kind
-tests/integration/run.bash verify-s3
+uv run --locked bash tests/integration/run.bash all --kind
+uv run --locked bash tests/integration/run.bash verify-s3
 ```
 
 Kind is the default. Its context is `kind-provider-datalab-it`; the kubeconfig
@@ -106,8 +106,9 @@ The generated allowlist includes both classes; `datalab-nfs` remains the default
 
 [`kind-storage.bash`](kind-storage.bash) installs NFS CSI, snapshot
 CRDs and controllers, and an NFS-Ganesha server in `test-volume-snapshots`.
-Kind nodes need NFS client support. The server uses `emptyDir`; replacing its
-Pod discards the test data. This setup is for the dedicated test cluster.
+Kind nodes need NFS client support. Health probes call NFSv4 over RPC. A container
+restart keeps the `emptyDir` test data; replacing its Pod discards it. This setup
+is for the dedicated test cluster.
 
 The runner reapplies the checked charts and image pins before the tests.
 
@@ -162,6 +163,7 @@ S3 installs Contour and Keycloak. Its boto3 client uses `s3-credentials.py` as
 Secret, and checks credential propagation, sanitized observer status, and
 workload restart. It restores the Secret, resumes the client, and repeats the S3 checks. The Keycloak credential itself
 is unchanged.
+For export-only iteration, see [Focused S3 checks](../README.md#focused-s3-checks).
 
 Database probes run in `workspace`, where connection Secrets are published.
 The test policies allow labeled service probes on PostgreSQL and Valkey
@@ -205,12 +207,14 @@ certificate for `*.lab.acme.com`.
 
 The `test-login` client uses generated passwords to obtain user tokens.
 Checks cover members, administrators, unauthorized profiles, exact roles and
-audiences, and rejection of interactive scopes during token exchange.
+audiences, and rejection of human workspace scopes during token exchange.
 Deleting the test client in Keycloak must restore credentials, scopes,
 and role grants with a new client ID.
 
-The workspace service account starts with `ws_api` only. The test assigns
-individual vcluster roles and requests their optional scopes. It checks
+The workspace service account holds every configured vcluster profile and
+`ws_api`, without human workspace roles. Unscoped tokens contain no permission
+roles. The test temporarily selects individual grants, restores the composed
+grants after each check, and requests exact profile scopes. It checks
 namespace access, denied escalation, role downgrade, and revocation of tokens
 that have not expired. Downloaded helpers must return the caller token unchanged.
 

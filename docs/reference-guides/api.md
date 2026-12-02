@@ -325,7 +325,7 @@ Virtual Kubernetes clusters keyed by instance name.
         <td><b><a href="#datalabspecvclusterskeygroupsindex">groups</a></b></td>
         <td>[]object</td>
         <td>
-          Additional profiles granted to Datalab users and administrators. Only Datalab administrators receive the built-in cluster-admin profile.<br/>
+          Additional profiles granted to Datalab users, administrators, and the workspace service account. Each identity also receives the built-in cluster-admin profile. Optional scopes select each profile role in tokens.<br/>
         </td>
         <td>false</td>
       </tr><tr>

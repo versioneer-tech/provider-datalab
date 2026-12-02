@@ -6,7 +6,7 @@ kind: EnvironmentConfig
 metadata:
   name: datalab
   labels:
-    datalabs.pkg.internal/name: datalab
+    datalabs.versioneer.at/name: datalab
 data:
   images:
     packageR: ghcr.io/versioneer-tech/package-r:vnext.1.2.1@sha256:3e551893aad9b531b312308adf861310876ddcc3c1dbf9cfa3556643bd878062
@@ -71,7 +71,7 @@ kind: EnvironmentConfig
 metadata:
   name: datalab-custom
   labels:
-    datalabs.pkg.internal/name: datalab-custom
+    datalabs.versioneer.at/name: datalab-custom
 data:
   images:
     packageR: ghcr.io/versioneer-tech/package-r:vnext.1.2.1@sha256:3e551893aad9b531b312308adf861310876ddcc3c1dbf9cfa3556643bd878062

@@ -17,7 +17,6 @@ import socket
 import threading
 import ssl
 import subprocess
-import sys
 import time
 from tempfile import TemporaryDirectory
 from urllib.parse import urlencode
@@ -298,13 +297,14 @@ def admin_token():
 
 
 def verify_member_roles(removed, instances):
-    expected = set() if removed else {
+    profile_roles = {
         f"vclusters_{instance}_cluster-admin" for instance in instances
     }
-    if not removed and "vc0" in instances:
-        expected.add("vclusters_vc0_namespace-demo")
-    if not removed and "vc1" in instances:
-        expected.add("vclusters_vc1_namespace-other")
+    if "vc0" in instances:
+        profile_roles.add("vclusters_vc0_namespace-demo")
+    if "vc1" in instances:
+        profile_roles.add("vclusters_vc1_namespace-other")
+    expected = set() if removed else profile_roles
 
     def assigned():
         clients = admin_identity("/admin/realms/integration/clients?clientId=" + LAB)
@@ -313,7 +313,8 @@ def verify_member_roles(removed, instances):
         client = "/admin/realms/integration/clients/" + clients[0]["id"]
         claims = admin_identity(
             client + "/evaluate-scopes/generate-example-access-token?"
-            + urlencode({"userId": users[0]["id"], "scope": "openid " + LAB + ":interactive"
+            + urlencode({"userId": users[0]["id"], "scope": "openid " + LAB + ":ws_access"
+                         + "".join(" " + LAB + ":vclusters_" + instance + "_cluster-admin" for instance in instances)
                          + (" " + LAB + ":vclusters_vc0_namespace-demo" if "vc0" in instances else "")
                          + (" " + LAB + ":vclusters_vc1_namespace-other" if "vc1" in instances else "")}),
         )
@@ -327,10 +328,10 @@ def verify_member_roles(removed, instances):
             "/admin/realms/integration/users/" + account["id"]
             + "/role-mappings/clients/" + clients[0]["id"] + "/composite",
         )
-        return {role["name"] for role in mappings} == {"ws_api"}
+        return {role["name"] for role in mappings} == {"ws_api", *profile_roles}
 
     wait_until(assigned, "Datalab member roles did not reach the expected state")
-    print("PASS Datalab member token roles and separate ws_api automation permission", flush=True)
+    print("PASS Datalab member and service-account profile grants", flush=True)
 
 
 def verify_user_exchange(api):
@@ -347,6 +348,28 @@ def verify_user_exchange(api):
     def issue(values):
         with urlopen(Request(endpoint, data=urlencode(values).encode()), context=context, timeout=30) as result:
             return json.load(result)
+
+    def permission_matrix(label, subject, eligible, machine=False):
+        scenarios = [[], ["vclusters_vc0_namespace-demo"], ["vclusters_vc0_cluster-admin"],
+                     ["ws_api"], ["vclusters_vc0_namespace-demo", "vclusters_vc0_cluster-admin", "ws_api"]]
+        for roles in scenarios:
+            scope = " ".join(["openid", *(LAB + ":" + role for role in roles)])
+            forms = [{"grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+                "client_id": LAB, "client_secret": secret, "subject_token": subject,
+                "subject_token_type": "urn:ietf:params:oauth:token-type:access_token",
+                "requested_token_type": "urn:ietf:params:oauth:token-type:access_token",
+                "audience": LAB, "scope": scope}]
+            if machine:
+                forms.append({"grant_type": "client_credentials", "client_id": LAB,
+                              "client_secret": secret, "scope": scope})
+            for form in forms:
+                result = issue(form)["access_token"]
+                actual = set(claims(result).get("resource_access", {}).get(LAB, {}).get("roles", []))
+                assert actual == (set(roles) if eligible else set()), (label, roles, actual)
+                allowed = bool(actual & {"vclusters_vc0_namespace-demo", "vclusters_vc0_cluster-admin"})
+                api("/api/v1/namespaces/demo/configmaps", result, expected=200 if allowed else (401, 403))
+                api("/api/v1/namespaces", result,
+                    expected=200 if "vclusters_vc0_cluster-admin" in actual else (401, 403))
 
     client = admin_identity("/admin/realms/integration/clients?clientId=" + LAB)[0]
     for scope in admin_identity("/admin/realms/integration/clients/" + client["id"] + "/default-client-scopes"):
@@ -380,7 +403,8 @@ def verify_user_exchange(api):
         original = claims(subject)
         assert LAB in ([original["aud"]] if isinstance(original["aud"], str) else original["aud"])
         original_roles = set(original.get("resource_access", {}).get(LAB, {}).get("roles", []))
-        expected_original = {"ws_api", "ws_access", "vclusters_vc0_namespace-demo", "vclusters_vc1_namespace-other"} if eligible else set()
+        expected_original = {"ws_api", "ws_access", "vclusters_vc0_namespace-demo", "vclusters_vc1_namespace-other",
+                             "vclusters_vc0_cluster-admin", "vclusters_vc1_cluster-admin"} if eligible else set()
         if is_admin:
             expected_original |= {"ws_admin", "vclusters_vc0_cluster-admin", "vclusters_vc1_cluster-admin"}
         assert original_roles == expected_original
@@ -401,7 +425,7 @@ def verify_user_exchange(api):
         if eligible:
             assert set(authorization) == {LAB}
             actual_roles = set(authorization[LAB]["roles"])
-            assert actual_roles == {"ws_api", "vclusters_vc0_namespace-demo"}, (
+            assert actual_roles == {"vclusters_vc0_namespace-demo"}, (
                 f"{username}: unexpected exchanged roles {sorted(actual_roles)}"
             )
             assert profile in response["scope"].split()
@@ -411,13 +435,18 @@ def verify_user_exchange(api):
             assert not authorization
             assert profile not in response["scope"].split()
             api("/api/v1/namespaces/demo/configmaps", exchanged, expected=(401, 403))
-        for requested in (LAB + ":interactive", profile + " " + LAB + ":interactive"):
+        for requested in (LAB + ":" + role + suffix
+                          for role in ("ws_access", "ws_admin") for suffix in ("", " " + profile)):
             try:
                 issue([*request, ("scope", requested)])
             except HTTPError as error:
                 assert error.code == 400 and json.load(error).get("error")
             else:
-                raise AssertionError("Exchange accepted the privileged interactive scope")
+                raise AssertionError("Exchange accepted a human workspace scope")
+        permission_matrix(username, subject, eligible)
+    permission_matrix("service-account", issue({"grant_type": "client_credentials",
+        "client_id": LAB, "client_secret": secret})["access_token"], True, machine=True)
+    print("PASS human and service-account namespace, administrator, API-only, combined, and unscoped service access", flush=True)
     print("PASS user identity, exact exchanged roles and audiences, unauthorized profile omission, and privileged scope rejection", flush=True)
     print("PASS signed exchanged tokens permit namespace reads and reject cluster access", flush=True)
 
@@ -452,7 +481,8 @@ def recreate_workspace_client():
         try:
             scopes = admin_identity(client + "/optional-client-scopes")
             expected = {
-                LAB + ":interactive", "offline_access",
+                LAB + ":ws_access", LAB + ":ws_admin", LAB + ":ws_api", "offline_access",
+                LAB + ":vclusters_vc0_cluster-admin", LAB + ":vclusters_vc1_cluster-admin",
                 LAB + ":vclusters_vc0_namespace-demo", LAB + ":vclusters_vc1_namespace-other",
             }
             if {scope["name"] for scope in scopes} != expected:
@@ -466,7 +496,7 @@ def recreate_workspace_client():
                 raise
             return False
         claims = json.loads(base64.urlsafe_b64decode(value.split(".")[1] + "=="))
-        return set(claims.get("resource_access", {}).get(LAB, {}).get("roles", [])) == {"ws_api"}
+        return set(claims.get("resource_access", {}).get(LAB, {}).get("roles", [])) == set()
 
     # Allow three 10-minute drift polls and credential projection.
     wait_until(recovered, "Datalab authentication did not recover after client recreation", seconds=2100)
@@ -637,24 +667,27 @@ def main():
         return actual
 
     def granted_token(profile, role, instance="vc0"):
-        # Only this test assigns a vcluster role to the workspace account.
+        # Restore the composed grants after each temporary permission check.
         set_workspace_roles([role])
         try:
-            scope = LAB + (":interactive" if role.endswith("_cluster-admin") else ":" + role)
+            scope = LAB + ":" + role
             value = token(LAB, next((Path("/oauth") / key).read_text().strip()
                                    for key in ("clientSecret", "client_secret")
                                    if (Path("/oauth") / key).is_file()), scope=scope)
             claims = json.loads(base64.urlsafe_b64decode(value.split(".")[1] + "=="))
-            assert set(claims["resource_access"][LAB]["roles"]) == {"ws_api", role}
+            assert set(claims["resource_access"][LAB]["roles"]) == {role}
             assert LAB in ([claims["aud"]] if isinstance(claims["aud"], str) else claims["aud"])
             return profile_token(profile, instance, value)
         finally:
-            set_workspace_roles([])
+            set_workspace_roles(original_profile_roles)
 
     _, mapping = workspace_account()
     assigned = admin_identity(mapping + "/composite")
-    assert {role["name"] for role in assigned} == {"ws_api"}
-    print("PASS one workspace OAuth client and no automatic vcluster account grant", flush=True)
+    original_profile_roles = [role["name"] for role in assigned if role["name"].startswith("vclusters_")]
+    expected_instances = ["vc1"] if args.other_only else ["vc0", "vc1"]
+    assert {"vclusters_" + instance + "_cluster-admin" for instance in expected_instances} <= set(original_profile_roles)
+    assert {"ws_access", "ws_admin"}.isdisjoint(role["name"] for role in assigned)
+    print("PASS workspace account has profile grants without human workspace roles", flush=True)
 
     if args.other_only:
         other = granted_token("other", "vclusters_vc1_cluster-admin", "vc1")
@@ -674,9 +707,9 @@ def main():
             continue
         denied = profile_token(profile, instance)
         claims = json.loads(base64.urlsafe_b64decode(denied.split(".")[1] + "=="))
-        assert set(claims["resource_access"][LAB]["roles"]) == {"ws_api"}
+        assert not claims.get("resource_access", {}).get(LAB, {}).get("roles", [])
         api("/api/v1/namespaces", denied, expected=401, instance=instance)
-    print("PASS every downloaded profile rejects the workspace account with only ws_api", flush=True)
+    print("PASS every downloaded profile rejects an unscoped workspace token", flush=True)
     bearer = granted_token("administrator", "vclusters_vc0_cluster-admin")
     if args.volume_binding:
         from volume_bindings import check_volume_binding
@@ -1170,10 +1203,10 @@ def main():
             Path("/profiles/administrator/client-id").read_text().strip(),
             next((Path("/oauth") / key).read_text().strip() for key in ("clientSecret", "client_secret") if (Path("/oauth") / key).is_file()),
             origin="http://keycloak.keycloak:8080",
-            scope=LAB + ":interactive",
+            scope=LAB + ":vclusters_vc0_cluster-admin",
         )
     finally:
-        set_workspace_roles([])
+        set_workspace_roles(original_profile_roles)
     claims = json.loads(base64.urlsafe_b64decode(wrong_issuer.split(".")[1] + "=="))
     assert claims["iss"] != ISSUER
     assert "vclusters_vc0_cluster-admin" in claims["resource_access"][LAB]["roles"]

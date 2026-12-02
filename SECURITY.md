@@ -1,5 +1,10 @@
 # Security policy
 
+## Supported releases
+
+Security fixes apply to the latest stable release of the `versioneer.at/v1` API.
+Release candidates are for testing, not supported production use.
+
 ## Report a vulnerability
 
 Send private reports to `oss@versioneer.at`. Include the affected release or
@@ -7,11 +12,6 @@ commit, reproduction steps, expected and actual behavior, and possible impact.
 Do not open a public issue or send credentials, private data, or complete
 cluster logs. Maintainers coordinate a fix and disclosure with the reporter.
 Response times depend on maintainer availability.
-
-## Supported releases
-
-Security fixes apply to the latest stable release of the `versioneer.at/v1` API.
-Release candidates are for testing, not supported production use.
 
 ## Build and release checks
 
@@ -31,14 +31,15 @@ are limited to release and documentation jobs.
 
 | Input | Update process |
 | --- | --- |
-| Actions and production/build Python dependencies | Weekly Dependabot PRs, with routine minor/patch updates grouped by ecosystem. |
+| Actions, hooks, and root Python lock | Weekly Dependabot PRs, with routine minor/patch updates grouped by ecosystem. |
 | Production template image fields | Daily Dependabot PRs, including weekends. Current-image digest updates stay grouped. |
 | Python image defaults and Crossplane `spec.package` references | The [daily image report](.github/workflows/image-updates.yaml) lists version and digest changes for manual updates. |
-| Tool versions/checksums and `.go-version` | Manual review. The installer uses [scripts/tools.json](scripts/tools.json). |
-| Test-only Python, Go, and images | Full tests report available updates and vulnerabilities on use. No scheduled version updates or production-release blocking. |
+| Tool versions/checksums, Python, Go, and fixed platform inputs | Weekly report for manual review. The installer uses [scripts/tools.json](scripts/tools.json). |
+| Test-only Go and images | Full tests report updates and vulnerabilities on use. Test findings do not block production releases. |
 
 Docker majors appear in the daily report for separate manual PRs. Other
-major updates get separate Dependabot PRs. Review, scan, and test updates;
+major updates get separate Dependabot PRs. Kubernetes minor updates also need
+separate manual review. Review, scan, and test updates;
 do not apply audit fixes automatically. After template or composition edits,
 regenerate `composition.yaml` and review affected render fixtures.
 
@@ -47,8 +48,8 @@ tests. Test dependency reports are advisory; review them before using fixtures.
 Update versions deliberately and repeat the relevant checks. GitHub security
 alerts are managed separately from scheduled version updates.
 
-Actions use full SHAs, images use immutable digests, and Python requirements
-use fixed hashes. See [dependency maintenance](README.md#maintain-dependencies)
+Actions use full SHAs, images use immutable digests, and Python dependencies
+use the root uv lock and hashed exports. See [dependency maintenance](README.md#maintain-dependencies)
 for update commands.
 
 ### Local candidate checks
@@ -58,16 +59,16 @@ new directory for each candidate. These commands preserve earlier reports and
 use an empty registry configuration for public images:
 
 ```bash
-python3 scripts/install-tools.py crane trivy
+uv run --locked python scripts/install-tools.py crane trivy
 mkdir -p build
 run_dir="$(mktemp -d "$PWD/build/candidate-check.XXXXXX")"
 export DOCKER_CONFIG="$run_dir/registry"
 mkdir -p "$DOCKER_CONFIG"
-python3 scripts/security.py prepare --version 0.0.0-rc.1 \
+uv run --locked python scripts/security.py prepare --version 0.0.0-rc.1 \
   --commit "$(git rev-parse HEAD)" --candidate "$run_dir/candidate" --allow-dirty
-python3 scripts/security.py scan --candidate "$run_dir/candidate" \
+uv run --locked python scripts/security.py scan --candidate "$run_dir/candidate" \
   --reports "$run_dir/reports" --allow-dirty
-python3 scripts/security.py verify --candidate "$run_dir/candidate" \
+uv run --locked python scripts/security.py verify --candidate "$run_dir/candidate" \
   --reports "$run_dir/reports" --allow-dirty
 ```
 
@@ -182,8 +183,10 @@ A virtual administrator can read all Secrets in that virtual cluster. A user
 who can create Pods in a namespace can usually mount that namespace's Secrets.
 
 The Datalab OAuth client secret permits service-account token requests. Give it
-only to authorized callers. Service-account tokens contain `ws_api` by default.
-Optional S3 scopes select the service account's assigned S3 profile roles.
+only to authorized callers. The service account holds API, S3, and all vcluster profile roles, including
+built-in cluster-admin. Unscoped tokens contain no workspace permission roles.
+Each optional scope selects only its matching assigned role. The service
+account has neither `ws_access` nor `ws_admin`.
 See [credential Secrets](docs/how-to-guides/authentication.md#credential-secrets-and-machine-access)
 for source and runtime copies.
 
@@ -215,8 +218,9 @@ for request parameters.
 A service that exchanges tokens for users must:
 
 - Accept full profile scope names, or add the Datalab name to short names.
-- Permit only configured additional profiles and check each requested role
-  against the caller's validated token.
+- Accept only generated permission scopes and apply the service's caller
+  authorization policy to each request. Token exchange rejects human workspace
+  scopes; assigned API and cluster-admin scopes are permitted.
 - Use the original caller access token as `subject_token` and authenticate
   with the Datalab client credentials.
 - Check the returned signature, validity, issuer, audiences, subject, requested

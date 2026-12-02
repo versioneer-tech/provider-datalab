@@ -1,0 +1,37 @@
+# Copyright 2026, EOX (https://eox.at) and Versioneer (https://versioneer.at)
+# SPDX-License-Identifier: Apache-2.0
+
+[project]
+name = "provider-datalab"
+version = "0.0.0"
+requires-python = ">=3.13,<3.14"
+dependencies = ["packaging>=26,<27", "PyYAML==6.0.4"]
+
+[dependency-groups]
+docs = [
+  "mkdocs>=1.6,<2",
+  "mkdocs-material>=9.8.2,<10",
+  "mike>=2,<3",
+  "pymdown-extensions>=13.1.2,<14",
+]
+tools = [
+  "pre-commit>=4,<5",
+  "pre-commit-hooks==6.0.0",
+  "pip-audit>=2.9,<3",
+  "ruff>=0.14,<1",
+  "rumdl>=0.3.10,<0.4",
+]
+test = ["boto3==1.42.0"]
+# The catalog image builds the reviewed version-parser source with these tools.
+catalog = ["stac-fastapi-pgstac[server]==7.2.1", "pypgstac[psycopg]==0.10.0", "psycopg[binary,pool]"]
+catalog-build = ["setuptools>=80", "wheel>=0.45"]
+
+[tool.uv]
+package = false
+default-groups = ["docs", "tools", "test"]
+cache-dir = "build/uv-cache"
+keyring-provider = "disabled"
+
+[tool.ruff]
+# The composition builder replaces this call with the checked script contents.
+builtins = ["_embedded_script"]

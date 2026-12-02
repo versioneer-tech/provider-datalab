@@ -4,7 +4,6 @@
 """Check release identity, scan failures, and supported-release selection."""
 
 import io
-from copy import deepcopy
 from contextlib import redirect_stdout
 from datetime import date
 import json
@@ -89,6 +88,26 @@ class ScanPolicyTests(unittest.TestCase):
         for data in ({"Results": []}, report(os_info={"Family": "alpine", "Name": "3.10", "EOSL": True})):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 SECURITY["assess"](data, image=True)
+
+    def test_image_inventory_discovers_nested_yaml_suffixes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for directory in ('composition', 'dependencies/nested', 'templates/nested',
+                              'examples/nested', 'tests/integration/manifests'):
+                (root / directory).mkdir(parents=True)
+            (root / 'tests/integration/manifests/kind.yaml').write_text('nodes: []\n')
+            runtime, fixtures = set(), set()
+            for suffix in ('yml', 'yaml'):
+                package = f'xpkg.crossplane.io/test/function-{suffix}:v1.0.0'
+                image = f'example.com/test/template-{suffix}:1.0'
+                fixture = f'example.com/test/fixture-{suffix}:1.0'
+                (root / f'dependencies/nested/function.{suffix}').write_text(f'spec:\n  package: {package}\n')
+                (root / f'templates/nested/pod.{suffix}').write_text(f'image: {image}\n')
+                (root / f'examples/nested/pod.{suffix}').write_text(f'image: {fixture}\n')
+                runtime.update((package, image))
+                fixtures.add(fixture)
+            self.assertEqual(set(SECURITY['external_images'](root, 'production')), runtime)
+            self.assertEqual(set(SECURITY['external_images'](root, 'test')), fixtures)
 
     def test_scratch_go_images_have_no_os_inventory(self):
         self.assertEqual(SECURITY["assess"](report(), image=True)["packages"], 1)

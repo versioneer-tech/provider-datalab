@@ -13,6 +13,7 @@ import re
 import runpy
 import subprocess
 import time
+import tomllib
 import urllib.error
 import urllib.request
 
@@ -94,11 +95,10 @@ def test_package_updates(source):
     from packaging.version import Version
 
     results = []
-    for lock in SECURITY["TEST_LOCKFILES"]:
+    groups = tomllib.loads((source / "pyproject.toml").read_text())["dependency-groups"]
+    for lock, group in zip(SECURITY["TEST_LOCKFILES"], ("test", "catalog", "catalog-build")):
         versions = dict(re.findall(r"(?m)^([\w.-]+)==([^\s;]+)", (source / lock).read_text()))
-        for line in (source / lock).with_suffix(".in").read_text().splitlines():
-            if not line.strip() or line.startswith("#"):
-                continue
+        for line in groups[group]:
             requirement = Requirement(line)
             name = requirement.name
             current = next(value for key, value in versions.items() if key.lower() == name.lower())
