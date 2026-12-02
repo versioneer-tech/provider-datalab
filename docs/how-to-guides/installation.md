@@ -496,7 +496,7 @@ for host network ranges, cross-namespace rules, and policy checks.
 ## 5. Supply storage credentials
 
 Create the object-storage bucket and credentials through your platform's
-storage process or [Provider Storage](https://versioneer-tech.github.io/provider-storage/).
+storage process or [Provider Storage](https://provider-storage.versioneer.at/).
 Provider Datalab reads an existing input Secret with the same name as the Datalab.
 
 The Secret must exist in `storage.secretNamespace` and contain
@@ -570,9 +570,9 @@ the required APIs are served. The provider APIs used here are namespaced:
 kubectl api-resources --api-group=kubernetes.m.crossplane.io
 kubectl api-resources --api-group=keycloak.m.crossplane.io
 kubectl api-resources --api-group=gateway.networking.k8s.io
+kubectl api-resources --api-group=postgresql.cnpg.io
 ```
 
-For a managed store, also check its API group from the prerequisite table.
 Verify the Data address, storage access, and each requested service before
 giving users access. For virtual clusters, also check user login, application
 installation, and [volume persistence](volumes.md).
