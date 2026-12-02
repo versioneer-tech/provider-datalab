@@ -89,6 +89,23 @@ class ScanPolicyTests(unittest.TestCase):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 SECURITY["assess"](data, image=True)
 
+    def test_active_structured_template_images_are_production_inputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "templates").mkdir()
+            (root / "tests/integration/manifests").mkdir(parents=True)
+            (root / "tests/integration/manifests/kind.yaml").write_text("nodes: []\n")
+            (root / "templates/configuration.yaml").write_text(
+                "sync:\n  enabled: true\n  helpers:\n"
+                "    - image:\n        registry: mirror.gcr.io\n"
+                "        repository: library/alpine\n        tag: '3.24.4'\n"
+                "    - image:\n        repository: alpine\n        tag: '3.24.4'\n"
+                "disabled:\n  enabled: false\n  child:\n    enabled: true\n"
+                "    image:\n      repository: unused\n      tag: '1.0'\n")
+            self.assertEqual(SECURITY["external_images"](root, "production"),
+                             ["alpine:3.24.4", "mirror.gcr.io/library/alpine:3.24.4"])
+            self.assertEqual(SECURITY["external_images"](root, "test"), [])
+
     def test_image_inventory_discovers_nested_yaml_suffixes(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

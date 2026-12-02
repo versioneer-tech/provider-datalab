@@ -10,7 +10,7 @@ source "${INTEGRATION_DIR}/lib.bash"
 source "${INTEGRATION_DIR}/network-policy.bash"
 
 : "${NETWORK_CLIENT_IMAGE:=$(python3 "${REPO_ROOT}/scripts/components.py" --image curlimages/curl)}"
-: "${NETWORK_SERVER_IMAGE:=nginx/nginx-unprivileged:1.30.8-alpine-slim@sha256:04c98c78c1de60ddeada00d7d2207dcd146ecd07b61b9941c9a5799cfb258d28}"
+: "${NETWORK_SERVER_IMAGE:=nginx/nginx-unprivileged:1.30.8-alpine-slim@sha256:bb9e3d088ffe714630d4b7bc8f76dd27dd905b24c4436819069555db5fd81e00}"
 : "${NETWORK_EXTERNAL_URL:=https://www.iana.org/}"
 : "${NETWORK_POLICY_SETTLE_SECONDS:=10}"
 : "${KEEP_NETWORK_RESOURCES:=0}"

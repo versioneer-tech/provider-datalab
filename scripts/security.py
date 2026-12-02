@@ -129,6 +129,25 @@ def check_package(archive, source):
         raise ValueError("Package does not match its source manifests")
 
 
+def structured_images(value):
+    if isinstance(value, dict):
+        # Disabled vCluster components are outside the shipped runtime inventory.
+        if value.get("enabled") is False:
+            return
+        image = value.get("image")
+        if isinstance(image, dict) and image.get("repository") and image.get("tag"):
+            repository = "/".join(part.strip("/") for part in
+                                  (image.get("registry", ""), image["repository"]) if part)
+            reference = repository + ":" + str(image["tag"])
+            if IMAGE.fullmatch(reference):
+                yield reference
+        for item in value.values():
+            yield from structured_images(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from structured_images(item)
+
+
 def external_images(source, scope="all"):
     references = set()
     for path in (source / "composition").rglob("*.py"):
@@ -148,9 +167,12 @@ def external_images(source, scope="all"):
     for path in (source / "templates").rglob("*"):
         if not path.is_file() or path.suffix not in {".yml", ".yaml"}:
             continue
-        for reference in re.findall(r"(?m)^\s*image:\s*['\"]?([^\s'\"]+)", path.read_text()):
+        text = path.read_text()
+        for reference in re.findall(r"(?m)^\s*image:\s*['\"]?([^\s'\"]+)", text):
             if IMAGE.fullmatch(reference):
                 references.add(reference)
+        for document in yaml.safe_load_all(text):
+            references.update(structured_images(document))
     lock = source / "scripts/components.json"
     pins = json.loads(lock.read_text()) if lock.exists() else {}
     references.update(pins["images"][name] for name in pins.get("runtimeImages", []))

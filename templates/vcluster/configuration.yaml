@@ -176,7 +176,7 @@ controlPlane:
       image:
         registry: ghcr.io
         repository: loft-sh/kubernetes
-        tag: v1.36.7
+        tag: v1.36.7@sha256:a08d2d9557508479ed9c8e21752c5fc5ae8f2545d2db72d248bbeafcd039ffdc
       imagePullPolicy: ''
       resources:
         limits:
@@ -632,7 +632,7 @@ sync:
           image:
             registry: mirror.gcr.io
             repository: library/alpine
-            tag: '3.20'
+            tag: '3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf'
           resources:
             limits:
               cpu: 30m

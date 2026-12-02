@@ -9,7 +9,7 @@ INTEGRATION_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${INTEGRATION_DIR}/lib.bash"
 source "${INTEGRATION_DIR}/snapshots.bash"
 
-: "${VALKEY_CLIENT_IMAGE:=valkey/valkey:9.2.0-alpine@sha256:c8e2d17498838af5d91e12eb7c11220b3434a7b7131a333e3af52ad5e0b80882}"
+: "${VALKEY_CLIENT_IMAGE:=valkey/valkey:9.2.1-alpine@sha256:3ad5a213cb1bc2fd4a113c89b6248a88655a6bf1dda69519d04e03cd3e3d2742}"
 : "${KEEP_VALKEY_RESOURCES:=0}"
 
 readonly store_type=valkey
