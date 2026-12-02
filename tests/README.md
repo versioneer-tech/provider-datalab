@@ -9,7 +9,8 @@ deployed service checks and target requirements.
 
 Follow [check selection](../README.md#checks). File and docs checks use
 `tests/checks.bash` locally and in CI. Python security-policy tests are part of
-the unit suite.
+the unit suite. Release calls use the same full Tests workflow when the tagged
+commit has no qualifying full run. See the [release procedure](../SECURITY.md#candidate-and-publication).
 
 ## Unit suite
 
@@ -55,17 +56,18 @@ Focused checks do not replace the required full checks before release.
 | Files | Checks |
 | --- | --- |
 | `test_security.py` | Release selection, candidate checks, scan failures, image digest vulnerability exceptions, expiry, and tool integrity. |
+| `test_release.py` | Full CI reuse, waiting, fallback, release retries, branch protection, and required job results. |
 | `ci-checks.py` | Required check selection, including cancelling staged/unstaged edits and unknown or untracked files. |
 | `test_docs.py`, `test_style.py` | Local and repository links, strict site failures, and recursive Action pin checks. |
 | `test_requirements.py` | Stale security inventories and unchanged exports after a failed refresh. |
 | `test_build.py`, `test_composition_helpers.py` | Build input, TTL values and stable service credentials. |
 | `test_credentials.py`, `test_cleanup.py`, `test_snapshots.py` | Login and token handling, Pod cleanup, snapshot retention and access. |
-| `test_postgres.py`, `test_valkey.py` | PostgreSQL credentials and Valkey snapshot retention, consistency, failure handling, and replacement. |
+| `test_postgres.py`, `test_valkey.py`, `test_valkey_acl.py` | PostgreSQL credentials, Valkey ACL readiness, snapshot retention, consistency, failure handling, and replacement. |
 | `test_harness.py`, `test_probes.py` | Cluster selection, capability probes, workload health checks, and protection of unrelated resources. |
 | `vclusters.py`, `admission/`, `volumes.py` | Virtual cluster access and lifecycle, host volumes, bindings, and admission rules. |
 | `token-exchange.py`, `keycloak_policy.py` | Role restrictions and real Keycloak login, refresh, and exchange. |
 | `oauth2.py`, `s3-connections.py`, `service-connections.py` | Discovery and credentials when sources change, disappear, or return. |
-| `s3-exports.py`, `test_s3_exports.py` | Explicit export sources, no implicit full view, profile permissions, and removal of S3 when no export remains. |
+| `s3-exports.py`, `test_s3_exports.py` | Export publication and permissions, source path boundaries, rclone lookup, stable Pods, and removal of S3 when no export remains. |
 | `exposure.py`, `settings.py`, `stores.py`, `registry.py`, `backups.py` | Service settings, routes, images, credentials, and backups. |
 | `environment-schema.py`, `environment-selection.py`, `response-ttl.py` | Input validation, environment merging, function TTLs, and readiness. |
 

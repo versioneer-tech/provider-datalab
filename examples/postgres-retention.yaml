@@ -1,0 +1,56 @@
+# Copyright 2026, EOX (https://eox.at) and Versioneer (https://versioneer.at)
+# SPDX-License-Identifier: Apache-2.0
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: postgres-backup-retention
+  namespace: team-demo
+rules:
+- apiGroups: [postgresql.cnpg.io]
+  resources: [backups]
+  verbs: [get, list, watch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: postgres-backup-retention
+  namespace: team-demo
+subjects:
+- kind: ServiceAccount
+  name: kyverno-cleanup-controller
+  namespace: kyverno
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: postgres-backup-retention
+---
+apiVersion: policies.kyverno.io/v1
+kind: NamespacedDeletingPolicy
+metadata:
+  name: postgres-backup-retention
+  namespace: team-demo
+spec:
+  schedule: '15 * * * *'
+  deletionPropagationPolicy: Background
+  matchConstraints:
+    resourceRules:
+    - apiGroups: [postgresql.cnpg.io]
+      apiVersions: [v1]
+      resources: [backups]
+    objectSelector:
+      matchLabels:
+        cnpg.io/scheduled-backup: postgres-snapshot-main
+  conditions:
+  - name: selected-namespace
+    expression: object.metadata.namespace == 'team-demo'
+  - name: completed-cold-backup
+    expression: >-
+      object.spec.cluster.name == 'postgres-main' &&
+      object.spec.method == 'volumeSnapshot' &&
+      has(object.spec.online) && object.spec.online == false &&
+      has(object.status) && has(object.status.phase) &&
+      object.status.phase == 'completed'
+  - name: older-than-one-week
+    expression: >-
+      time.now() - timestamp(object.metadata.creationTimestamp) > duration('168h')

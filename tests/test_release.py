@@ -1,0 +1,171 @@
+# Copyright 2026, EOX (https://eox.at) and Versioneer (https://versioneer.at)
+# SPDX-License-Identifier: Apache-2.0
+
+"""Check release reuse, fallback, and failure handling with synthetic runs."""
+
+from copy import deepcopy
+from pathlib import Path
+import runpy
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+CHECKS = runpy.run_path(str(ROOT / "scripts/release-checks.py"))
+COMMIT = "a" * 40
+JOBS = {name: "success" for name in (
+    "changes", "documentation", "runtime_checks", "security_checks", "required_checks",
+)}
+
+
+class ReleaseChecksTests(unittest.TestCase):
+    def setUp(self):
+        self.run = {
+            "id": 1, "run_attempt": 1, "head_sha": COMMIT, "head_branch": "release/main",
+            "status": "completed", "conclusion": "success", "event": "push",
+            "html_url": "https://example.test/runs/1",
+        }
+        self.runs = [self.run]
+        self.releases = []
+        self.jobs = dict(JOBS)
+        self.messages = []
+
+    def api(self, path):
+        if path == "repos/test/project":
+            return {"default_branch": "release/main"}
+        if path.endswith("/branches/release%2Fmain"):
+            return {"protected": True}
+        if "/workflows/pr.yaml/runs?" in path:
+            return {"workflow_runs": self.runs}
+        if "/workflows/tag.yaml/runs?" in path:
+            return {"workflow_runs": self.releases}
+        prefix = "full_tests / " if "/runs/2/" in path else ""
+        return {"jobs": [{"name": prefix + name, "conclusion": state}
+                         for name, state in self.jobs.items()]}
+
+    def select(self, wait=0):
+        with patch.dict(CHECKS["select"].__globals__, api=self.api):
+            return CHECKS["select"]("test/project", COMMIT, 2, wait, self.messages.append)
+
+    def test_exact_commit_reuses_full_tests_or_runs_the_missing_cycle(self):
+        cases = (
+            ({}, False), ({"event": "workflow_dispatch"}, False),
+            ({"head_sha": "b" * 40}, True), ({"head_branch": "topic"}, True),
+            ({"event": "pull_request"}, True),
+        )
+        for changes, expected in cases:
+            with self.subTest(changes=changes):
+                self.runs = [{**self.run, **changes}]
+                self.assertEqual(self.select(), expected)
+        self.runs = []
+        self.assertTrue(self.select())
+        self.runs = [self.run]
+        self.jobs.update(runtime_checks="skipped", security_checks="skipped")
+        self.assertTrue(self.select())
+
+    def test_failed_cancelled_or_incomplete_tests_block_without_a_fallback(self):
+        for state in ("failure", "cancelled", "timed_out", None, "skipped"):
+            with self.subTest(state=state):
+                self.jobs = {**JOBS, "runtime_checks": state}
+                with self.assertRaisesRegex(ValueError, "no automatic retry"):
+                    self.select()
+        self.jobs = dict(JOBS)
+        del self.jobs["security_checks"]
+        with self.assertRaises(ValueError):
+            self.select()
+        for conclusion in ("failure", "cancelled"):
+            self.run["conclusion"] = conclusion
+            with self.subTest(conclusion=conclusion), self.assertRaises(ValueError):
+                self.select()
+
+    def test_active_main_tests_are_awaited_and_timeout_blocks_publication(self):
+        self.run["status"] = "in_progress"
+        with self.assertRaisesRegex(ValueError, "Timed out"):
+            self.select()
+
+        def finish(_):
+            self.run["status"] = "completed"
+
+        with patch("time.sleep", side_effect=finish):
+            self.assertFalse(self.select(wait=60))
+        self.assertTrue(any("Wait for Tests" in message for message in self.messages))
+
+    def test_retry_reuses_completed_full_tests_from_an_earlier_release_attempt(self):
+        self.runs = []
+        self.releases = [{**self.run, "id": 2, "status": "in_progress", "run_attempt": 2}]
+        self.assertFalse(self.select())
+        self.releases[0]["run_attempt"] = 1
+        self.assertTrue(self.select())
+        self.releases[0].update(run_attempt=2)
+        self.jobs["runtime_checks"] = "failure"
+        with self.assertRaisesRegex(ValueError, "full Tests failed"):
+            self.select()
+
+    def test_unprotected_branch_or_api_failure_blocks_publication(self):
+        for protected in (False, None, "true"):
+            with self.subTest(protected=protected), patch.dict(
+                CHECKS["require_protected_branch"].__globals__,
+                api=unittest.mock.Mock(side_effect=[
+                    {"default_branch": "main"}, {"protected": protected},
+                ]),
+            ), self.assertRaises(ValueError):
+                CHECKS["require_protected_branch"]("test/project")
+        with patch.dict(CHECKS["select"].__globals__, api=unittest.mock.Mock(side_effect=OSError)), \
+                self.assertRaises(OSError):
+            CHECKS["select"]("test/project", COMMIT, 2, 0, self.messages.append)
+
+    def test_selection_reads_beyond_the_first_page(self):
+        batches = [{"workflow_runs": [{"id": index} for index in range(100)]},
+                   {"workflow_runs": [{"id": 100}]}]
+        with patch.dict(CHECKS["pages"].__globals__, api=unittest.mock.Mock(side_effect=batches)):
+            self.assertEqual(len(list(CHECKS["pages"]("runs?head_sha=" + COMMIT, "workflow_runs"))), 101)
+
+
+class RequiredChecksTests(unittest.TestCase):
+    def test_tag_and_manual_runs_always_select_full_checks(self):
+        workflow = yaml.safe_load((ROOT / ".github/workflows/pr.yaml").read_text())
+        script = workflow["jobs"]["changes"]["steps"][1]["run"]
+        cases = (("push", "refs/tags/1.0.0", False),
+                 ("workflow_dispatch", "refs/heads/main", False),
+                 ("push", "refs/heads/main", True),
+                 ("pull_request", "refs/pull/1/merge", True))
+        for event, ref, compare in cases:
+            with self.subTest(event=event, ref=ref), tempfile.TemporaryDirectory() as temporary:
+                output = Path(temporary) / "output"
+                result = subprocess.run(
+                    ["bash", "-c", 'python3() { printf "%s\\n" "$*"; }; ' + script],
+                    env={"PATH": "/usr/bin:/bin", "EVENT_NAME": event, "GITHUB_REF": ref,
+                         "GITHUB_OUTPUT": str(output), "BASE_REVISION": "base", "HEAD_REVISION": "head"},
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("--base" in output.read_text(), compare)
+
+    def test_only_selected_job_states_pass(self):
+        gate = yaml.safe_load((ROOT / ".github/workflows/pr.yaml").read_text())["jobs"]["required_checks"]
+        script = gate["steps"][0]["run"]
+        variables = {"changes": "CHANGE_RESULT", "documentation": "DOC_RESULT",
+                     "runtime_checks": "RUNTIME_RESULT", "security_checks": "SECURITY_RESULT"}
+        for docs_only in ("true", "false"):
+            results = {"PATH": "/usr/bin:/bin", "DOCS_ONLY": docs_only}
+            results.update({variable: "skipped" if docs_only == "true" and job in
+                            {"runtime_checks", "security_checks"} else "success"
+                            for job, variable in variables.items()})
+            cases = [(results, True)]
+            for variable in (*variables.values(), "DOCS_ONLY"):
+                for state in ("failure", "cancelled", "", "unexpected", "skipped", "success"):
+                    if state != results[variable]:
+                        changed = deepcopy(results)
+                        changed[variable] = state
+                        cases.append((changed, False))
+            for values, expected in cases:
+                with self.subTest(values=values):
+                    result = subprocess.run(["bash", "-c", script], env=values, capture_output=True)
+                    self.assertEqual(result.returncode == 0, expected, result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

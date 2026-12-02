@@ -118,7 +118,9 @@ checks. Otherwise run the full units, applicable integration, and the
 documentation images, and `mkdocs.yml` can qualify as docs only. Dependency or
 unknown files, an empty comparison, or a missing base select all checks.
 The comparison includes committed, staged, unstaged, and untracked changes.
-Draft PRs defer cluster tests until marked ready; manual CI runs select everything.
+Draft PRs defer cluster tests until marked ready. Manual CI runs and release
+calls select everything. The tag workflow reuses full Tests for the exact commit
+or runs the missing full cycle; documentation-only releases need no manual run.
 The final CI status is `required_checks`.
 
 Use the same commands locally and in CI. Run file checks first, then units

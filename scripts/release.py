@@ -2,7 +2,7 @@
 # Copyright 2026, EOX (https://eox.at) and Versioneer (https://versioneer.at)
 # SPDX-License-Identifier: Apache-2.0
 
-"""Check release qualification and download published scan inputs."""
+"""Publish checked candidates and download published scan inputs."""
 
 import argparse
 import importlib.util
@@ -20,14 +20,6 @@ def api(path):
     return json.loads(SECURITY.run(["gh", "api", path], capture_output=True, text=True).stdout)
 
 
-def qualified_run(run, commit, branch, jobs):
-    expected = {"changes", "documentation", "runtime_checks", "security_checks", "required_checks"}
-    by_name = {job["name"]: job for job in jobs}
-    return (run["head_sha"] == commit and run["head_branch"] == branch and
-            run["event"] in {"push", "workflow_dispatch"} and run["conclusion"] == "success" and
-            expected <= by_name.keys() and all(by_name[name]["conclusion"] == "success" for name in expected))
-
-
 def advances_latest(tag, releases):
     if "-" in tag:
         return False
@@ -35,30 +27,6 @@ def advances_latest(tag, releases):
                 if not item.get("draft") and not item.get("prerelease") and
                 SECURITY.VERSION.fullmatch(item["tag_name"]) and "-" not in item["tag_name"]]
     return not versions or tuple(map(int, tag.split("."))) >= max(versions)
-
-
-def qualify(repository, commit):
-    branch = api(f"repos/{repository}")["default_branch"]
-    info = api(f"repos/{repository}/branches/{branch}")
-    if not info["protected"]:
-        raise ValueError("The default branch is not protected")
-    data = api(f"repos/{repository}/actions/workflows/pr.yaml/runs?head_sha={commit}&per_page=100")
-    for workflow in data["workflow_runs"]:
-        if workflow["head_branch"] != branch:
-            continue
-        jobs = []
-        page = 1
-        while True:
-            batch = api(f"repos/{repository}/actions/runs/{workflow['id']}/attempts/{workflow['run_attempt']}/jobs?per_page=100&page={page}")["jobs"]
-            jobs.extend(batch)
-            if len(batch) < 100:
-                break
-            page += 1
-        if qualified_run(workflow, commit, branch, jobs):
-            print(f"release_branch={branch}")
-            print(f"tests_run_id={workflow['id']}")
-            return
-    raise ValueError("The release commit needs a successful full default-branch Tests run")
 
 
 def download(repository, tag, destination):
@@ -117,23 +85,20 @@ def publish(repository, candidate, reports, tag, commit, candidate_id, reports_i
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("qualify", "download", "publish"):
+    for name in ("download", "publish"):
         child = sub.add_parser(name)
         child.add_argument("--repository", required=True)
         if name != "download":
             child.add_argument("--commit", required=True)
-        if name != "qualify":
-            child.add_argument("--tag", required=True)
-            child.add_argument("--candidate", type=Path, default=Path("build/candidate"))
+        child.add_argument("--tag", required=True)
+        child.add_argument("--candidate", type=Path, default=Path("build/candidate"))
         if name == "publish":
             child.add_argument("--reports", type=Path, default=Path("build/security"))
             child.add_argument("--candidate-id", type=int, required=True)
             child.add_argument("--reports-id", type=int, required=True)
             child.add_argument("--run-id", type=int, required=True)
     args = parser.parse_args()
-    if args.command == "qualify":
-        qualify(args.repository, args.commit)
-    elif args.command == "download":
+    if args.command == "download":
         try:
             download(args.repository, args.tag, args.candidate.resolve())
         except (ValueError, OSError, subprocess.CalledProcessError) as error:

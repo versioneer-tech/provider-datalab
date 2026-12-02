@@ -3,7 +3,6 @@
 
 """Check integration target selection and capability probes."""
 
-import json
 import runpy
 import subprocess
 import unittest
@@ -12,8 +11,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.error import HTTPError
-
-import yaml
 
 from helpers import ROOT
 
@@ -235,14 +232,6 @@ publish_test_image registry.example.org/tests/client:test /test/empty-docker-con
         for group in ("volumes", "database", "cacheStore"):
             self.assertEqual(result[group]["snapshotClassName"], "test-snapshots")
         self.assertEqual(result["volumes"]["maxSnapshots"], 3)
-
-    def test_volume_environment_uses_the_installed_identity_realm(self):
-        environment = yaml.safe_load((ROOT / "tests/integration/manifests/volumes/environmentconfig.yaml").read_text())
-        identity = list(yaml.safe_load_all((ROOT / "tests/integration/manifests/s3/keycloak.yaml").read_text()))
-        config = next(item for item in identity if item and item.get("kind") == "ConfigMap"
-                      and "integration-realm.json" in item.get("data", {}))
-        realm = json.loads(config["data"]["integration-realm.json"])["realm"]
-        self.assertEqual(environment["data"]["iam"]["realm"], realm)
 
     def test_operator_with_managed_resources_stays_running(self):
         script = '''

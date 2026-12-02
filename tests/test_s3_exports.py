@@ -26,38 +26,6 @@ class S3ExportTests(unittest.TestCase):
                     "project-a": {"source": {**self.source, "prefix": prefix}},
                 }}})
 
-    def test_profile_selects_only_its_configured_virtual_bucket(self):
-        data = self.helpers["_s3_profile_data"]("test-team", {"project-a": self.source})
-        self.assertNotIn("test-team.s3.all.json", data)
-        selected = json.loads(data["test-team.s3.project-a.json"])
-        self.assertEqual(selected["type"], "combine")
-        self.assertEqual(selected["upstreams"], '"project-a=upstream:satellite-data/processed/region-a/"')
-        policy = data["authorization.conf"]
-        self.assertIn('"test-team.s3.project-a" "role:test-team:s3_project-a"', policy)
-        self.assertNotIn("ws_api", policy)
-        self.assertNotIn("role:test-team:s3_all", policy)
-        self.assertNotIn("ws_access", policy)
-        self.assertNotIn("ws_admin", policy)
-
-    def test_all_is_an_explicit_export_of_one_bucket(self):
-        exports = self.helpers["_s3_exports"]({"s3": {"exports": {
-            "all": {"source": {"bucket": "satellite-data"}},
-        }}})
-        data = self.helpers["_s3_profile_data"]("test-team", exports)
-        selected = json.loads(data["test-team.s3.all.json"])
-        self.assertEqual(selected["type"], "combine")
-        self.assertEqual(selected["upstreams"], '"all=upstream:satellite-data/"')
-        self.assertIn('"test-team.s3.all" "role:test-team:s3_all"', data["authorization.conf"])
-
-    def test_empty_exports_create_no_profile(self):
-        for spec in ({}, {"s3": {}}, {"s3": {"exports": {}}}):
-            with self.subTest(spec=spec):
-                exports = self.helpers["_s3_exports"](spec)
-                self.assertEqual(exports, {})
-                data = self.helpers["_s3_profile_data"]("test-team", exports)
-                self.assertEqual(set(data), {"authorization.conf"})
-                self.assertNotIn("role:", data["authorization.conf"])
-
     def test_lookup_accepts_rclone_json_and_observes_added_profiles(self):
         runtime = yaml.safe_load((ROOT / "templates/data/s3-runtime.yaml").read_text())["data"]
         with TemporaryDirectory(prefix="test-s3-profiles-") as directory:

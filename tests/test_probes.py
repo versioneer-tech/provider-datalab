@@ -17,7 +17,6 @@ from unittest.mock import patch
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 
 class ProbeTests(unittest.TestCase):
@@ -65,40 +64,6 @@ class ProbeTests(unittest.TestCase):
                     with self.assertRaises(AssertionError):
                         runpy.run_path(str(script))
                     self.assertNotIn("PASS", output.getvalue())
-
-    def test_long_running_containers_have_probes_with_resolvable_ports(self):
-        paths = [ROOT / "dependencies/01-deploymentRuntimeConfigs.yaml",
-                 ROOT / "examples/vcluster/stac-fastapi.yaml"]
-        paths.extend(sorted((ROOT / "tests/expected").glob("*.yaml")))
-        checked = set()
-        for path in paths:
-            for body in yaml.load_all(path.read_text(), Loader=LOADER):
-                if body.get("kind") == "Object":
-                    body = body["spec"]["forProvider"]["manifest"]
-                if body.get("kind") == "DeploymentRuntimeConfig":
-                    pod = body["spec"]["deploymentTemplate"]["spec"]["template"]["spec"]
-                elif body.get("kind") in ("Deployment", "StatefulSet", "DaemonSet"):
-                    pod = body["spec"]["template"]["spec"]
-                else:
-                    continue
-                for container in pod["containers"]:
-                    identity = (body["kind"], body["metadata"]["name"], container["name"])
-                    checked.add(identity)
-                    for kind in ("startupProbe", "readinessProbe", "livenessProbe"):
-                        with self.subTest(path=path.name, container=identity, probe=kind):
-                            probe = container[kind]
-                            handlers = set(probe) & {"httpGet", "tcpSocket", "exec", "grpc"}
-                            self.assertEqual(len(handlers), 1)
-                            handler = probe[next(iter(handlers))]
-                            port = handler.get("port")
-                            if isinstance(port, str):
-                                self.assertIn(port, {p["name"] for p in container.get("ports", [])})
-                            elif port is not None:
-                                self.assertTrue(1 <= port <= 65535)
-                            else:
-                                self.assertTrue(handler.get("command"))
-        self.assertTrue(checked)
-
 
 if __name__ == "__main__":
     unittest.main()

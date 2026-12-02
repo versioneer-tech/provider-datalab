@@ -262,20 +262,6 @@ class QualificationTests(unittest.TestCase):
         self.assertFalse(RELEASE["advances_latest"]("1.9.1", published))
         self.assertFalse(RELEASE["advances_latest"]("2.0.0-rc.2", published))
 
-    def test_pr_and_incomplete_runs_do_not_qualify(self):
-        workflow = {"head_sha": "a" * 40, "head_branch": "main", "event": "push", "conclusion": "success"}
-        jobs = [{"name": name, "conclusion": "success"} for name in
-                ("changes", "documentation", "runtime_checks", "security_checks", "required_checks")]
-        qualify = RELEASE["qualified_run"]
-        self.assertTrue(qualify(workflow, "a" * 40, "main", jobs))
-        self.assertTrue(qualify({**workflow, "event": "workflow_dispatch"}, "a" * 40, "main", jobs))
-        for change in ({"event": "pull_request"}, {"head_sha": "b" * 40}, {"head_branch": "topic"}):
-            self.assertFalse(qualify({**workflow, **change}, "a" * 40, "main", jobs))
-        for result in ("skipped", "cancelled", "failure"):
-            self.assertFalse(qualify(workflow, "a" * 40, "main", [
-                {**job, "conclusion": result} if job["name"] == "runtime_checks" else job for job in jobs]))
-
-
 class ImageUpdateTests(unittest.TestCase):
     def test_test_package_report_uses_locks_and_does_not_update_them(self):
         before = {name: (ROOT / name).read_bytes() for name in SECURITY["TEST_LOCKFILES"]}

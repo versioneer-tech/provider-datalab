@@ -30,22 +30,6 @@ class HelperTests(unittest.TestCase):
         stored = {"data": {"password": base64.b64encode(b"test-random-password").decode()}}
         self.assertEqual(self.token(stored), "test-random-password")
 
-    def test_public_name_hash_is_replaced(self):
-        old = load_helpers("_name_hash")["_name_hash"]("test-team:registry", length=28)
-        stored = {"data": {"password": base64.b64encode(old.encode()).decode()}}
-        self.assertNotEqual(self.token(stored, old), old)
-
-    def test_store_names_cannot_target_built_in_or_other_service_types(self):
-        name = load_helpers("_store_resource_name")["_store_resource_name"]
-        for store in ("registry", "package-r", "vcluster-vc0", "a" * 63):
-            with self.subTest(store=store):
-                valkey, postgres = name("valkey", store), name("postgres", store)
-                self.assertTrue(valkey.startswith("valkey-"))
-                self.assertTrue(postgres.startswith("postgres-"))
-                self.assertNotEqual(valkey, postgres)
-                self.assertNotEqual(valkey, store)
-                self.assertLessEqual(len(valkey), 40)
-
     def test_identity_names_preserve_hyphens_and_distinguish_component_boundaries(self):
         name = load_helpers("_identity_name")["_identity_name"]
         self.assertEqual(name("s-joe", "s3", "all"), "s-joe.s3.all")

@@ -15,42 +15,42 @@ Response times depend on maintainer availability.
 
 ## Build and release checks
 
-CI uses the [local check commands](README.md#checks). Branch rules must require
-`required_checks`. Check jobs have read-only access; publication credentials
-are limited to release and documentation jobs.
+CI uses the [local check commands](README.md#checks). Full Tests runs include
+file and secret checks, strict documentation, units, all eight integration
+profiles, and candidate scans. Draft PRs defer cluster tests. Documentation-only
+changes run file and documentation checks; manual and release calls run all checks.
 
-| Check | Coverage |
+`required_checks` rejects failed, cancelled, missing, or unexpectedly skipped
+jobs. Require it in branch rules to block merges; workflow definitions alone
+do not establish enforcement. Check jobs have read access. Only publication
+jobs receive release or documentation write access.
+
+| Scan | Coverage |
 | --- | --- |
-| File and documentation checks | Generated composition and API reference, copyright, strict docs, workflow syntax, and redacted secret scans of current files. Full Git history is not scanned. |
-| Units and integration | Full units and all eight integration profiles for code changes. Draft PRs defer cluster tests. |
-| Source dependencies | Production scans cover build, documentation, and security-tool Python locks. Full tests audit test dependencies and run source govulncheck on the Go admission module. |
-| Configuration package | Saved package, source, and dependency inventories. |
-| External images | Shipped service, provider/function, nested DNS, Crossplane, and CloudNativePG images on Linux AMD64. Test-only images are scanned when full tests run. |
+| Files | Current source and redacted secret checks, including tests; no full Git history scan. |
+| Dependencies | Locked build, documentation, and security-tool Python inputs. Full tests also audit test dependencies and run source govulncheck on the Go admission module. |
+| Candidate | Saved Configuration package, source, dependency inventories, and selected Linux AMD64 service, provider/function, DNS, Crossplane, and CloudNativePG images. |
+
+See the [test guide](tests/README.md) for suite coverage.
 
 ### Dependency updates and tool installation
 
-| Input | Update process |
-| --- | --- |
-| Actions, hooks, and root Python lock | Weekly Dependabot PRs, with routine minor/patch updates grouped by ecosystem. |
-| Production template image fields | Daily Dependabot PRs, including weekends. Current-image digest updates stay grouped. |
-| Python image defaults and Crossplane `spec.package` references | The [daily image report](.github/workflows/image-updates.yaml) lists version and digest changes for manual updates. |
-| Tool versions/checksums, Python, Go, and fixed platform inputs | Weekly report for manual review. The installer uses [scripts/tools.json](scripts/tools.json). |
-| Test-only Go and images | Full tests report updates and vulnerabilities on use. Test findings do not block production releases. |
+[Dependabot](.github/dependabot.yml) checks template images daily and Actions,
+hooks, and the root Python lock weekly. Routine minor/patch updates are grouped
+by ecosystem. Majors need separate review; Kubernetes minors also need a
+compatibility review.
 
-Docker majors appear in the daily report for separate manual PRs. Other
-major updates get separate Dependabot PRs. Kubernetes minor updates also need
-separate manual review. Review, scan, and test updates;
-do not apply audit fixes automatically. After template or composition edits,
-regenerate `composition.yaml` and review affected render fixtures.
+The [daily image report](.github/workflows/image-updates.yaml) covers image
+defaults and package references outside Dependabot's scope. The weekly tool
+report covers fixed tools and platform inputs. Full tests report test-only
+image and Go updates and vulnerabilities on use. Test-only findings are
+advisory; assess them before using fixtures. Shared runtime images remain in
+production scan scope.
 
-Shared runtime/test images remain in production scope. Secret checks cover
-tests. Test dependency reports are advisory; review them before using fixtures.
-Update versions deliberately and repeat the relevant checks. GitHub security
-alerts are managed separately from scheduled version updates.
-
-Actions use full SHAs, images use immutable digests, and Python dependencies
-use the root uv lock and hashed exports. See [dependency maintenance](README.md#maintain-dependencies)
-for update commands.
+Actions and hooks use full SHAs, images use digests, and downloaded tools use
+fixed checksums. Python uses the root uv lock and hashed exports. Follow
+[dependency maintenance](README.md#maintain-dependencies), review install behavior,
+and repeat the relevant checks. Do not apply audit fixes automatically.
 
 ### Local candidate checks
 
@@ -78,22 +78,36 @@ these candidates cannot be published.
 ### Candidate and publication
 
 1. Prepare release notes with behavior changes and security fixes. Merge the
-   changes with signed commits.
-2. Wait for a full successful Tests run on the protected default branch for
-   the exact release commit. PR and docs-only runs do not qualify. Use a full
-   manual run for a docs-only release commit.
-3. Create a release tag with Git, then push it. Tags have no `v`
-   prefix: `git tag <version> <commit>`.
-4. Check the publication workflow, release assets, and versioned documentation.
-   If scanning fails, assess the report before retrying.
+   changes with signed commits and wait for their selected checks to pass.
+2. From a clean checkout, create and push a tag for that commit with Git.
+   Tags have no `v` prefix: `git -c tag.gpgSign=false tag <version> <commit>`.
+3. Check publication, release assets, and versioned documentation. Assess any
+   failed scan before retrying.
 
-For GPG signing, set `git config --local user.signingkey <full-key-fingerprint>`
-and `git config --local commit.gpgsign true` on the computer that holds your key.
-Register the public key with GitHub. See [commit signing](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
+The [release workflow](.github/workflows/tag.yaml) checks default-branch
+protection. It reuses full Tests for the exact commit from a default-branch
+push, a manual run on that branch, or an earlier release attempt. It waits up
+to 90 minutes for active Tests. If no run exists, or only documentation checks
+ran, it calls the shared full Tests workflow at the tagged commit. A successful
+PR run alone does not qualify. Failures, cancellations, unexpected skips, API
+errors, and timeouts block publication without an automatic retry.
 
-Release assets include the package, source archive, security manifest,
-external-image inventory, CycloneDX SBOMs, scan results, and checksums. Alpha,
-beta, and RC releases are prereleases. Only stable releases advance `latest`.
+After qualification, the workflow rechecks branch protection, builds and scans
+the versioned candidate, retrieves the candidate and reports by artifact ID,
+and verifies their contents and current exception policy. It publishes the
+checked package without rebuilding it and verifies its registry digest.
+Release assets include source, inventories, CycloneDX SBOMs, scan results,
+and checksums. Documentation follows artifacts. Alpha, beta, and RC releases
+are prereleases; only stable releases advance `latest`.
+
+Publication is serialized. Version comparisons prevent older stable releases
+from moving release or documentation aliases backward. Partial publication
+recovery is not fully automated. Before retrying, inspect the saved candidate
+and published assets; an existing GitHub release can stop the retry.
+
+For GPG signing, configure `user.signingkey` and `commit.gpgsign` on the computer
+that holds your key. See [commit signing](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
+CI does not verify commit or tag signatures.
 
 ### Scan policy
 
@@ -126,72 +140,59 @@ failed scans. Release assets keep the inventories and scan results.
 
 ### Coverage and verification limits
 
-Inventories cover the package and selected Linux AMD64 images. Coverage excludes
-operator overrides, disabled optional vCluster components, host software, Go
-build-tool modules, and native libraries bundled in build/test wheels.
-
-Scan the platform's actual identity, Gateway, CNI, CSI, and object-storage images
-separately. Test fixtures do not verify those deployments.
+Scans exclude operator overrides, disabled optional vCluster components, host
+software, Go build-tool modules, and native libraries bundled in build/test
+wheels. Scan the platform's actual identity, Gateway, CNI, CSI, and object-storage
+images separately. Test fixtures do not verify those deployments.
+Checksums identify content, not trusted build origin.
 
 ## Deployment boundary
 
-A virtual API uses caller token roles and Kubernetes RBAC. A downloaded
-profile selects an endpoint and namespace; it grants no access. Virtual
-workloads can use the credentials, volumes, permissions, and
-network access available to their Pods.
+The platform operator supplies identity, storage, and network settings through
+[EnvironmentConfig](docs/how-to-guides/installation.md#environmentconfig-values-and-defaults).
+The host cluster must enforce NetworkPolicy, admission, Pod security, and RBAC.
+Virtual clusters share host nodes and the kernel. Virtual workloads can use
+the credentials, volumes, permissions, and network access available to their Pods.
 
-The platform operator sets the
-[EnvironmentConfig](docs/how-to-guides/installation.md#environmentconfig-values-and-defaults)
-and decides who can use these resources. The host cluster must enforce network
-policies, admission rules, Pod security, and RBAC. Virtual clusters share its
-nodes and kernel.
+A downloaded profile selects an endpoint and namespace; it grants no access.
+Caller token roles and Kubernetes RBAC control virtual API access. The platform
+team also owns node access, DNS, quotas, cloud IAM, backup, retention, and audit.
+Check these controls together before granting access.
 
-Registry and Valkey passwords are random and stored in native Secrets.
-Reconciliation retains existing values. Keep service endpoints within the
-approved team network boundary.
-
-| Control | Details |
+| Access | Guidance |
 | --- | --- |
-| Caller roles, public profiles, and virtual RBAC | [Virtual API access](docs/how-to-guides/vcluster.md#api-access) |
-| Browser sign-in, Datalab roles, and machine tokens | [Authentication](docs/how-to-guides/authentication.md) |
-| Service credentials and token exchange callers | [Credential access](#credential-access), [Token exchange callers](#token-exchange-callers) |
-| Pod credentials, Kubernetes access, and privileged workloads | [Workload access](#workload-access) |
-| Allowed traffic and generated NetworkPolicies | [Network policies](#network-policies) |
-| Files that readers can open without sign-in | [Public sharing](docs/how-to-guides/usage_concepts.md#sharing-data-with-the-world) |
-
-The platform team also manages node access, DNS, storage classes, quotas,
-cloud IAM, backup, retention, and audit. Check these controls together before
-giving users access to a Datalab.
+| Browser and machine identity | [Authentication](docs/how-to-guides/authentication.md) |
+| Virtual APIs and profiles | [Virtual API access](docs/how-to-guides/vcluster.md#api-access) |
+| Credentials and workloads | [Credential access](#credential-access), [Workload access](#workload-access) |
+| Traffic | [Network policies](#network-policies) |
+| Files available without sign-in | [Public sharing](docs/how-to-guides/usage_concepts.md#sharing-data-with-the-world) |
 
 ## Credential access
 
-Restrict read access to Secrets and provider Object resources. Object specs can
-contain credentials; status redaction does not remove them from specs or
-annotations. The supplied provider-kubernetes runtime uses `--sanitize-secrets`.
-Crossplane reads source Secrets directly through its required-resource API.
+Restrict reads of Secrets and provider Object resources. Object specs and
+annotations can contain credentials despite status redaction. The supplied
+provider-kubernetes runtime uses `--sanitize-secrets`; Crossplane reads source
+Secrets through its required-resource API. A virtual administrator can read
+all virtual Secrets. A user who can create Pods can usually mount Secrets in
+that namespace.
 
 PostgreSQL connections use the administrative `postgres` account. Create
 application accounts and grants for workloads that need less access.
-CloudNativePG generates the administrative password. Datalab user passwords
-use that private entropy when first created and are stored in separate Secrets.
-Reconciliation and administrative password rotation retain existing user
-passwords. Named-user Secrets grant login access; application setup owns
+CloudNativePG supplies the administrative password. Datalab user passwords
+use private entropy at creation and remain in separate Secrets. Reconciliation
+and administrative password rotation retain them. Application setup owns
 database grants and schemas.
-A virtual administrator can read all Secrets in that virtual cluster. A user
-who can create Pods in a namespace can usually mount that namespace's Secrets.
 
-The Datalab OAuth client secret permits service-account token requests. Give it
-only to authorized callers. The service account holds API, S3, and all vcluster profile roles, including
-built-in cluster-admin. Unscoped tokens contain no workspace permission roles.
-Each optional scope selects only its matching assigned role. The service
-account has neither `ws_access` nor `ws_admin`.
-See [credential Secrets](docs/how-to-guides/authentication.md#credential-secrets-and-machine-access)
-for source and runtime copies.
+The Datalab OAuth client secret permits service-account token requests. Give
+it only to authorized callers. The account has API, S3, and all vcluster profile
+roles, including built-in cluster-admin, but neither `ws_access` nor `ws_admin`.
+Unscoped tokens contain no workspace permission roles; each optional scope
+selects its matching assigned role. See [credential Secrets](docs/how-to-guides/authentication.md#credential-secrets-and-machine-access).
 
-Managed store names share the credentials of their service instance. Valkey key
-prefixes organize data; they do not restrict access. Clients must add the prefix
-to their keys. Use separate service instances when applications need separate
-credentials and data volumes.
+Registry and Valkey passwords are random and retained across reconciliation.
+Managed store names share service credentials. Valkey prefixes organize keys;
+they do not restrict access. Use separate instances for separate credentials
+and data volumes.
 
 ## Identity prerequisites
 
@@ -229,63 +230,46 @@ A service that exchanges tokens for users must:
 ## Token revocation
 
 Virtual APIs validate JWTs locally. Issued tokens can remain usable until
-expiry after role removal, logout, or client-secret rotation. Keycloak also
-[keeps exchanged tokens valid after their source token is revoked](https://www.keycloak.org/securing-apps/token-exchange#_revocation).
+expiry after role removal, logout, client-secret rotation, or
+[source-token revocation](https://www.keycloak.org/securing-apps/token-exchange#_revocation).
 
-To stop a profile's access before token expiry, remove its configuration or
-required Kubernetes RBAC binding through the source configuration. After
-reconciliation, this denies all callers that use the profile. Revoke the user's
-offline session in Keycloak to stop further CLI refresh; browser logout does
-not end offline access.
-
-| Action | Human device login | Delegated token |
-| --- | --- | --- |
-| Access token expires | Helper attempts refresh with the client secret. | Recipient must obtain a new token. |
-| Offline session expires or is revoked | A new device login is needed. | An issued token can remain usable until `exp`. |
-| Keycloak role is removed | New tokens lose the role; issued tokens can retain it. | An issued token can retain the role until `exp`. |
-| Profile or required RBAC binding is removed | Access stops after reconciliation. | Access stops after reconciliation. |
+To stop access before expiry, remove the profile or its required RBAC binding
+through source configuration. Reconciliation then denies all callers using that
+profile. Revoke the user's offline Keycloak session to stop CLI refresh;
+browser logout does not end offline access. An expired or revoked offline
+session requires a new device login. Delegated-token recipients must obtain
+a new token when theirs expires.
 
 ## Workload access
 
-Workloads created in a virtual cluster run as Pods in the host cluster. They
-can use their mounted credentials, PVCs, and other volumes. Check these
-permissions together when deciding which code a user may run.
-
 ### Kubernetes access
 
-Namespace profiles receive `view`, `edit`, or `admin` permissions through a
-RoleBinding. Cluster administrator profiles use `namespace: "*"` and a
-ClusterRoleBinding. Kubernetes RBAC enforces access; a context namespace is
-only a client default. Downloaded profiles use caller tokens. Keep the
-provider's private recovery kubeconfig under operator control.
+Namespace profiles receive `view`, `edit`, or `admin` through RoleBindings.
+Cluster administrator profiles use `namespace: "*"` and a ClusterRoleBinding.
+A context namespace is only a client default. Keep the provider's recovery
+kubeconfig under operator control.
 
-Application owners can install controllers and CRDs with virtual cluster
-administration credentials. Their controllers use virtual ServiceAccounts.
-Application installation does not require host cluster credentials. The
-platform operator controls which host capabilities the virtual cluster exposes.
+Virtual administrators can install controllers and CRDs without host
+credentials. Their controllers use virtual ServiceAccounts. The operator
+controls which host capabilities are exposed.
 
-Clients can port-forward through the virtual API. RBAC controls
-`pods/portforward` access, not individual port numbers. Reconnect when a Pod
-stops or is replaced. Kubernetes authenticates this connection; direct Pod
-traffic needs the application's own authentication when required.
+RBAC controls `pods/portforward`, not individual ports. Reconnect after Pod
+replacement. Direct Pod traffic needs application authentication when required.
 
 ### Platform boundary
 
-The host service namespace is the team boundary across all virtual clusters
-in a Datalab. Host Pod security, network policies, and resource quota apply to
-synced workloads. Virtual namespaces do not create separate host networks.
+The host service namespace is the team boundary across a Datalab's virtual
+clusters. Host Pod security, network policies, and quotas apply to synced Pods;
+virtual namespaces do not create separate host networks.
 
-Host mounts, runtime sockets, broad roles, and privileged containers can give
-workload code access beyond its namespace. Grant only the access a workload
-needs. Set application images, resource limits, security contexts, and token
-mounting in the application package.
+Host mounts, runtime sockets, broad roles, and privileged containers can grant
+access beyond a namespace. Application packages must set images, resource
+limits, security contexts, and token mounts for the access they need.
 
-Virtual PVCs use only classes listed in
-`EnvironmentConfig.data.volumes.storageClasses.allowed`. Host admission
-enforces this list even if a virtual administrator creates another StorageClass.
-Named Datalab volumes use the same allowlist. Their host backup identities are
-separate from application credentials and virtual cluster syncers. See
-[Volume backup access](#volume-backup-access) for their permissions.
+Host admission limits virtual PVCs and named Datalab volumes to
+`EnvironmentConfig.data.volumes.storageClasses.allowed`, including classes
+created by virtual administrators. Host backup identities are separate from
+applications and syncers; see [Volume backup access](#volume-backup-access).
 
 ### Volume bindings
 
@@ -308,39 +292,30 @@ cluster leaves its host PVC and backup schedule while the volume remains declare
 
 ### Explain access to users
 
-Tell users which data and services a workload can use, whether Kubernetes
-and internet access are available, and whether privileged workloads are
-allowed. Explain what survives replacement or deletion, what is backed up,
-and who can restore it.
-
-Stopping a Pod or tightening a network rule does not revoke a leaked
-credential. Rotate or revoke it at its source. Protect the OAuth client Secret
-as described in [Authentication](docs/how-to-guides/authentication.md#credential-secrets-and-machine-access).
+Tell users which services, data, networks, and privileges their workloads can
+use. Explain what survives deletion, what is backed up, and who can restore it.
+Stopping a Pod or changing network rules does not revoke a leaked credential.
+Rotate or revoke it at its source.
 
 ## PostgreSQL snapshot access
 
 Install the [snapshot prerequisites](docs/how-to-guides/installation.md#volume-snapshots)
-before enabling PostgreSQL backups. CloudNativePG needs permission to create
-and manage its database snapshots. Crossplane's Kubernetes provider observes
-the selected snapshot class and checks its `Delete` policy.
+before enabling backups. CloudNativePG manages native `ScheduledBackup`
+resources. The provider checks the selected snapshot class and its `Delete`
+policy. The default cold snapshot runs daily at 01:00 UTC and stops database
+reads and writes during capture. `database.schedule` uses six-field CNPG cron,
+including seconds; see [CNPG backups](https://cloudnative-pg.io/docs/1.30/backup/).
 
-PostgreSQL uses a native CloudNativePG `ScheduledBackup`, with no custom backup
-Job or ServiceAccount. The default is a cold snapshot daily at 01:00 UTC.
-`database.schedule` uses CNPG's six-field cron format, including seconds.
-The only database instance stops reads and writes during capture. See the
-[CNPG backup documentation](https://cloudnative-pg.io/docs/1.30/backup/).
-
-CloudNativePG makes the Cluster the owner of each Backup and makes the Backup
-the owner of its VolumeSnapshots. Deleting a Backup removes its snapshots.
-Disabling backups removes the schedule; platform retention still applies to
-completed recovery points.
-Namespace deletion removes these resources. Storage retained outside the
-namespace needs a separate platform backup policy.
+The Cluster owns each Backup, which owns its VolumeSnapshots. Deleting a
+Backup removes its snapshots. Disabling backups removes the schedule;
+platform retention still applies to completed snapshots. Namespace deletion
+removes these resources. Storage outside that namespace needs a separate
+platform backup policy.
 
 ### PostgreSQL retention with Kyverno
 
 CloudNativePG does not prune volume snapshots. Configure platform retention
-before use. The example below uses Kyverno's
+before use. The [retention example](examples/postgres-retention.yaml) uses Kyverno's
 [NamespacedDeletingPolicy](https://kyverno.io/docs/policy-types/deleting-policy/)
 to remove completed cold Backups older than seven days. Kubernetes then removes
 their owned snapshots. It checks once an hour and does not target other stores.
@@ -353,62 +328,6 @@ controller's ServiceAccount and namespace. This grants additional Backup access
 only in the selected namespace. Provider Datalab does not install Kyverno or
 this policy.
 
-```yaml
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: postgres-backup-retention
-  namespace: team-demo
-rules:
-- apiGroups: [postgresql.cnpg.io]
-  resources: [backups]
-  verbs: [get, list, watch, delete]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: postgres-backup-retention
-  namespace: team-demo
-subjects:
-- kind: ServiceAccount
-  name: kyverno-cleanup-controller
-  namespace: kyverno
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: postgres-backup-retention
----
-apiVersion: policies.kyverno.io/v1
-kind: NamespacedDeletingPolicy
-metadata:
-  name: postgres-backup-retention
-  namespace: team-demo
-spec:
-  schedule: '15 * * * *'
-  deletionPropagationPolicy: Background
-  matchConstraints:
-    resourceRules:
-    - apiGroups: [postgresql.cnpg.io]
-      apiVersions: [v1]
-      resources: [backups]
-    objectSelector:
-      matchLabels:
-        cnpg.io/scheduled-backup: postgres-snapshot-main
-  conditions:
-  - name: selected-namespace
-    expression: object.metadata.namespace == 'team-demo'
-  - name: completed-cold-backup
-    expression: >-
-      object.spec.cluster.name == 'postgres-main' &&
-      object.spec.method == 'volumeSnapshot' &&
-      has(object.spec.online) && object.spec.online == false &&
-      has(object.status) && has(object.status.phase) &&
-      object.status.phase == 'completed'
-  - name: older-than-one-week
-    expression: >-
-      time.now() - timestamp(object.metadata.creationTimestamp) > duration('168h')
-```
-
 This policy uses age, not a count or the time of the last successful backup.
 Long backup failures can leave no recovery point after seven days. Monitor
 failed backups and disable cleanup during recovery. Test the policy with the
@@ -416,23 +335,20 @@ platform's Kyverno version before enabling deletion.
 
 ## Network policies
 
-Provider Datalab creates ingress and egress policies in the Datalab-named host
-service namespace. This namespace is the team boundary. Services, virtual
-control planes, and synced workload Pods use it regardless of their virtual
-namespace. Virtual clusters in one Datalab share this boundary.
-The cluster CNI must enforce Kubernetes NetworkPolicy for these rules to take
-effect.
+Generated policies apply to the Datalab-named host service namespace. Services,
+virtual control planes, and synced Pods share this team boundary. The CNI must
+enforce NetworkPolicy. Virtual NetworkPolicies are not synced to the host;
+configure team access through EnvironmentConfig.
 
-PostgreSQL also has a service policy. It permits the CloudNativePG controller
-Pods in `database.operatorNamespace` to reach TCP ports 5432 and 8000. Database
-Pods can reach Kubernetes API ports 443 and 6443 and cluster DNS. The controller
-Pods must have label `app.kubernetes.io/name: cloudnative-pg`.
-The API-port rules have no destination IP selector because API endpoints can
-use host networking. Platform controls can restrict their destination addresses.
+Policies are additive. A deny policy does not override another policy's allow
+rule. Check all policies selecting a Pod. Generated same-namespace rules do
+not isolate workloads within one team.
 
-NetworkPolicies inside a virtual cluster are not synced to the host. Configure
-team network access through EnvironmentConfig. The generated host policies
-permit same-team traffic; they do not isolate workloads within a team.
+PostgreSQL permits the controller in `database.operatorNamespace`, with label
+`app.kubernetes.io/name: cloudnative-pg`, on TCP 5432 and 8000. Database Pods
+can reach DNS and API ports 443 and 6443. API-port rules have no destination
+selector because endpoints can use host networking; restrict addresses through
+platform controls when needed.
 
 ### Generated namespace policies
 
@@ -457,57 +373,36 @@ policies that select a Pod when testing access.
 
 ### External and internal ranges
 
-Supply the host Pod and Service CIDRs so that broad external egress does not
-also grant access to other Datalab namespaces. The rule excludes these ranges
-and the configured blacklist. Use explicit internal rules for required
-backends in other namespaces. See [Network access](#network-access)
-for setup examples and the [network reference](docs/how-to-guides/installation.md#network-rules)
-for all fields.
-
-With external egress disabled, same-namespace traffic, DNS needed by Data, registry, or
-vCluster, and access to the Datalab's vCluster API remain allowed.
-Standard NetworkPolicy cannot express ordered deny rules or DNS-name rules.
+Exclude host Pod and Service CIDRs from external egress to protect other teams.
+Use explicit internal rules for backends in other namespaces; see
+[Network access](#network-access) and the [network reference](docs/how-to-guides/installation.md#network-rules).
+With external egress disabled, same-namespace traffic, required service DNS,
+and the Datalab's virtual API remain allowed. Standard NetworkPolicy cannot
+express ordered deny rules or DNS-name rules.
 
 ### Service policies
 
-For internal access, packageR accepts port 8888 from Pods in the service namespace.
-For permanent access, its OAuth proxy accepts port 4180. See
-[Data and sharing](docs/how-to-guides/usage_concepts.md#data-and-sharing) for
-browser access and public links.
+| Service | Allowed ingress and dependency access |
+| --- | --- |
+| Data | Internal packageR on TCP 8888; permanent access through its OAuth proxy on 4180. |
+| S3 | Gateway on TCP 8080. Data and S3 proxies reach IAM on TCP 8080 in `iam.namespace`. |
+| Registry | TCP 5000; the health listener stays private. |
+| Virtual API | Gateway on TCP 8443, plus required control-plane and DNS traffic. |
+| Named-volume backups | DNS and API TCP 443/6443; no source PVC mount. |
 
-The S3 service accepts Gateway traffic on port 8080. Data and S3 proxies can
-reach IAM on TCP port 8080 in the configured IAM namespace. Object-storage
-access follows the Datalab's egress rules. Set `iam.namespace` to the namespace
-that contains the Keycloak Pods.
+Object-storage traffic follows the Datalab's egress rules. Set `iam.namespace`
+to the Keycloak Pod namespace.
 
-Virtual S3 exports use generated access key identifiers and public signing
-values. The gateway requires a valid workspace JWT and the role for the
-selected export on every request. Workspace roles alone do not grant S3 data
-access. Each export, including `all`, needs an explicit source and its own
-`s3_<export>` role. With no exports, the provider creates no S3 workload or
-endpoint. Keep rclone's listener on loopback; its signing values do not replace
-JWT authorization.
+S3 requires a valid workspace JWT and the selected export's `s3_<export>` role
+on every request. Workspace roles alone grant no data access. Each export,
+including `all`, needs an explicit source; no exports means no S3 endpoint.
+Generated signing values do not replace JWT authorization. Keep rclone on loopback.
 
-The provider keeps export mappings in a mounted ConfigMap. A local helper
-selects the rclone view, and NGINX reloads generated role checks gracefully.
-Profile additions and removals do not change the S3 Pod template. Export
-sources are immutable; use a new name for a different bucket or prefix.
-Do not reuse deleted names while old tokens or cached views can remain.
-ConfigMap projection and the reload interval delay policy changes. JWT role
-changes take effect when a new token is issued; existing tokens retain their
-claims until expiry. Removing an export denies new requests after its policy
-update reaches the gateway. Requests already authorized can finish within
-normal connection timeouts.
-
-The registry accepts TCP port 5000. Its health port is not exposed by the
-Service or public routes. Object-storage access uses the Datalab's egress rules.
-
-Each virtual API accepts ingress on TCP port 8443 for authenticated Kubernetes
-access through the Gateway. Its workload and DNS policies permit the required
-control-plane traffic. These allowances add to the namespace policies.
-
-Each named volume with backups enabled adds a policy for its host backup Job Pods. It permits DNS
-and API traffic on TCP 443 and 6443. No source PVC is mounted in these Pods.
+Export changes update mounted policy and gracefully reload NGINX without a Pod
+rollout. Projection and reload delay enforcement. Issued JWT roles remain until
+expiry; requests already authorized can finish within connection timeouts.
+Export sources are immutable. Use a new name for a new bucket or prefix, and
+do not reuse deleted names while tokens or cached views can remain.
 
 ### Replace or exclude policies
 
@@ -573,27 +468,22 @@ Data access, and policy exclusions.
 
 ## Volume backup access
 
-`dependencies/rbac.yaml` installs the read-only ClusterRole
-`datalab-volume-snapshot-classes`. Each backup identity can read snapshot class
-metadata, read its source PVC, and create, read, list, and delete snapshots in
-its Datalab namespace. It cannot delete PVCs or read Secrets. The provider can
-observe snapshot classes and bind this operator-owned role, but cannot change
-its rules. Provider Datalab grants no snapshot permissions to its virtual cluster
-syncers.
+`dependencies/rbac.yaml` supplies the read-only
+`datalab-volume-snapshot-classes` role. Backup identities can read class metadata
+and their source PVC, and manage snapshots in their Datalab namespace. They
+cannot delete PVCs or read Secrets. The provider can observe classes and bind
+this operator-owned role, but cannot change its rules. Virtual syncers receive
+no snapshot permissions.
 
-The backup Pod's NetworkPolicy permits DNS and API traffic on TCP 443 and 6443.
-The host CNI must allow this traffic to the selected API endpoint. The Job uses
-its projected ServiceAccount token, with no external kubeconfig or source-volume
-mount.
+Backup Pods use projected ServiceAccount tokens and no source-volume mount or
+external kubeconfig. The host CNI must permit their DNS and API traffic.
 
-Valkey snapshot Jobs use the same class role and namespaced snapshot permissions,
-plus permission to patch the verified label after consistency checks.
-Each Job can read its selected Pod and data PVC. Its mounted backup credential
-permits `PING`, `INFO`, `BGSAVE`, `CLIENT PAUSE`, and `CLIENT UNPAUSE`, with no key
-read or write commands. The Job pauses writes for at most 11 minutes, saves an
-RDB file, and captures the PVC. A server replacement or an expired pause rejects
-the capture. The Job releases writes on exit; the timeout also releases them
-after a killed Job. Valkey network access includes TCP 6379 in the service namespace.
+Valkey Jobs can also read the selected Pod and patch the verified snapshot
+label. Their backup credential permits `PING`, `INFO`, `BGSAVE`, `CLIENT PAUSE`,
+and `CLIENT UNPAUSE`, with no key reads or writes. A Job pauses writes for at
+most 11 minutes, saves an RDB file, then captures the PVC. Server replacement
+or pause expiry rejects capture. Exit handling and the timeout release writes.
+Valkey traffic uses TCP 6379 in the service namespace.
 
 ## Health checks
 

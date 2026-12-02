@@ -18,31 +18,54 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  verify_release_commit:
+  select_release_checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 100
     permissions:
       actions: read
       contents: read
+    outputs:
+      run_full_ci: ${{ steps.select.outputs.run_full_ci }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: .python-version
-      - name: Install locked Python tooling
-        run: |
-          python3 scripts/install-tools.py uv
-          echo "$PWD/build/tools" >> "$GITHUB_PATH"
-          build/tools/uv sync --locked
-      - name: Require full tests on the protected default branch
+      - name: Reuse or wait for full Tests
+        id: select
         env:
           GH_TOKEN: ${{ github.token }}
-        run: uv run --locked python scripts/release.py qualify --repository "$GITHUB_REPOSITORY" --commit "$(git rev-parse HEAD)"
+        run: |
+          python3 scripts/release-checks.py --repository "$GITHUB_REPOSITORY" \
+            --commit "$(git rev-parse HEAD)" --run-id "$GITHUB_RUN_ID" \
+            --summary "$GITHUB_STEP_SUMMARY" >> "$GITHUB_OUTPUT"
+
+  full_tests:
+    needs: select_release_checks
+    if: needs.select_release_checks.outputs.run_full_ci == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/pr.yaml
+
+  verify_release_commit:
+    needs: [select_release_checks, full_tests]
+    if: >-
+      always() && needs.select_release_checks.result == 'success' &&
+      ((needs.select_release_checks.outputs.run_full_ci == 'true' && needs.full_tests.result == 'success') ||
+       (needs.select_release_checks.outputs.run_full_ci == 'false' && needs.full_tests.result == 'skipped'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Recheck default-branch protection
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release-checks.py --repository "$GITHUB_REPOSITORY" --check-protection
 
   build_candidate:
     needs: verify_release_commit
+    if: ${{ !cancelled() && needs.verify_release_commit.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     outputs:
@@ -96,6 +119,9 @@ jobs:
 
   publish:
     needs: [verify_release_commit, build_candidate]
+    if: >-
+      !cancelled() && needs.verify_release_commit.result == 'success' &&
+      needs.build_candidate.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -146,6 +172,7 @@ jobs:
 
   build_docs:
     needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

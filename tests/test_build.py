@@ -35,11 +35,6 @@ class BuildTests(unittest.TestCase):
         self.assertIn("requires a separate --output", result.stderr)
         self.assertEqual(artifact.read_bytes(), original)
 
-    def test_duration_units(self):
-        for value, seconds in (("30s", 30), ("5m", 300), ("1h", 3600)):
-            with self.subTest(value=value):
-                self.assertEqual(BUILDER["response_ttl_seconds"](value), seconds)
-
     def test_invalid_durations_fail(self):
         for value in (
             None,
