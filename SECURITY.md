@@ -82,16 +82,14 @@ these candidates cannot be published.
 2. Wait for a full successful Tests run on the protected default branch for
    the exact release commit. PR and docs-only runs do not qualify. Use a full
    manual run for a docs-only release commit.
-3. Create an unsigned annotated tag with Git, then push it. Tags have no `v`
-   prefix: `git -c tag.gpgSign=false tag -a <version> <commit> -m <version>`.
+3. Create a release tag with Git, then push it. Tags have no `v`
+   prefix: `git tag <version> <commit>`.
 4. Check the publication workflow, release assets, and versioned documentation.
    If scanning fails, assess the report before retrying.
 
-For GPG signing, set `git config --local user.signingkey <full-key-fingerprint>`,
-`git config --local commit.gpgsign true`, and
-`git config --local tag.gpgsign false` on the computer that holds your key.
+For GPG signing, set `git config --local user.signingkey <full-key-fingerprint>`
+and `git config --local commit.gpgsign true` on the computer that holds your key.
 Register the public key with GitHub. See [commit signing](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
-Verify the effective signed-commit rule separately.
 
 Release assets include the package, source archive, security manifest,
 external-image inventory, CycloneDX SBOMs, scan results, and checksums. Alpha,

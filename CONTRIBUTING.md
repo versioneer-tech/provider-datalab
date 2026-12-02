@@ -7,7 +7,7 @@ Use synthetic data and remove credentials from examples and logs.
 Keep pull requests focused. Explain the behavior change and list completed
 checks and checks that could not run. Add tests for required behavior, a known
 defect, or a material risk. Do not add tests only to increase coverage.
-Sign your commits. Maintainers create unsigned release tags with Git after
+Sign your commits. Maintainers create release tags with Git after
 the release checks pass.
 
 Use the [development instructions](README.md#development) to build and check
