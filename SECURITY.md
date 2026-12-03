@@ -35,10 +35,11 @@ See the [test guide](tests/README.md) for suite coverage.
 
 ### Dependency updates and tool installation
 
-[Dependabot](.github/dependabot.yml) checks template images daily and Actions,
-hooks, and the root Python lock weekly. Routine minor/patch updates are grouped
-by ecosystem. Majors need separate review; Kubernetes minors also need a
-compatibility review.
+[Dependabot](.github/dependabot.yml) checks template images daily, and Actions,
+hooks, and the root Python lock monthly. Routine minor/patch updates are grouped
+by ecosystem. Majors and digest-only image updates use separate PRs;
+Kubernetes minors need a compatibility
+review. Supported security-update PRs run independently of this schedule.
 
 The [daily image report](.github/workflows/image-updates.yaml) covers image
 defaults and package references outside Dependabot's scope. The weekly tool
@@ -99,6 +100,10 @@ checked package without rebuilding it and verifies its registry digest.
 Release assets include source, inventories, CycloneDX SBOMs, scan results,
 and checksums. Documentation follows artifacts. Alpha, beta, and RC releases
 are prereleases; only stable releases advance `latest`.
+
+The final `required_publication` job rejects incomplete publication, including
+unexpected skips. Only valid CI reuse permits skipped full Tests. Candidate
+success includes its required scan.
 
 Publication is serialized. Version comparisons prevent older stable releases
 from moving release or documentation aliases backward. Partial publication

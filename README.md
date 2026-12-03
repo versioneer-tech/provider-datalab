@@ -171,9 +171,9 @@ Review the resolved packages and install behavior, then repeat the locked
 sync above and run the relevant checks. See the
 [dependency policy](SECURITY.md#dependency-updates-and-tool-installation).
 
-Dependabot checks the root Python lock and Actions weekly, and template images
-daily. A weekly report covers fixed tools and external inputs. Test images and
-Go modules are checked when the full tests run. Run
+Dependabot checks the root Python lock, Actions, and hooks monthly, and template
+images daily. A weekly report covers fixed tools and external inputs. Test images
+and Go modules are checked when the full tests run. Run
 `uv run --locked python scripts/check-image-updates.py` to report image updates in the other
 source formats. Use `--reports <new-directory>` for another run. Scan and test
 replacement images before changing their pins. `scripts/components.json` holds

@@ -137,15 +137,62 @@ class ScanPolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             SECURITY["assess"](data, image=True)
 
+    def test_inventory_mismatch_blocks_scan_and_lists_affected_images(self):
+        runtime = "example.test/runtime:1.0@" + DIGEST
+        other = "example.test/other:1.0@" + DIGEST
+        cases = (([], "missing: " + runtime),
+                 ([{"declared": runtime, "usage": "runtime"},
+                   {"declared": other, "usage": "test"}], "unexpected: " + other),
+                 ([{"declared": runtime, "usage": "test"}], "wrong usage: " + runtime))
+        for images, error in cases:
+            with self.subTest(error=error), tempfile.TemporaryDirectory() as temporary:
+                candidate = Path(temporary) / "candidate"
+                candidate.mkdir()
+                (candidate / "security-manifest.json").write_text("{}")
+                (candidate / "external-components.json").write_text(json.dumps(images))
+                reports = Path(temporary) / "reports"
+                manifest = {"scope": "production", "version": "1.0.0", "commit": "a" * 40, "image_digest": DIGEST}
+                scanner = unittest.mock.Mock()
+                with patch.dict(SECURITY["scan"].__globals__, {
+                    "verify": lambda *a, **k: manifest,
+                    "unpack_source": lambda *a: None,
+                    "check_package": lambda *a: None,
+                    "external_images": lambda *a: [runtime],
+                    "scan_command": scanner,
+                }), redirect_stdout(io.StringIO()):
+                    self.assertEqual(SECURITY["scan"](candidate, reports), 1)
+                summary = json.loads((reports / "scan-summary.json").read_text())
+                self.assertFalse(summary["passed"])
+                self.assertIn(error, summary["errors"][0])
+                scanner.assert_not_called()
+
     def test_scanner_failure_retains_failed_summary(self):
         with tempfile.TemporaryDirectory() as temporary:
             candidate = Path(temporary) / "candidate"
             candidate.mkdir()
             (candidate / "security-manifest.json").write_text("{}")
+            image = {"declared": "example.test/runtime:1.0@" + DIGEST,
+                     "immutable": "example.test/runtime@" + DIGEST, "usage": "runtime"}
+            (candidate / "external-components.json").write_text(json.dumps([image]))
             reports = Path(temporary) / "reports"
-            with redirect_stdout(io.StringIO()):
+            manifest = {"scope": "production", "version": "1.0.0", "commit": "a" * 40, "image_digest": DIGEST}
+            scanner = unittest.mock.Mock(side_effect=subprocess.CalledProcessError(1, "test-scanner"))
+            with patch.dict(SECURITY["scan"].__globals__, {
+                "verify": lambda *a, **k: manifest,
+                "unpack_source": lambda *a: None,
+                "check_package": lambda *a: None,
+                "external_images": lambda *a: [image["declared"]],
+                "scan_command": scanner,
+                "check_secrets": lambda *a: 0,
+                "LOCKFILES": (),
+                "run": lambda *a, **k: subprocess.CompletedProcess([], 0, "{}"),
+            }), redirect_stdout(io.StringIO()):
                 self.assertEqual(SECURITY["scan"](candidate, reports), 1)
-            self.assertFalse(json.loads((reports / "scan-summary.json").read_text())["passed"])
+            summary = json.loads((reports / "scan-summary.json").read_text())
+            self.assertFalse(summary["passed"])
+            self.assertEqual(scanner.call_count, 2)
+            self.assertEqual(len(summary["errors"]), 2)
+            self.assertTrue(all("test-scanner" in error for error in summary["errors"]))
 
 
 class VulnerabilityExceptionTests(unittest.TestCase):

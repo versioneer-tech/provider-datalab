@@ -4,6 +4,7 @@
 """Check release reuse, fallback, and failure handling with synthetic runs."""
 
 from copy import deepcopy
+import json
 from pathlib import Path
 import runpy
 import subprocess
@@ -165,6 +166,70 @@ class RequiredChecksTests(unittest.TestCase):
                 with self.subTest(values=values):
                     result = subprocess.run(["bash", "-c", script], env=values, capture_output=True)
                     self.assertEqual(result.returncode == 0, expected, result.stderr)
+
+
+class ReleaseWorkflowTests(unittest.TestCase):
+    def test_only_complete_publication_passes(self):
+        workflow = yaml.safe_load((ROOT / ".github/workflows/tag.yaml").read_text())
+        gate = workflow["jobs"]["required_publication"]
+        required = {"select_release_checks", "full_tests", "verify_release_commit",
+                    "build_candidate", "publish", "build_docs"}
+        self.assertEqual(set(gate["needs"]), required)
+        self.assertEqual(gate["if"], "always()")
+        self.assertEqual(gate["permissions"], {})
+        for selection in ("true", "false"):
+            results = {job: {"result": "success"} for job in required}
+            results["select_release_checks"]["outputs"] = {"run_full_ci": selection}
+            results["full_tests"]["result"] = "success" if selection == "true" else "skipped"
+            cases = [("complete publication", results, True)]
+            for job in required:
+                for state in ("failure", "cancelled", "skipped", "success", None):
+                    if state == results[job]["result"]:
+                        continue
+                    changed = deepcopy(results)
+                    if state is None:
+                        changed.pop(job)
+                    else:
+                        changed[job]["result"] = state
+                    cases.append((f"{job}={state}", changed, False))
+            for invalid in (None, "", "unexpected", True, False):
+                changed = deepcopy(results)
+                changed["select_release_checks"]["outputs"] = {"run_full_ci": invalid}
+                cases.append((f"selection={invalid}", changed, False))
+            changed = deepcopy(results)
+            changed["publish"] = {}
+            cases.append(("missing result", changed, False))
+            changed = deepcopy(results)
+            changed["unexpected_job"] = {"result": "success"}
+            cases.append(("unexpected job", changed, False))
+            for name, value, allowed in cases:
+                with self.subTest(selection=selection, case=name):
+                    result = subprocess.run(
+                        ["bash", "-c", gate["steps"][0]["run"]],
+                        env={"PATH": "/usr/bin:/bin", "CHECK_RESULTS": json.dumps(value)},
+                        capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode == 0, allowed, result.stderr)
+
+    def test_downstream_jobs_handle_skipped_full_tests(self):
+        jobs = yaml.safe_load((ROOT / ".github/workflows/tag.yaml").read_text())["jobs"]
+        prerequisites = {"build_candidate": ("verify_release_commit",),
+                         "publish": ("verify_release_commit", "build_candidate"),
+                         "build_docs": ("publish",)}
+        for job, needs in prerequisites.items():
+            with self.subTest(job=job):
+                condition = jobs[job]["if"]
+                self.assertIn("!cancelled()", condition)
+                for prerequisite in needs:
+                    self.assertIn(f"needs.{prerequisite}.result == 'success'", condition)
+
+    def test_candidate_scan_cannot_be_skipped_or_ignored(self):
+        candidate = yaml.safe_load((ROOT / ".github/workflows/tag.yaml").read_text())["jobs"]["build_candidate"]
+        scans = [step for step in candidate["steps"] if "scripts/security.py scan" in step.get("run", "")]
+        self.assertEqual(len(scans), 1)
+        self.assertNotIn("if", scans[0])
+        self.assertFalse(scans[0].get("continue-on-error", False))
+        self.assertFalse(candidate.get("continue-on-error", False))
 
 
 if __name__ == "__main__":

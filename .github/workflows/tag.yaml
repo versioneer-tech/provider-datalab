@@ -49,7 +49,7 @@ jobs:
   verify_release_commit:
     needs: [select_release_checks, full_tests]
     if: >-
-      always() && needs.select_release_checks.result == 'success' &&
+      !cancelled() && needs.select_release_checks.result == 'success' &&
       ((needs.select_release_checks.outputs.run_full_ci == 'true' && needs.full_tests.result == 'success') ||
        (needs.select_release_checks.outputs.run_full_ci == 'false' && needs.full_tests.result == 'skipped'))
     runs-on: ubuntu-24.04
@@ -231,3 +231,34 @@ jobs:
           else
             uv run --locked mike deploy -b gh-pages "$TAG" --push
           fi
+
+  required_publication:
+    needs: [select_release_checks, full_tests, verify_release_commit, build_candidate, publish, build_docs]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require complete publication
+        env:
+          CHECK_RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          results = json.loads(os.environ["CHECK_RESULTS"])
+          required = {"select_release_checks", "verify_release_commit", "build_candidate", "publish", "build_docs"}
+          selection = results.get("select_release_checks", {}).get("outputs", {}).get("run_full_ci")
+          if selection not in {"true", "false"} or set(results) != required | {"full_tests"}:
+              sys.exit("Missing or invalid release selection or job set")
+          failed = []
+          for name in sorted(required | {"full_tests"}):
+              expected = "skipped" if name == "full_tests" and selection == "false" else "success"
+              actual = results[name].get("result")
+              if actual != expected:
+                  failed.append(f"{name}: expected {expected}, got {actual}")
+          if failed:
+              sys.exit("\n".join(failed))
+          PY

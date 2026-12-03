@@ -8,7 +8,7 @@ updates:
     commit-message:
       prefix: ci
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       actions:
         applies-to: version-updates
@@ -19,7 +19,7 @@ updates:
     commit-message:
       prefix: chore
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       python:
         applies-to: version-updates
@@ -32,10 +32,7 @@ updates:
     schedule:
       interval: cron
       cronjob: '0 5 * * *'
-    # The daily report lists majors for separate manual update pull requests.
     ignore:
-      - dependency-name: '*'
-        update-types: [version-update:semver-major]
       # Kubernetes minor updates need a separate compatibility review.
       - dependency-name: 'loft-sh/kubernetes'
         update-types: [version-update:semver-minor]
@@ -43,11 +40,14 @@ updates:
       runtime-images:
         applies-to: version-updates
         patterns: ['*']
+        # Majors and digest-only changes remain separate pull requests.
+        update-types: [minor, patch]
   - package-ecosystem: pre-commit
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       hooks:
+        applies-to: version-updates
         patterns: ['*']
         update-types: [minor, patch]

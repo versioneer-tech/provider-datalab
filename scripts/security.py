@@ -449,9 +449,17 @@ def scan(candidate, reports, allow_dirty=False, scope="production"):
             check_package(candidate / "datalab.xpkg", source)
             images = json.loads((candidate / "external-components.json").read_text())
             runtime = set(external_images(source, "production"))
-            if ({item["declared"] for item in images} != set(external_images(source, scope)) or
-                    any(item.get("usage") != ("runtime" if item["declared"] in runtime else "test") for item in images)):
-                raise ValueError("External image inventory does not match source usage")
+            declared = {item["declared"] for item in images}
+            expected = set(external_images(source, scope))
+            mismatches = {
+                "missing": sorted(expected - declared),
+                "unexpected": sorted(declared - expected),
+                "wrong usage": sorted(item["declared"] for item in images
+                                      if item.get("usage") != ("runtime" if item["declared"] in runtime else "test")),
+            }
+            if any(mismatches.values()):
+                detail = "; ".join(f"{name}: {', '.join(values)}" for name, values in mismatches.items() if values)
+                raise ValueError(f"External image inventory does not match source usage ({detail})")
             summary["external_components"] = images
             shutil.copyfile(candidate / "external-components.json", reports / "external-components.json")
             locks = LOCKFILES if scope == "production" else TEST_LOCKFILES
