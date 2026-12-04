@@ -9,7 +9,7 @@ metadata:
     datalabs.versioneer.at/name: datalab
 data:
   images:
-    packageR: ghcr.io/versioneer-tech/package-r:vnext.1.2.3@sha256:e10d3c86f84e3e8a8c249523b5469a884118e7742f9bc0f4e1bc1f1d4e6d584a
+    packageR: ghcr.io/versioneer-tech/package-r:vnext.1.2.4@sha256:4d7b0b9bfa389c0afa51341e2f48425abf28532eb22ebf3a2768ade572c952c2
     registry: registry:3.1.2
     rclone: rclone/rclone:1.76.0
     valkey: valkey/valkey:9.2.0-alpine
@@ -82,7 +82,7 @@ metadata:
     datalabs.versioneer.at/name: datalab-custom
 data:
   images:
-    packageR: ghcr.io/versioneer-tech/package-r:vnext.1.2.3@sha256:e10d3c86f84e3e8a8c249523b5469a884118e7742f9bc0f4e1bc1f1d4e6d584a
+    packageR: ghcr.io/versioneer-tech/package-r:vnext.1.2.4@sha256:4d7b0b9bfa389c0afa51341e2f48425abf28532eb22ebf3a2768ade572c952c2
     registry: registry:3.1.2
     rclone: rclone/rclone:1.76.0
     valkey: valkey/valkey:9.2.0-alpine
