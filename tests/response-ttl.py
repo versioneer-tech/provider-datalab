@@ -110,6 +110,25 @@ for resource_ready, connections, states, expected in (
     rsp = response.to(req)
     namespace['compose'](req, rsp)
     assert rsp.desired.composite.ready == expected
+    assert rsp.meta.ttl.seconds == (30 if expected == fnv1.READY_FALSE else 60)
+
+for composite_ready, child_ready, connection_ready, configured, expected in (
+    (fnv1.READY_UNSPECIFIED, fnv1.READY_UNSPECIFIED, True, '5m', 30),
+    (fnv1.READY_UNSPECIFIED, fnv1.READY_FALSE, True, '5m', 30),
+    (fnv1.READY_UNSPECIFIED, fnv1.READY_TRUE, False, '5m', 30),
+    (fnv1.READY_UNSPECIFIED, fnv1.READY_TRUE, True, '5m', 300),
+    (fnv1.READY_FALSE, fnv1.READY_TRUE, True, '5m', 30),
+    (fnv1.READY_UNSPECIFIED, fnv1.READY_FALSE, True, '10s', 10),
+):
+    req = fnv1.RunFunctionRequest()
+    req.desired.composite.ready = composite_ready
+    req.desired.composite.resource.update({'status': {'connections': [{'ready': connection_ready}]}})
+    req.desired.resources['child'].ready = child_ready
+    req.context.update({'apiextensions.crossplane.io/environment': {'datalab': {'responseTTL': configured}}})
+    rsp = response.to(req)
+    namespace['compose'](req, rsp)
+    assert rsp.meta.ttl.seconds == expected, (composite_ready, child_ready, connection_ready, configured, rsp.meta.ttl)
+    assert rsp.desired.resources['child'].ready == child_ready
 
 req = fnv1.RunFunctionRequest()
 req.observed.composite.resource.update({'metadata': {'name': 'readiness', 'namespace': 'workspace'}})

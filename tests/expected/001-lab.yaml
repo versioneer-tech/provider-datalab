@@ -306,7 +306,7 @@ spec:
         grant_types: '["urn:ietf:params:oauth:grant-type:token-exchange"]'
       name: grant-type
     - configuration:
-        scopes: '["s-joe:ws_access", "s-joe:ws_admin"]'
+        scopes: '["s-joe:ws_access","s-joe:ws_admin"]'
         type: Any
       name: client-scopes
     enabled: true

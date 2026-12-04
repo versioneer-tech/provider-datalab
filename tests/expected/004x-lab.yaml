@@ -127,7 +127,7 @@ spec:
                   secretKeyRef:
                     key: AWS_REGION
                     name: s-john-storage
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.2.1@sha256:3e551893aad9b531b312308adf861310876ddcc3c1dbf9cfa3556643bd878062
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.2.3@sha256:e10d3c86f84e3e8a8c249523b5469a884118e7742f9bc0f4e1bc1f1d4e6d584a
               imagePullPolicy: IfNotPresent
               livenessProbe:
                 httpGet:
@@ -287,7 +287,7 @@ spec:
                 value: /tmp
               - name: PACKAGE_R_DATABASE
                 value: /state/package-r.db
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.2.1@sha256:3e551893aad9b531b312308adf861310876ddcc3c1dbf9cfa3556643bd878062
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.2.3@sha256:e10d3c86f84e3e8a8c249523b5469a884118e7742f9bc0f4e1bc1f1d4e6d584a
               imagePullPolicy: IfNotPresent
               name: prepare-database
               resources:
@@ -322,7 +322,7 @@ spec:
                 value: /tmp
               - name: PACKAGE_R_DATABASE
                 value: /state/package-r.db
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.2.1@sha256:3e551893aad9b531b312308adf861310876ddcc3c1dbf9cfa3556643bd878062
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.2.3@sha256:e10d3c86f84e3e8a8c249523b5469a884118e7742f9bc0f4e1bc1f1d4e6d584a
               imagePullPolicy: IfNotPresent
               name: prepare-default-user
               resources:
@@ -357,7 +357,7 @@ spec:
                 value: /tmp
               - name: PACKAGE_R_DATABASE
                 value: /state/package-r.db
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.2.1@sha256:3e551893aad9b531b312308adf861310876ddcc3c1dbf9cfa3556643bd878062
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.2.3@sha256:e10d3c86f84e3e8a8c249523b5469a884118e7742f9bc0f4e1bc1f1d4e6d584a
               imagePullPolicy: IfNotPresent
               name: prepare-user-0
               resources:
@@ -396,7 +396,7 @@ spec:
                 value: /tmp
               - name: PACKAGE_R_DATABASE
                 value: /state/package-r.db
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.2.1@sha256:3e551893aad9b531b312308adf861310876ddcc3c1dbf9cfa3556643bd878062
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.2.3@sha256:e10d3c86f84e3e8a8c249523b5469a884118e7742f9bc0f4e1bc1f1d4e6d584a
               imagePullPolicy: IfNotPresent
               name: prepare-public-share
               resources:
@@ -1053,7 +1053,7 @@ spec:
         grant_types: '["urn:ietf:params:oauth:grant-type:token-exchange"]'
       name: grant-type
     - configuration:
-        scopes: '["s-john:ws_access", "s-john:ws_admin"]'
+        scopes: '["s-john:ws_access","s-john:ws_admin"]'
         type: Any
       name: client-scopes
     enabled: true

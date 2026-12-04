@@ -14,3 +14,10 @@ def compose(req, rsp):
            and not (connection.get("type") == "vcluster" and connection.get("instance") in hibernated)
            for connection in status.get("connections", [])):
         rsp.desired.composite.ready = fnv1.READY_FALSE
+
+    # Retry readiness if the watch circuit drops the last startup event.
+    if rsp.desired.composite.ready == fnv1.READY_FALSE or any(
+        resource.ready != fnv1.READY_TRUE for resource in rsp.desired.resources.values()
+    ):
+        if rsp.meta.ttl.seconds > 30:
+            rsp.meta.ttl.FromSeconds(30)

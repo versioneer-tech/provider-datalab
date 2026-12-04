@@ -5,6 +5,7 @@
 
 import base64
 import json
+import os
 import runpy
 import sys
 import unittest
@@ -115,6 +116,7 @@ class VclusterCredentialTests(unittest.TestCase):
             self.assertEqual(len(cached), 1)
             self.assertEqual(cached[0].stat().st_mode & 0o777, 0o600)
             self.assertNotIn("separate-client-secret", cached[0].read_text())
+            self.assertFalse((cache / "client-secrets").exists())
             code, output, error = self.run_helper(files)
             self.assertEqual(code, 0, error)
             self.assertEqual(json.loads(output)["status"]["token"], value)
@@ -277,17 +279,192 @@ class VclusterCredentialTests(unittest.TestCase):
             files = {"DATALAB_TOKEN_CACHE_DIR": directory}
             code, _, error = self.run_helper(files, self.response(self.device(), {
                 "access_token": self.access_token(), "expires_in": 300, "refresh_token": "test-refresh",
-            }), interactive=True, prompt="prompted-secret")
+            }), ["--no-store-client-secret"], interactive=True, prompt="prompted-secret")
             self.assertEqual(code, 0, error)
             self.now += 400
             value = self.access_token()
             code, output, error = self.run_helper(files, self.response({
                 "access_token": value, "expires_in": 300,
-            }), interactive=True, prompt="prompted-secret")
+            }), ["--no-store-client-secret"], interactive=True, prompt="prompted-secret")
             self.assertEqual(code, 0, error)
             self.assertEqual(json.loads(output)["status"]["token"], value)
             self.assertEqual(len(self.prompts), 2)
             self.assertEqual(self.requests[-1][1]["grant_type"], ["refresh_token"])
+            self.assertFalse((Path(directory) / "client-secrets").exists())
+
+    def prompt_login(self, directory, secret="prompted-secret", args=()):
+        code, output, error = self.run_helper({"DATALAB_TOKEN_CACHE_DIR": str(directory)}, self.response(
+            self.device(), {"access_token": self.access_token(), "expires_in": 300, "refresh_token": "test-refresh"},
+        ), args, interactive=True, prompt=secret)
+        self.assertEqual(code, 0, error)
+        self.assertNotIn(secret, output + error)
+
+    def test_prompted_secret_refreshes_noninteractively_and_is_separate_from_tokens(self):
+        with TemporaryDirectory(prefix="test-vcluster-secret-") as directory:
+            self.prompt_login(directory)
+            saved_directory = Path(directory) / "client-secrets"
+            saved = next(saved_directory.glob("*.json"))
+            self.assertEqual(json.loads(saved.read_text()), {"client_secret": "prompted-secret"})
+            self.assertEqual(saved_directory.stat().st_mode & 0o777, 0o700)
+            self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
+            self.assertNotIn("prompted-secret", next(Path(directory).glob("*.json")).read_text())
+            self.now += 400
+            code, output, error = self.run_helper({
+                "DATALAB_TOKEN_CACHE_DIR": directory,
+                "KUBERNETES_EXEC_INFO": json.dumps({"spec": {"interactive": False}}),
+            }, self.response({"access_token": self.access_token(), "expires_in": 300}))
+            self.assertEqual(code, 0, error)
+            self.assertNotIn("prompted-secret", output + error)
+            self.assertEqual(len(self.prompts), 1)
+            self.assertEqual(self.requests[-1][1]["grant_type"], ["refresh_token"])
+            self.assertEqual(self.requests[-1][1]["client_secret"], ["prompted-secret"])
+
+    def test_secret_cache_is_shared_across_scopes_but_not_issuers_or_clients(self):
+        with TemporaryDirectory(prefix="test-vcluster-secret-") as directory:
+            self.prompt_login(directory)
+            code, _, error = self.run_helper({"DATALAB_TOKEN_CACHE_DIR": directory}, self.response(
+                self.device(), {"access_token": self.access_token(), "expires_in": 300},
+            ), ["--scope", "s-joe:vclusters_vc0_demo"])
+            self.assertEqual(code, 0, error)
+            self.assertEqual(len(self.prompts), 1)
+            for args in (["--issuer", "https://other.example/realm"], ["--client-id", "s-other"]):
+                code, output, _ = self.run_helper({"DATALAB_TOKEN_CACHE_DIR": directory}, args=args)
+                self.assertEqual(code, 1)
+                self.assertEqual(output, "")
+                self.prompt_login(directory, secret="other-secret", args=args)
+            self.assertEqual(len(list((Path(directory) / "client-secrets").glob("*.json"))), 3)
+
+    def test_explicit_secret_sources_override_and_never_replace_a_saved_secret(self):
+        with TemporaryDirectory(prefix="test-vcluster-secret-") as directory:
+            self.prompt_login(directory)
+            explicit = Path(directory) / "explicit-secret"
+            explicit.write_text("explicit-file-secret")
+            for files, args, expected in (
+                ({"DATALAB_CLIENT_SECRET_FILE": str(explicit)}, [], "explicit-file-secret"),
+                ({}, ["--client-secret-file", str(explicit)], "explicit-file-secret"),
+                ({"TEST_CLIENT_SECRET": "explicit-env-secret", "DATALAB_CLIENT_SECRET_FILE": "/unused"},
+                 ["--client-secret-env", "TEST_CLIENT_SECRET"], "explicit-env-secret"),
+            ):
+                self.now += 400
+                code, output, error = self.run_helper({"DATALAB_TOKEN_CACHE_DIR": directory, **files},
+                    self.response({"access_token": self.access_token(), "expires_in": 300}), args)
+                self.assertEqual(code, 0, error)
+                self.assertEqual(self.requests[-1][1]["client_secret"], [expected])
+                self.assertNotIn(expected, output + error)
+                saved = next((Path(directory) / "client-secrets").glob("*.json"))
+                self.assertEqual(json.loads(saved.read_text())["client_secret"], "prompted-secret")
+            self.now += 400
+            code, output, _ = self.run_helper({"DATALAB_TOKEN_CACHE_DIR": directory},
+                args=["--client-secret-file", "/missing-test-secret"])
+            self.assertEqual(code, 1)
+            self.assertEqual(output, "")
+            self.assertEqual(len(self.prompts), 1)
+
+    def test_rejected_saved_secret_is_removed_and_the_next_attempt_prompts(self):
+        with TemporaryDirectory(prefix="test-vcluster-secret-") as directory:
+            self.prompt_login(directory)
+            self.now += 400
+            files = {"DATALAB_TOKEN_CACHE_DIR": directory}
+            code, output, error = self.run_helper(files, self.response({"error": "invalid_client"}))
+            self.assertEqual(code, 1)
+            self.assertEqual(output, "")
+            self.assertIn("saved copy was removed", error)
+            self.assertNotIn("prompted-secret", error)
+            self.assertEqual(list((Path(directory) / "client-secrets").iterdir()), [])
+            code, _, _ = self.run_helper(files)
+            self.assertEqual(code, 1)
+            self.assertEqual(len(self.prompts), 1)
+            code, _, error = self.run_helper(files, self.response({
+                "access_token": self.access_token(), "expires_in": 300,
+            }), interactive=True, prompt="replacement-secret")
+            self.assertEqual(code, 0, error)
+            self.assertEqual(len(self.prompts), 2)
+            saved = next((Path(directory) / "client-secrets").glob("*.json"))
+            self.assertEqual(json.loads(saved.read_text())["client_secret"], "replacement-secret")
+
+    def test_failed_authentication_never_saves_a_prompted_secret(self):
+        for responses in (
+            [{"error": "invalid_client"}],
+            [self.device(), {"error": "access_denied"}],
+            [self.device(), {"access_token": self.access_token(self.now - 100), "expires_in": 300}],
+        ):
+            with self.subTest(responses=responses), TemporaryDirectory(prefix="test-vcluster-secret-") as directory:
+                code, output, error = self.run_helper({"DATALAB_TOKEN_CACHE_DIR": directory},
+                    self.response(*responses), interactive=True, prompt="rejected-secret")
+                self.assertEqual(code, 1)
+                self.assertEqual(output, "")
+                self.assertNotIn("rejected-secret", error)
+                self.assertEqual(list((Path(directory) / "client-secrets").iterdir()), [])
+
+    def test_opt_out_ignores_an_existing_secret_cache(self):
+        with TemporaryDirectory(prefix="test-vcluster-secret-") as directory:
+            self.prompt_login(directory)
+            self.now += 400
+            code, _, error = self.run_helper({"DATALAB_TOKEN_CACHE_DIR": directory}, self.response({
+                "access_token": self.access_token(), "expires_in": 300,
+            }), ["--no-store-client-secret"], interactive=True, prompt="unstored-secret")
+            self.assertEqual(code, 0, error)
+            self.assertEqual(self.requests[-1][1]["client_secret"], ["unstored-secret"])
+            saved = next((Path(directory) / "client-secrets").glob("*.json"))
+            self.assertEqual(json.loads(saved.read_text())["client_secret"], "prompted-secret")
+            self.now += 400
+            code, output, _ = self.run_helper({"DATALAB_TOKEN_CACHE_DIR": directory},
+                args=["--no-store-client-secret"])
+            self.assertEqual(code, 1)
+            self.assertEqual(output, "")
+
+    def test_unsafe_cache_files_and_directories_are_rejected_before_authentication(self):
+        for unsafe in ("directory-mode", "secret-directory-mode", "file-mode", "file-link", "directory-link",
+                       "parent-link", "hard-link", "fifo"):
+            with self.subTest(unsafe=unsafe), TemporaryDirectory(prefix="test-vcluster-secret-") as directory:
+                root = Path(directory) / "cache"
+                self.prompt_login(root)
+                self.now += 400
+                saved_directory = root / "client-secrets"
+                saved = next(saved_directory.glob("*.json"))
+                if unsafe == "directory-mode":
+                    root.chmod(0o755)
+                elif unsafe == "secret-directory-mode":
+                    saved_directory.chmod(0o755)
+                elif unsafe == "file-mode":
+                    saved.chmod(0o644)
+                elif unsafe == "file-link":
+                    target = saved.with_suffix(".target")
+                    saved.rename(target)
+                    saved.symlink_to(target)
+                elif unsafe == "directory-link":
+                    target = root / "moved-secrets"
+                    saved_directory.rename(target)
+                    saved_directory.symlink_to(target, target_is_directory=True)
+                elif unsafe == "parent-link":
+                    link = Path(directory) / "link"
+                    link.symlink_to(root, target_is_directory=True)
+                    root = link / "nested"
+                elif unsafe == "hard-link":
+                    os.link(saved, saved.with_suffix(".link"))
+                else:
+                    saved.unlink()
+                    os.mkfifo(saved, 0o600)
+                count = len(self.requests)
+                code, output, error = self.run_helper({"DATALAB_TOKEN_CACHE_DIR": str(root)})
+                self.assertEqual(code, 1)
+                self.assertEqual(output, "")
+                self.assertNotIn("prompted-secret", error)
+                self.assertEqual(len(self.requests), count)
+
+    def test_cache_writes_are_atomic_and_reject_a_different_owner(self):
+        module = runpy.run_path(str(ROOT / "scripts/vcluster-credentials.py"))
+        with TemporaryDirectory(prefix="test-vcluster-secret-") as directory, \
+                module["cache_directory"](directory) as cache:
+            module["save_cache"](cache, "secret.json", {"client_secret": "original-secret"})
+            with patch.object(module["os"], "replace", side_effect=OSError("test write failed")):
+                with self.assertRaises(OSError):
+                    module["save_cache"](cache, "secret.json", {"client_secret": "replacement-secret"})
+            self.assertEqual(module["read_cache"](cache, "secret.json"), {"client_secret": "original-secret"})
+            self.assertEqual([path.name for path in Path(directory).iterdir()], ["secret.json"])
+            with patch.object(module["os"], "geteuid", return_value=os.geteuid() + 1):
+                with self.assertRaises(ValueError):
+                    module["read_cache"](cache, "secret.json")
 
     def test_noninteractive_login_does_not_prompt(self):
         for info in ({"spec": {"interactive": False}}, {"spec": {}}):

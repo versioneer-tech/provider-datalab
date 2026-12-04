@@ -26,6 +26,13 @@ def main():
     def params(resources, kind):
         return [body["spec"]["forProvider"] for body in resources.values() if body.get("kind") == kind]
 
+    policy = params(initial, "ClientPolicyProfilePolicy")[0]
+    scopes = next(item["configuration"]["scopes"] for item in policy["condition"]
+                  if item["name"] == "client-scopes")
+    assert scopes == '["s-joe:ws_access","s-joe:ws_admin"]'
+    assert json.loads(scopes) == ["s-joe:ws_access", "s-joe:ws_admin"]
+    print("PASS policy scopes use compact JSON and preserve human role restrictions")
+
     roles = {body["metadata"]["name"]: body["spec"]["forProvider"]["name"]
              for body in initial.values() if body.get("kind") == "Role"}
 

@@ -213,7 +213,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
     ), policy_name)
     put("keycloak-exchange-policy", _render_template(
         req, "keycloak/exchange-policy", realm=realm, policy_name=policy_name,
-        human_scopes_json=json.dumps(human_scopes),
+        human_scopes_json=json.dumps(human_scopes, separators=(",", ":")),
     ), policy_name)
     for kind, api_version, used_name in (
         *[("ClientScope", "openidclient.keycloak.m.crossplane.io/v1alpha1",

@@ -7,15 +7,17 @@
 import argparse
 import base64
 from binascii import Error as Base64Error
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from getpass import getpass, GetPassWarning
 import hashlib
 import json
 import os
 from pathlib import Path
+import secrets
 import ssl
+import stat
 import sys
-import tempfile
 import time
 import warnings
 from urllib.error import HTTPError, URLError
@@ -70,33 +72,98 @@ def device_login(issuer, client, scope, context):
     raise OAuthError('expired_token')
 
 
-def read_cache(path):
+@contextmanager
+def cache_directory(path, parent=None):
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    path = Path(path)
+    if parent is None:
+        path = path.absolute()
+        directory = os.open(path.anchor, flags)
+        parts = path.parts[1:]
+    else:
+        directory = os.dup(parent)
+        parts = path.parts
     try:
-        value = json.loads(path.read_text())
+        for part in parts:
+            try:
+                os.mkdir(part, 0o700, dir_fd=directory)
+            except FileExistsError:
+                pass
+            child = os.open(part, flags, dir_fd=directory)
+            os.close(directory)
+            directory = child
+        info = os.fstat(directory)
+        if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o700:
+            raise ValueError('The cache directory must be owned by the current user with mode 0700')
+        yield directory
+    finally:
+        os.close(directory)
+
+
+def cache_file(directory, name):
+    try:
+        descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+    except FileNotFoundError:
+        return None
+    info = os.fstat(descriptor)
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+            or stat.S_IMODE(info.st_mode) != 0o600 or info.st_nlink != 1):
+        os.close(descriptor)
+        raise ValueError('The cache file must be a private regular file owned by the current user')
+    return descriptor
+
+
+def read_cache(directory, name):
+    descriptor = cache_file(directory, name)
+    if descriptor is None:
+        return {}
+    try:
+        with os.fdopen(descriptor) as source:
+            value = json.load(source)
         return value if isinstance(value, dict) else {}
-    except (FileNotFoundError, ValueError):
+    except ValueError:
         return {}
 
 
-def save_cache(path, value):
-    # Replace the file only after the complete token response is stored.
-    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, prefix='.datalab-token-cache-', delete=False) as output:
-        temporary = Path(output.name)
-        try:
-            os.chmod(temporary, 0o600)
+def save_cache(directory, name, value):
+    descriptor = cache_file(directory, name)
+    if descriptor is not None:
+        os.close(descriptor)
+    temporary = '.datalab-cache-' + secrets.token_hex(16)
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                         0o600, dir_fd=directory)
+    try:
+        with os.fdopen(descriptor, 'w') as output:
+            os.fchmod(output.fileno(), 0o600)
             json.dump(value, output)
-            output.close()
-            os.replace(temporary, path)
-        finally:
-            temporary.unlink(missing_ok=True)
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, name, src_dir_fd=directory, dst_dir_fd=directory)
+        os.fsync(directory)
+    finally:
+        try:
+            os.unlink(temporary, dir_fd=directory)
+        except FileNotFoundError:
+            pass
 
 
-def client_secret(args):
+def secret_cache_name(args):
+    return hashlib.sha256(json.dumps([args.issuer, args.client_id]).encode()).hexdigest() + '.json'
+
+
+def client_secret(args, directory):
     if args.client_secret_file:
         secret = Path(args.client_secret_file).read_text().strip()
+        source = 'file'
     elif args.client_secret_env:
         secret = os.environ[args.client_secret_env]
+        source = 'environment'
     else:
+        if not args.no_store_client_secret:
+            with cache_directory('client-secrets', directory) as saved:
+                secret = read_cache(saved, secret_cache_name(args)).get('client_secret')
+            if isinstance(secret, str) and secret:
+                return secret, 'saved'
         info = os.environ.get('KUBERNETES_EXEC_INFO')
         interactive = json.loads(info).get('spec', {}).get('interactive', False) if info else True
         if not interactive or not sys.stdin.isatty():
@@ -105,21 +172,21 @@ def client_secret(args):
         with warnings.catch_warnings():
             warnings.simplefilter('error', GetPassWarning)
             secret = getpass('Client secret for ' + args.client_id + ': ', stream=sys.stderr)
+        source = 'prompt'
     if not secret:
         raise ValueError('Empty client secret')
-    return secret
+    return secret, source
 
 
 def login(args):
     scope = ' '.join(sorted(set(['openid', 'offline_access', *(args.scope or [])])))
     key = hashlib.sha256(json.dumps([args.issuer, args.client_id, scope]).encode()).hexdigest()
-    directory = Path(args.cache_dir).expanduser()
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if directory.is_symlink():
-        raise ValueError('The token cache directory must not be a symbolic link')
-    os.chmod(directory, 0o700)
-    path = directory / (key + '.json')
-    cached = {} if args.force_login else read_cache(path)
+    with cache_directory(Path(args.cache_dir).expanduser()) as directory:
+        return login_cached(args, scope, key + '.json', directory)
+
+
+def login_cached(args, scope, name, directory):
+    cached = {} if args.force_login else read_cache(directory, name)
     try:
         session_expires = float(cached.get('session_expires_at', 0))
     except (ValueError, TypeError):
@@ -135,28 +202,42 @@ def login(args):
 
     ca_data = base64.b64decode(args.issuer_ca_data).decode() if args.issuer_ca_data else None
     context = ssl.create_default_context(cafile=args.issuer_ca, cadata=ca_data)
-    client = {'client_id': args.client_id, 'client_secret': client_secret(args)}
+    secret, source = client_secret(args, directory)
+    client = {'client_id': args.client_id, 'client_secret': secret}
     token = None
-    if cached.get('refresh_token'):
-        try:
-            token = post(args.issuer, 'token', {
-                **client, 'grant_type': 'refresh_token', 'refresh_token': cached['refresh_token'],
-            }, context)
-        except OAuthError as error:
-            if str(error) != 'invalid_grant':
-                raise
-    if token is None:
-        cached = {}
-        token = device_login(args.issuer, client, scope, context)
-        session_expires = time.time() + 30 * 24 * 60 * 60
+    try:
+        if cached.get('refresh_token'):
+            try:
+                token = post(args.issuer, 'token', {
+                    **client, 'grant_type': 'refresh_token', 'refresh_token': cached['refresh_token'],
+                }, context)
+            except OAuthError as error:
+                if str(error) != 'invalid_grant':
+                    raise
+        if token is None:
+            cached = {}
+            token = device_login(args.issuer, client, scope, context)
+            session_expires = time.time() + 30 * 24 * 60 * 60
+    except OAuthError as error:
+        if source == 'saved' and str(error) == 'invalid_client':
+            with cache_directory('client-secrets', directory) as saved:
+                descriptor = cache_file(saved, secret_cache_name(args))
+                if descriptor is not None:
+                    os.close(descriptor)
+                    os.unlink(secret_cache_name(args), dir_fd=saved)
+            raise OAuthError('saved_client_rejected') from None
+        raise
     expires = min(time.time() + float(token['expires_in']), token_expiry(token['access_token']), session_expires)
     if expires <= time.time() + 30:
         raise ValueError('The issued token has expired')
-    save_cache(path, {
+    save_cache(directory, name, {
         'access_token': token['access_token'], 'expires_at': expires,
         'refresh_token': token.get('refresh_token', cached.get('refresh_token')),
         'session_expires_at': session_expires,
     })
+    if source == 'prompt' and not args.no_store_client_secret:
+        with cache_directory('client-secrets', directory) as saved:
+            save_cache(saved, secret_cache_name(args), {'client_secret': secret})
     return token['access_token'], expires
 
 
@@ -169,6 +250,8 @@ def main():
     source.add_argument('--access-token-file', default=os.environ.get('DATALAB_ACCESS_TOKEN_FILE'))
     source.add_argument('--client-secret-file')
     source.add_argument('--client-secret-env')
+    parser.add_argument('--no-store-client-secret', action='store_true',
+                        help='Do not read or save prompted client secrets in the cache.')
     parser.add_argument('--scope', action='append', help='OAuth scope; repeat for more scopes. No workspace permission scope is requested by default.')
     parser.add_argument('--cache-dir', default=os.environ.get('DATALAB_TOKEN_CACHE_DIR') or str(
         Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'datalab' / 'oidc'))
@@ -182,7 +265,8 @@ def main():
         if not args.access_token_file:
             parser.error('Supply --access-token-file or set DATALAB_ACCESS_TOKEN_FILE.')
     else:
-        args.client_secret_file = args.client_secret_file or os.environ.get('DATALAB_CLIENT_SECRET_FILE')
+        if not args.client_secret_file and not args.client_secret_env:
+            args.client_secret_file = os.environ.get('DATALAB_CLIENT_SECRET_FILE')
     if sum(bool(value) for value in (args.access_token_file, args.client_secret_file, args.client_secret_env)) > 1:
         parser.error('Supply one access token file or client secret source. Set DATALAB_ACCESS_TOKEN_FILE or DATALAB_CLIENT_SECRET_FILE.')
     if not args.access_token_file:
@@ -208,6 +292,8 @@ def main():
             'access_denied': 'Device login was denied. Run kubectl again to retry.',
             'expired_token': 'The device code expired. Run kubectl again for a new code.',
             'invalid_client': 'Keycloak rejected the client credentials. Check the client ID and secret.',
+            'saved_client_rejected': 'Keycloak rejected the saved client secret. The saved copy was removed. '
+                                     'Run again in an interactive terminal to enter a replacement.',
             'unauthorized_client': 'Keycloak did not allow this login flow. Check the client settings.',
             'invalid_scope': 'Keycloak rejected the requested login scopes.',
             'invalid_request': 'Keycloak rejected the request. Check client policies and the server refresh-event support.',

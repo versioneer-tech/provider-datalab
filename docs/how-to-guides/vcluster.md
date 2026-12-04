@@ -228,7 +228,13 @@ It uses `$XDG_CACHE_HOME/datalab/oidc` when `XDG_CACHE_HOME` is set. Set
 `DATALAB_TOKEN_CACHE_DIR` to select another private directory. The directory
 has mode `0700`; token files have mode `0600`. The hash separates issuer,
 client ID, and scopes. Different scopes can require a separate device login.
-The helper does not store the client secret in this cache.
+Token files contain no client secret.
+
+A prompted client secret is saved separately under `client-secrets/` after
+successful authentication. It is reused for the same issuer and client ID,
+including token refresh without a terminal. See
+[CLI device login](authentication.md#cli-device-login) for cache protections,
+explicit source precedence, and `--no-store-client-secret`.
 
 Later kubectl commands reuse a valid token without a browser prompt. Near
 expiry, the helper requests a new token with the cached offline refresh token
@@ -237,8 +243,8 @@ replacement refresh token. Refresh keeps the user's current assigned
 permissions within the login's requested scopes. If Keycloak rejects the
 refresh token with
 `invalid_grant`, it starts device login again. There is no background refresh
-while kubectl is idle. In a new shell, set `DATALAB_CLIENT_SECRET_FILE` again
-if refresh or login is needed.
+while kubectl is idle. If you use an explicit secret source, supply that source
+again in a new shell when refresh or login is needed.
 
 To sign in as another user, run the standalone helper from this repository:
 
@@ -356,6 +362,10 @@ The token's `exp` claim gives its expiry; the exchange response's `expires_in`
 gives its remaining lifetime when issued. The helper uses `exp` for
 `ExecCredential.expirationTimestamp`. When the token expires, obtain a new
 exchange result and replace the token file. The recipient has no refresh token.
+
+For a long-running agent, a trusted user or service must obtain replacements
+and update the file. The agent needs only the selected profile and access
+token. The client-secret cache does not give it refresh or exchange access.
 
 Issued tokens can retain access after role removal or logout. See
 [Token revocation](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#token-revocation)
