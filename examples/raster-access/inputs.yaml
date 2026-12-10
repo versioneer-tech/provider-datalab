@@ -1,0 +1,27 @@
+# Copyright 2026, EOX (https://eox.at) and Versioneer (https://versioneer.at)
+# SPDX-License-Identifier: Apache-2.0
+
+images:
+  raster:
+    image: ghcr.io/developmentseed/titiler-stacapi:2.3.0@sha256:b2226d730d9d9d57a202f3c8a669fc41ea657ef5fd3f80b5f4256836c3370214
+  catalogue:
+    image: ghcr.io/stac-utils/stac-fastapi-pgstac:7.4.0@sha256:08fc16f6d536d36d8b07fe031275794ca04d07db942e0d08ac30bd14f7eb010b
+  database:
+    image: ghcr.io/stac-utils/pgstac:v0.10.2@sha256:b42be8e6a577b24c45f8de3be3f201bab1b669fbc58c14c1328f0678674f7690
+  proxy:
+    image: ghcr.io/developmentseed/stac-auth-proxy:v1.4.0@sha256:65e367a6bfb2f148a44d5688b82d24f055b2f3cd95979824fe2ae31512a84889
+  titiler-openeo:
+    image: ghcr.io/sentinel-hub/titiler-openeo:0.22.0@sha256:02fec267b22df867d46219b1b0a1a2480b34f4ccbca062c2bce5a2057ef02ed7
+  webeditor:
+    image: mundialis/openeo-web-editor:sha-9efd99e@sha256:75ecc095cffb3b259c35bbdf19abcb801c4a8293aa5ad85ca2e1e1b8021d0405
+web:
+  origin: http://titiler-openeo.localhost:8080
+  realm: raster-access
+filters:
+  url: https://raw.githubusercontent.com/EOEPCA/eoepca-plus/f82f3db54e884508474678b33f2d1f40c843f4ec/argocd/eoepca/data-access/parts/stac-auth-proxy/eoepca_filters.py
+  sha256: 650a8a983c544b41248954a5e645012d193c1dcdd41143bb313429c371aa3c65
+mc:
+  module: github.com/minio/mc
+  command: github.com/minio/mc
+  version: v0.0.0-20250813083541-7394ce0dd2a8
+  module_sum: h1:9tuRE4iEaDkuxatxe7pddYYh1SX5mT0/D0haofZFeTY=

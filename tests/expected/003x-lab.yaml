@@ -1810,7 +1810,7 @@ spec:
     policy: DeriveFromCelQuery
   watch: true
 ---
-apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha3
 kind: Client
 metadata:
   annotations:
@@ -2788,7 +2788,7 @@ spec:
     resourceRef:
       name: s-jane.vclusters.vc0.namespace-demo
   of:
-    apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+    apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha3
     kind: Client
     resourceRef:
       name: s-jane
@@ -2824,7 +2824,7 @@ spec:
     resourceRef:
       name: s-jane.vclusters.vc0.cluster-admin
   of:
-    apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+    apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha3
     kind: Client
     resourceRef:
       name: s-jane

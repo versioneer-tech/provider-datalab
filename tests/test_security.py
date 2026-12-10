@@ -211,7 +211,7 @@ class VulnerabilityExceptionTests(unittest.TestCase):
         self.entry = {"image": self.reference}
 
     def load(self, entries=None, **review):
-        self.path.write_text(json.dumps({"schema": 3, **self.review, **review,
+        self.path.write_text(json.dumps({"schema": 4, **self.review, **review,
                                         "exceptions": entries if entries is not None else [self.entry]}))
         return SECURITY["load_vulnerability_exceptions"](self.path)
 
@@ -255,6 +255,35 @@ class VulnerabilityExceptionTests(unittest.TestCase):
         self.assertEqual(len(expired["blocking"]), 1)
         self.assertEqual(len(expired["expired_exceptions"]), 1)
 
+    def test_scoped_exception_keeps_other_cves_and_digests_blocked(self):
+        self.entry.update(cves=[self.finding["VulnerabilityID"]], accepted_on="2026-12-10",
+                          expires_on="2026-12-20", reason="Accept only the reviewed CVE",
+                          tracking="https://example.com/security-review")
+        other = {**self.finding, "VulnerabilityID": "CVE-2026-2000"}
+        assessment = SECURITY["assess"](report(self.finding, other), image=True)
+        exceptions = self.load()
+        apply = SECURITY["apply_vulnerability_exceptions"]
+        result = apply(assessment, self.reference, exceptions, date(2026, 12, 10))
+        self.assertEqual(result["blocking"], [{**other, "Target": ""}])
+        self.assertEqual(result["accepted"][0]["exception"]["reason"], self.entry["reason"])
+        self.assertEqual(result["accepted"][0]["exception"]["tracking"], self.entry["tracking"])
+        self.assertEqual(result["accepted"][0]["exception"]["owner"], self.review["owner"])
+        changed_digest = self.reference.rsplit(":", 1)[0] + ":" + "b" * 64
+        self.assertEqual(len(apply(assessment, changed_digest, exceptions, date(2026, 12, 10))["blocking"]), 2)
+        self.assertEqual(len(apply(assessment, self.reference, exceptions, date(2026, 12, 9))["blocking"]), 2)
+        expired = apply(assessment, self.reference, exceptions, date(2026, 12, 20))
+        self.assertEqual(len(expired["blocking"]), 2)
+        self.assertEqual(len(expired["expired_exceptions"]), 1)
+
+    def test_invalid_scopes_and_entry_assessments_fail_closed(self):
+        for cves in (None, [], "CVE-2026-1000", ["invalid"], [None], ["CVE-2026-1000"] * 2):
+            with self.subTest(cves=cves), self.assertRaises(ValueError):
+                self.load([{**self.entry, "cves": cves}])
+        for field, value in (("owner", ""), ("reason", None), ("accepted_on", "2026-11-25"),
+                             ("expires_on", "2026-12-27"), ("accepted_on", "2026-12-26")):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                self.load([{**self.entry, field: value}])
+
     def test_invalid_or_duplicate_policy_fails(self):
         for field, value in (("owner", ""), ("expires_on", "2026-11-25"), ("accepted_on", "invalid")):
             with self.subTest(field=field), self.assertRaises(ValueError):
@@ -273,9 +302,10 @@ class VulnerabilityExceptionTests(unittest.TestCase):
             SECURITY["assess"](report(self.finding, os_info={"Family": "debian", "Name": "1", "EOSL": True}), image=True)
 
     def test_publication_rechecks_expiry_and_policy_changes(self):
+        self.entry["cves"] = [self.finding["VulnerabilityID"]]
         self.load()
         (self.root / "source.json").write_text(json.dumps(report()))
-        data = report(self.finding)
+        data = report(dict(self.finding))
         data["Results"][0]["Target"] = self.finding["Target"]
         (self.root / "external-00.json").write_text(json.dumps(data))
         policy_hash = SECURITY["checksum"](self.path)
@@ -283,6 +313,12 @@ class VulnerabilityExceptionTests(unittest.TestCase):
         verify = SECURITY["verify_scan_policy"]
         with patch.dict(verify.__globals__, {"VULNERABILITY_EXCEPTIONS": self.path}):
             verify(summary, self.root, [{"immutable": self.reference, "usage": "runtime"}], date(2026, 12, 25))
+            data["Results"][0]["Vulnerabilities"][0]["VulnerabilityID"] = "CVE-2026-2000"
+            (self.root / "external-00.json").write_text(json.dumps(data))
+            with self.assertRaises(ValueError):
+                verify(summary, self.root, [{"immutable": self.reference, "usage": "runtime"}], date(2026, 12, 25))
+            data["Results"][0]["Vulnerabilities"][0]["VulnerabilityID"] = self.finding["VulnerabilityID"]
+            (self.root / "external-00.json").write_text(json.dumps(data))
             with self.assertRaises(ValueError):
                 verify(summary, self.root, [{"immutable": self.reference, "usage": "runtime"}], date(2026, 12, 26))
             self.path.write_text(self.path.read_text() + "\n")
@@ -318,6 +354,8 @@ class ImageUpdateTests(unittest.TestCase):
             results = UPDATES["test_package_updates"](ROOT)
         self.assertIn("-mod=readonly", command.call_args.args[0])
         self.assertTrue(any(item["package"] == "boto3" and item["update_available"] for item in results))
+        self.assertTrue(any(item["package"] == "playwright" and
+                            item["manifest"] == "tests/raster/requirements.txt" for item in results))
         self.assertTrue(any(item["package"] == "example.test/module" for item in results))
         self.assertEqual(before, {name: (ROOT / name).read_bytes() for name in before})
 

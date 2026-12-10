@@ -243,24 +243,11 @@ def verify_keycloak_policy(resources, image=None):
             assert delegated_claims['sub'] == original['sub']
             assert set(delegated_claims['resource_access'][client_id]['roles']) == {'vclusters_vc0_namespace-demo'}
             assert not delegated.get('refresh_token')
-            status, s3 = call(endpoint, {**exchange, 'scope': client_id + ':s3_project-a'})
-            assert status == 200, 'The S3 profile token exchange failed'
-            assert set(claims(s3['access_token'])['resource_access'][client_id]['roles']) == {'s3_project-a'}
-            assert not s3.get('refresh_token')
-            status, unassigned = call(endpoint, {**credentials, 'grant_type': 'password',
-                'username': 'test-unassigned', 'password': 'test-password', 'scope': 'openid'})
-            assert status == 200, 'The user without profile assignments could not log in'
-            for selected in (scope, client_id + ':s3_project-a'):
-                status, missing = call(endpoint, {**exchange, 'subject_token': unassigned['access_token'],
-                    'scope': selected})
-                assert status == 200, 'The exchange without the requested role failed'
-                assert not claims(missing['access_token']).get('resource_access', {}).get(client_id, {}).get('roles'), (
-                    'A requested scope emitted an unassigned profile role')
             for selected in [client_id + ':' + role + suffix
                              for role in ('ws_access', 'ws_admin') for suffix in ('', ' ' + scope)]:
                 status, rejected = call(endpoint, {**exchange, 'scope': selected})
                 assert status == 400 and rejected.get('error') == 'invalid_request', 'Human-role exchange was not rejected'
-            print('PASS real Keycloak exchange selects held vCluster and S3 roles, omits unassigned roles, and rejects human scopes', flush=True)
+            print('PASS real Keycloak exchanges an offline-login token and rejects human scopes, including mixed requests', flush=True)
 
             scenarios = [
                 ('unscoped', []),

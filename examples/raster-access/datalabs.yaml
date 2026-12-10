@@ -1,0 +1,36 @@
+# Copyright 2026, EOX (https://eox.at) and Versioneer (https://versioneer.at)
+# SPDX-License-Identifier: Apache-2.0
+
+apiVersion: versioneer.at/v1
+kind: Datalab
+metadata:
+  name: test-raster-joe
+  namespace: workspace
+spec:
+  crossplane:
+    compositionRef: {name: test-datalab}
+  environmentName: test-raster
+  users: [joe, jane]
+  s3:
+    exports:
+      private:
+        source: {bucket: test-raster-joe-private, prefix: ""}
+      shared-rasters:
+        source: {bucket: test-raster-joe-shared, prefix: imagery/}
+---
+apiVersion: versioneer.at/v1
+kind: Datalab
+metadata:
+  name: test-raster-jim
+  namespace: workspace
+spec:
+  crossplane:
+    compositionRef: {name: test-datalab}
+  environmentName: test-raster
+  users: [jim]
+  s3:
+    exports:
+      private:
+        source: {bucket: test-raster-jim-private, prefix: ""}
+      partner-rasters:
+        source: {bucket: test-raster-joe-shared, prefix: imagery/}

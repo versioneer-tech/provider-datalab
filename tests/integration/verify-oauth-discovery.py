@@ -42,6 +42,7 @@ def main():
             time.sleep(2)
 
     source = f"secret/{args.datalab}-oauth-client"
+    observer = f"object.kubernetes.m.crossplane.io/observe-oauth-client-secret-{args.datalab}"
     client = f"client.openidclient.keycloak.m.crossplane.io/{args.datalab}"
     datalab = f"datalabs.versioneer.at/{args.datalab}"
     paused = "crossplane.io/paused"
@@ -55,6 +56,12 @@ def main():
                      if key in ("name", "namespace", "ownerReferences", "labels")},
         "data": original["data"],
     }
+
+    def refresh_observer():
+        patch(observer, {"metadata": {"annotations": {
+            "crossplane.io/reconcile-requested-at": str(time.time_ns()),
+        }}})
+
     deleted = False
     try:
         patch(client, {"metadata": {"annotations": {paused: "true"}}})
@@ -62,6 +69,7 @@ def main():
                  "The OAuth2 test client did not pause.")
         kube("delete", source, json_output=False)
         deleted = True
+        refresh_observer()
         # Crossplane can omit an empty status list after it removes its entries.
         wait_for(lambda: not get(datalab)["status"].get("oauth2"),
                  "OAuth2 discovery retained a removed credential Secret.")
@@ -70,6 +78,7 @@ def main():
         try:
             if deleted:
                 kube("create", "-f", "-", "-o", "json", body=restored)
+                refresh_observer()
         finally:
             patch(client, {"metadata": {"annotations": {paused: previous_pause}}})
     client_id = client_state["spec"]["forProvider"]["clientId"]

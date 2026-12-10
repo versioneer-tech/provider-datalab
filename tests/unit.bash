@@ -6,10 +6,12 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${REPO_ROOT}"
+started=${SECONDS}
 
 if [[ "${1:-}" == fast ]]; then
+  (($# == 1)) || { printf 'Usage: %s [fast|example number, such as 001]\n' "$0" >&2; exit 1; }
   python3 scripts/build-composition.py --check
-  exec python3 -m unittest discover -s tests -p 'test_*.py'
+  exec python3 -m unittest discover -s tests -p 'test_*.py' --durations 10
 fi
 
 examples=(examples/base/00*-lab.yaml)
@@ -21,16 +23,20 @@ if (($#)); then
   examples=("examples/base/$1-lab.yaml")
 fi
 
-for command_name in crossplane dyff docker python3 go crane; do
+commands=(crossplane dyff docker python3)
+if (($# == 0)); then commands+=(go crane); fi
+for command_name in "${commands[@]}"; do
   command -v "${command_name}" >/dev/null || { printf 'Missing required command: %s\n' "${command_name}" >&2; exit 1; }
 done
 docker info >/dev/null
 python3 scripts/build-composition.py --check
-python3 -m unittest discover -s tests -p 'test_*.py'
-python3 tests/environment-schema.py
 crossplane_image="$(python3 scripts/components.py --image xpkg.crossplane.io/crossplane/crossplane)"
 if (($# == 0)); then
+  python3 -m unittest discover -s tests -p 'test_*.py' --durations 10
+  python3 tests/environment-schema.py
+  dependency_started=${SECONDS}
   bash tests/dependencies.bash
+  printf 'Test dependency checks completed in %s seconds.\n' "$((SECONDS - dependency_started))"
 fi
 
 render_dir="$(mktemp -d /tmp/datalab-render.XXXXXX)"
@@ -77,7 +83,6 @@ render() {
     --required-resources "${render_dir}/required.yaml" -x "${@:2}"
 }
 
-started=${SECONDS}
 for file in "${examples[@]}"; do
   name="$(basename "${file}")"
   actual="${render_dir}/${name}"
@@ -93,7 +98,10 @@ for file in "${examples[@]}"; do
   fi
 done
 
-suites=(vclusters volumes registry s3-connections s3-exports service-connections oauth2 token-exchange)
+suites=()
+if (($# == 0)); then
+  suites=(vclusters volumes registry s3-connections s3-exports service-connections oauth2 token-exchange)
+fi
 if [[ -f "${render_dir}/002x-lab.yaml" ]]; then
   suites+=(backups stores)
 fi
@@ -128,8 +136,10 @@ with ThreadPoolExecutor(max_workers=2) as pool:
 if any(result.returncode for _, result, _ in results):
     raise SystemExit(1)
 PYTHON
-python3 tests/environment-selection.py "${render_dir##*/}-python"
-python3 tests/response-ttl.py "${render_dir##*/}-python"
+if (($# == 0)); then
+  python3 tests/environment-selection.py "${render_dir##*/}-python"
+  python3 tests/response-ttl.py "${render_dir##*/}-python"
+fi
 
 if [[ -f "${render_dir}/001x-lab.yaml" ]]; then
   render examples/base/001-lab.yaml \

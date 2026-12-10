@@ -14,6 +14,7 @@ EXPORTS = {
     "docs/requirements.txt": ("docs",),
     "tools/requirements.txt": ("tools",),
     "tests/s3/requirements.txt": ("test",),
+    "tests/raster/requirements.txt": ("browser",),
     "tests/vcluster/requirements.txt": ("catalog",),
     "tests/vcluster/tooling/requirements.txt": ("catalog-build",),
 }

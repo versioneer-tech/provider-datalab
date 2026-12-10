@@ -86,6 +86,9 @@ import yaml
 path = Path(sys.argv[1])
 composition = yaml.safe_load(path.read_text())
 composition["metadata"]["name"] = "test-datalab"
+for step in composition["spec"]["pipeline"]:
+    if step["functionRef"]["name"] in ("function-environment-configs", "crossplane-contrib-function-auto-ready"):
+        step["input"]["ttl"] = "1m"
 path.write_text(yaml.safe_dump(composition, sort_keys=False))
 TEST_COMPOSITION
   # Client-side apply stores this large Composition in an annotation.

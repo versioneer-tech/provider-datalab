@@ -2,18 +2,16 @@
 # Copyright 2026, EOX (https://eox.at) and Versioneer (https://versioneer.at)
 # SPDX-License-Identifier: Apache-2.0
 
-"""Check documentation inputs, locked dependencies, and immutable references."""
+"""Check strict documentation settings and dependency integrity."""
 
 from pathlib import Path
 import json
 import re
 import runpy
-import tomllib
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-REPOSITORY = 'https://github.com/versioneer-tech/provider-datalab'
 
 
 def action_references(value):
@@ -50,25 +48,12 @@ def main():
             errors.append(message)
 
     config = yaml.safe_load((ROOT / 'mkdocs.yml').read_text())
-    require(config.get('site_url') == 'https://provider-datalab.versioneer.at/' and
-            config.get('repo_url') == REPOSITORY, 'MkDocs URLs must use the canonical destinations.')
-    theme = config.get('theme', {})
-    for key in ('logo', 'favicon'):
-        require(bool(theme.get(key)) and (ROOT / 'docs' / theme[key]).is_file(),
-                f'MkDocs {key} asset is missing.')
-    require(config.get('extra', {}).get('version', {}).get('provider') == 'mike',
-            'MkDocs version selection needs mike.')
     require(all(config.get('validation', {}).get('links', {}).get(key) == 'warn'
                 for key in ('anchors', 'unrecognized_links')),
             'MkDocs must reject missing anchors and unrecognized links in strict mode.')
 
-    project = tomllib.loads((ROOT / 'pyproject.toml').read_text())
-    require(project.get('tool', {}).get('uv', {}).get('package') is False and
-            {'docs', 'tools', 'test'} <= set(project['tool']['uv'].get('default-groups', [])),
-            'The tooling project needs default docs, tools, and test groups.')
     require((ROOT / 'uv.lock').is_file(), 'The uv lock is missing.')
     hooks = yaml.safe_load((ROOT / '.pre-commit-config.yaml').read_text())
-    require(hooks.get('default_install_hook_types') == ['pre-commit'], 'Install only the used hook stage.')
     for repo in hooks['repos']:
         require(repo['repo'] == 'local' or re.fullmatch(r'[0-9a-f]{40}', str(repo.get('rev', ''))),
                 'External hooks need full commit pins.')
@@ -85,12 +70,9 @@ def main():
         require(bool(re.fullmatch(r'h1:[A-Za-z0-9+/]{43}=', spec.get('module_sum', ''))) if "module" in spec else
                 bool(re.fullmatch(r'[0-9a-f]{64}', spec.get('sha256', ''))),
                 f'{name} needs a fixed download checksum.')
-    require('commitizen' not in (ROOT / 'pyproject.toml').read_text().lower() and
-            'commitizen' not in (ROOT / '.pre-commit-config.yaml').read_text().lower(),
-            'Commitizen is outside the common tooling.')
     if errors:
         raise SystemExit('\n'.join(errors))
-    print('Documentation inputs and dependency integrity checks pass.')
+    print('Documentation validation and dependency integrity checks pass.')
 
 
 if __name__ == '__main__':

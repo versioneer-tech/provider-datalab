@@ -784,7 +784,7 @@ spec:
       name: namespace-s-joe
   replayDeletion: true
 ---
-apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha3
 kind: Client
 metadata:
   annotations:

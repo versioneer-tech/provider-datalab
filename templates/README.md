@@ -57,8 +57,14 @@ separately. Volume bindings need the supplied admission policy permissions
 before the Composition reconciles them.
 
 A test TTL override requires a separate output file; see
-[Build](../README.md#build). It changes the Python default only. An environment
-value takes precedence; the other function TTLs stay unchanged.
+[Build](../README.md#build):
+
+```bash
+uv run --locked python scripts/build-composition.py --response-ttl 1m --output /tmp/datalab-it-composition.yaml
+```
+
+It changes the Python default only. An environment value takes precedence;
+the other function TTLs stay unchanged.
 
 `volumes/pvc.yaml` defines named host storage. The volume step creates
 snapshot schedules from `volumes/backup.yaml`. `scripts/volume-snapshot.py`

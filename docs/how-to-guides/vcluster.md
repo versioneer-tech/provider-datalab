@@ -1,6 +1,12 @@
 # Use a Datalab virtual cluster
 
-Declare each virtual Kubernetes cluster under `spec.vclusters`:
+Start with an existing [workspace](create-workspace.md). Ask the operator to
+complete the [platform settings](#platform-settings), including Gateway and
+storage setup. The examples use Datalab `s-joe`, instance `vc0`, and domain
+`lab.acme.com`; replace them with your platform's values.
+
+Declare each virtual Kubernetes cluster under `spec.vclusters`. Merge this
+request into the existing Datalab manifest and apply it through the host API:
 
 ```yaml
 apiVersion: versioneer.at/v1
@@ -59,7 +65,7 @@ operations those roles permit.
 | Caller | Virtual API access |
 | --- | --- |
 | A user in `spec.users` | Every configured profile and each instance's built-in cluster-admin profile |
-| A Datalab administrator | Additional profiles and each instance's built-in `vclusters_<instance>_cluster-admin` role |
+| A Datalab administrator | Every configured profile and each instance's built-in cluster-admin profile |
 | The Datalab service account | Every configured profile and each instance's built-in cluster-admin profile; request its scope |
 | An identity with an assigned `vclusters_<instance>_<group>` role | The group's configured namespace and Kubernetes role |
 
@@ -171,9 +177,10 @@ chmod 600 "$DATALAB_CLIENT_SECRET_FILE"
 ```
 
 You can instead obtain that value through the platform's credential process.
-If `DATALAB_CLIENT_SECRET_FILE` is unset, the helper asks for the secret in an
-interactive terminal without showing or saving the input. A valid cached
-access token needs no secret. Refresh and new login need the secret again.
+If `DATALAB_CLIENT_SECRET_FILE` is unset, the helper uses a saved client secret
+or asks for it in an interactive terminal without showing the input. It saves
+a prompted secret after successful authentication. See [Reuse the login](#5-reuse-the-login)
+to disable this storage. A valid cached access token needs no secret.
 
 #### 3. Start kubectl and approve the device login
 
@@ -230,11 +237,12 @@ has mode `0700`; token files have mode `0600`. The hash separates issuer,
 client ID, and scopes. Different scopes can require a separate device login.
 Token files contain no client secret.
 
-A prompted client secret is saved separately under `client-secrets/` after
-successful authentication. It is reused for the same issuer and client ID,
-including token refresh without a terminal. See
-[CLI device login](authentication.md#cli-device-login) for cache protections,
-explicit source precedence, and `--no-store-client-secret`.
+A prompted client secret is saved separately under `client-secrets/`, with the
+same private directory and file modes. It is reused for the same issuer and
+client ID, including refresh without a terminal. An explicit secret file or
+`--client-secret-env` takes priority and is never copied into this cache.
+Add `--no-store-client-secret` to the helper's arguments to disable reading and
+saving cached client secrets. It does not remove a previously saved secret.
 
 Later kubectl commands reuse a valid token without a browser prompt. Near
 expiry, the helper requests a new token with the cached offline refresh token
@@ -365,7 +373,8 @@ exchange result and replace the token file. The recipient has no refresh token.
 
 For a long-running agent, a trusted user or service must obtain replacements
 and update the file. The agent needs only the selected profile and access
-token. The client-secret cache does not give it refresh or exchange access.
+token. The token-only helper does not read the login or client-secret caches.
+Keep those caches private to the user who performs login.
 
 Issued tokens can retain access after role removal or logout. See
 [Token revocation](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#token-revocation)
@@ -413,7 +422,9 @@ directly through the virtual API keep their own lifecycle and backup requirement
 
 ## Platform settings
 
-Merge these values into the Datalab's EnvironmentConfig:
+The platform operator merges these values into the Datalab's EnvironmentConfig.
+Disable `ingress.enabled` if it is already enabled; public services use one
+exposure method at a time:
 
 ```yaml
 data:
@@ -597,19 +608,30 @@ The example expects `catalog-postgres-admin` and `catalog-postgres` Secrets in
 virtual namespace `demo`. The administrator Secret uses `host`, `port`, `user`, and
 `password`. The API Secret uses the PostgreSQL environment variable names above.
 Use an operator-approved [Secret binding](connections.md#bind-a-connection)
-with `type: postgres` and `name: pg0` for setup. Supply the API login
-separately with suitable backend permissions.
+with `type: postgres`, `name: pg0`, and target `demo/catalog-postgres-admin`
+for setup. Ask the operator to supply `catalog-postgres` with `PGHOST`, `PGPORT`,
+`PGUSER: catalog`, `PGDATABASE: catalog`, and a generated `PGPASSWORD`.
+The setup Job uses that password when it creates the `catalog` login.
 Obtain a catalog image from the platform operator, or use the
 [build instructions](https://github.com/versioneer-tech/provider-datalab/blob/main/tests/README.md#stac-example-image).
 Replace `__CATALOG_IMAGE__` with its reference. Apply only the Job document from
-the example first and wait for setup:
+the example first: save it as `catalog-initialize.yaml`, and save the Deployment
+and Service documents as `catalog.yaml`. Run setup and wait for it to complete:
 
 ```bash
+kubectl --kubeconfig ./s-joe-vc0.kubeconfig apply -f catalog-initialize.yaml
 kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo \
   wait job/catalog-initialize --for=condition=Complete --timeout=5m
 ```
 
-Then apply the Deployment and Service documents.
+Then apply the application and wait for its API:
+
+```bash
+kubectl --kubeconfig ./s-joe-vc0.kubeconfig apply -f catalog.yaml
+kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo \
+  rollout status deployment/catalog --timeout=5m
+```
+
 Remove the administrator binding after it completes so the provider removes its
 managed copy. A direct Secret deletion would be reconciled.
 

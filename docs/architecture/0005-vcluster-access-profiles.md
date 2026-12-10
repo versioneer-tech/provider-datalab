@@ -10,8 +10,8 @@ Accepted.
 
 A Datalab can contain several virtual Kubernetes clusters. A user can need
 access to one namespace without administration of that cluster or another
-instance. A connection profile must identify the permitted instance and
-namespace and select the corresponding token role.
+instance. A connection profile must identify the instance and default namespace.
+The caller supplies a token with the required role.
 
 ## Decision
 

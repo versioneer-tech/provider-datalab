@@ -17,8 +17,9 @@ Response times depend on maintainer availability.
 
 CI uses the [local check commands](README.md#checks). Full Tests runs include
 file and secret checks, strict documentation, units, all eight integration
-profiles, and candidate scans. Draft PRs defer cluster tests. Documentation-only
-changes run file and documentation checks; manual and release calls run all checks.
+profiles, the S3 access demo on Kind, and candidate scans. Draft PRs defer
+cluster tests. Documentation-only changes run file and documentation checks;
+manual and release calls run all checks.
 
 `required_checks` rejects failed, cancelled, missing, or unexpectedly skipped
 jobs. Require it in branch rules to block merges; workflow definitions alone
@@ -130,9 +131,11 @@ Maintainers must assess failed daily scans.
 ### Temporary vulnerability exceptions
 
 The [exception policy](scripts/vulnerability-exceptions.json) lists accepted
-image digests, the owner, reason, mitigation, and expiry. Acceptance covers
-findings discovered in those images before expiry. Maintainers must review
-exceptions before renewal. Acceptance does not fix vulnerable packages.
+image digests, the owner, reason, mitigation, and expiry. Entries with `cves`
+accept only those vulnerabilities. Other entries cover findings discovered
+in the listed images before expiry. An entry can set its own assessment and
+shorter review period. Maintainers must review exceptions before renewal.
+Acceptance does not fix vulnerable packages.
 
 ### Daily scans and retention
 
@@ -371,10 +374,6 @@ platform controls when needed.
 The DNS rule lets Data and the registry resolve storage hosts and lets
 workloads resolve their vCluster Service. Same-namespace rules permit access
 to the Datalab's virtual API.
-
-NetworkPolicies are additive. `deny-egress` selects Pods for egress isolation;
-it does not override an allow rule in another selected policy. Check all
-policies that select a Pod when testing access.
 
 ### External and internal ranges
 

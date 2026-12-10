@@ -86,11 +86,11 @@ cleanup_successful_verification() {
     --namespace "${WORKSPACE_NAMESPACE}" --for=delete --timeout=5m; then
     python3 "${INTEGRATION_DIR}/verify-service-connections.py" \
       --kubeconfig "${PROVIDER_DATALAB_KUBECONFIG}" --context "${KUBECTL_CONTEXT}" --namespace "${WORKSPACE_NAMESPACE}" --datalab "${DATALAB_NAME}" --deleted
-    # Kubernetes can retry namespace cleanup after half the Pod shutdown grace.
-    # CloudNativePG defaults to 1800 seconds, which exceeds a five-minute wait.
-    printf 'Waiting up to 20 minutes for PostgreSQL namespace cleanup.\n'
+    # Service and recovery checks are complete; the remaining data is disposable.
+    kube delete pods --namespace "${POSTGRES_NAMESPACE}" --selector cnpg.io/cluster \
+      --ignore-not-found --grace-period=30 --wait=false
     kube delete namespace "${POSTGRES_NAMESPACE}" \
-      --ignore-not-found --wait=true --timeout=20m
+      --ignore-not-found --wait=true --timeout=5m
     stop_unused_operator cnpg-system cnpg clusters.postgresql.cnpg.io
   else
     printf 'Datalab cleanup is still running; resources were kept for diagnosis.\n' >&2

@@ -4,6 +4,7 @@
 """Check integration target selection and capability probes."""
 
 import runpy
+import shlex
 import subprocess
 import unittest
 from io import BytesIO
@@ -16,6 +17,36 @@ from helpers import ROOT
 
 
 class HarnessTests(unittest.TestCase):
+    def test_focused_units_run_only_the_selected_fixture_and_related_suites(self):
+        with TemporaryDirectory(prefix="test-focused-units-") as directory:
+            root = Path(directory)
+            calls = root / "calls"
+            stub = ('#!/bin/bash\n'
+                    'printf "%s\\n" "${0##*/} $*" >> ' + shlex.quote(str(calls)) + '\n'
+                    'if [[ "${0##*/}" == python3 && "${1:-}" == - ]]; then\n'
+                    '  : > "$2/containers"\n'
+                    'fi\n')
+            for name in ("python3", "crossplane", "dyff", "docker"):
+                tool = root / name
+                tool.write_text(stub)
+                tool.chmod(0o755)
+            for example, suites in (("002", "backups stores"), ("004", "")):
+                with self.subTest(example=example):
+                    calls.write_text("")
+                    result = subprocess.run(["bash", str(ROOT / "tests/unit.bash"), example],
+                                            env={"PATH": str(root) + ":/usr/bin:/bin"},
+                                            capture_output=True, text=True, timeout=10)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    commands = calls.read_text().splitlines()
+                    renders = [line for line in commands if line.startswith("crossplane render ")]
+                    self.assertEqual(len(renders), 2)
+                    self.assertTrue(all(f"examples/base/{example}-lab.yaml" in line for line in renders))
+                    suite_calls = [line for line in commands if line.startswith("python3 - ")]
+                    self.assertEqual(len(suite_calls), 2)
+                    self.assertEqual(suite_calls[-1].split()[3:], suites.split())
+                    self.assertFalse(any("unittest" in line or "tests/environment-" in line
+                                         or "tests/response-ttl.py" in line for line in commands))
+
     def test_admin_requests_continue_after_the_previous_token_expires(self):
         request = runpy.run_path(str(ROOT / "tests/vcluster/e2e.py"))["admin_identity"]
         current_token = "first-test-token"

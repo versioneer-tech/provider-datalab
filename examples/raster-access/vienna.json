@@ -1,0 +1,1046 @@
+{
+  "dataset": "vienna-s2l2a-26",
+  "source": "https://github.com/versioneer-tech/package-r/blob/ee6af15c306fe9fac90a7bb3e2f664f3f2fedd79/scripts/download_sentinel2.py",
+  "sourceCollection": "sentinel-2-c1-l2a",
+  "bbox": [
+    16.18,
+    48.11,
+    16.58,
+    48.32
+  ],
+  "representative": "S2B_T33UXP_20260519T100022_L2A",
+  "tileCenter": [
+    16.3738,
+    48.2082
+  ],
+  "items": [
+    {
+      "id": "S2B_T33UXP_20260218T100524_L2A",
+      "datetime": "2026-02-18T10:07:11.476000Z",
+      "bbox": [
+        16.34339055064835,
+        48.10529168459065,
+        16.586359695887285,
+        48.32299359792704
+      ],
+      "cloudCover": 65.89672,
+      "assets": {
+        "red": {
+          "href": "S2B_T33UXP_20260218T100524_L2A/red.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "Red - 10m",
+          "eo:bands": [
+            {
+              "name": "B04",
+              "common_name": "red",
+              "center_wavelength": 0.665,
+              "full_width_half_max": 0.038
+            }
+          ],
+          "gsd": 10,
+          "proj:shape": [
+            2387,
+            1760
+          ],
+          "proj:transform": [
+            10.0,
+            0.0,
+            600000.0,
+            0.0,
+            -10.0,
+            5353080.0
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint16",
+              "spatial_resolution": 10,
+              "scale": 0.0001,
+              "offset": -0.1
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "green": {
+          "href": "S2B_T33UXP_20260218T100524_L2A/green.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "Green - 10m",
+          "eo:bands": [
+            {
+              "name": "B03",
+              "common_name": "green",
+              "center_wavelength": 0.56,
+              "full_width_half_max": 0.045
+            }
+          ],
+          "gsd": 10,
+          "proj:shape": [
+            2387,
+            1760
+          ],
+          "proj:transform": [
+            10.0,
+            0.0,
+            600000.0,
+            0.0,
+            -10.0,
+            5353080.0
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint16",
+              "spatial_resolution": 10,
+              "scale": 0.0001,
+              "offset": -0.1
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "blue": {
+          "href": "S2B_T33UXP_20260218T100524_L2A/blue.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "Blue - 10m",
+          "eo:bands": [
+            {
+              "name": "B02",
+              "common_name": "blue",
+              "center_wavelength": 0.49,
+              "full_width_half_max": 0.098
+            }
+          ],
+          "gsd": 10,
+          "proj:shape": [
+            2387,
+            1760
+          ],
+          "proj:transform": [
+            10.0,
+            0.0,
+            600000.0,
+            0.0,
+            -10.0,
+            5353080.0
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint16",
+              "spatial_resolution": 10,
+              "scale": 0.0001,
+              "offset": -0.1
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "nir": {
+          "href": "S2B_T33UXP_20260218T100524_L2A/nir.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "NIR 1 - 10m",
+          "eo:bands": [
+            {
+              "name": "B08",
+              "common_name": "nir",
+              "center_wavelength": 0.842,
+              "full_width_half_max": 0.145
+            }
+          ],
+          "gsd": 10,
+          "proj:shape": [
+            2387,
+            1760
+          ],
+          "proj:transform": [
+            10.0,
+            0.0,
+            600000.0,
+            0.0,
+            -10.0,
+            5353080.0
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint16",
+              "spatial_resolution": 10,
+              "scale": 0.0001,
+              "offset": -0.1
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "cloud": {
+          "href": "S2B_T33UXP_20260218T100524_L2A/cloud.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "Cloud Probabilities",
+          "gsd": 20,
+          "proj:shape": [
+            1194,
+            880
+          ],
+          "proj:transform": [
+            20.0,
+            0.0,
+            600000.0,
+            0.0,
+            -20.0,
+            5353080.0
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint8",
+              "spatial_resolution": 20
+            }
+          ],
+          "roles": [
+            "data",
+            "cloud"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "snow": {
+          "href": "S2B_T33UXP_20260218T100524_L2A/snow.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "Snow Probabilities",
+          "proj:shape": [
+            1194,
+            880
+          ],
+          "proj:transform": [
+            20.0,
+            0.0,
+            600000.0,
+            0.0,
+            -20.0,
+            5353080.0
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint8",
+              "spatial_resolution": 20
+            }
+          ],
+          "roles": [
+            "data",
+            "snow-ice"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "overview": {
+          "href": "S2B_T33UXP_20260218T100524_L2A/overview.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "True color image",
+          "eo:bands": [
+            {
+              "name": "B04",
+              "common_name": "red",
+              "center_wavelength": 0.665,
+              "full_width_half_max": 0.038
+            },
+            {
+              "name": "B03",
+              "common_name": "green",
+              "center_wavelength": 0.56,
+              "full_width_half_max": 0.045
+            },
+            {
+              "name": "B02",
+              "common_name": "blue",
+              "center_wavelength": 0.49,
+              "full_width_half_max": 0.098
+            }
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint8",
+              "spatial_resolution": 10
+            },
+            {
+              "nodata": 0,
+              "data_type": "uint8",
+              "spatial_resolution": 10
+            },
+            {
+              "nodata": 0,
+              "data_type": "uint8",
+              "spatial_resolution": 10
+            }
+          ],
+          "gsd": 10,
+          "proj:shape": [
+            2387,
+            1760
+          ],
+          "proj:transform": [
+            10.0,
+            0.0,
+            600000.0,
+            0.0,
+            -10.0,
+            5353080.0
+          ],
+          "roles": [
+            "visual"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "rgb": {
+          "href": "S2B_T33UXP_20260218T100524_L2A/rgb.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "Vienna RGB composite",
+          "roles": [
+            "visual"
+          ],
+          "proj:shape": [
+            2387,
+            1760
+          ],
+          "proj:transform": [
+            10.0,
+            0.0,
+            600000.0,
+            0.0,
+            -10.0,
+            5353080.0
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "granule_metadata": {
+          "href": "S2B_T33UXP_20260218T100524_L2A/granule_metadata.xml",
+          "type": "application/xml",
+          "roles": [
+            "metadata"
+          ]
+        },
+        "tileinfo_metadata": {
+          "href": "S2B_T33UXP_20260218T100524_L2A/tileinfo_metadata.json",
+          "type": "application/json",
+          "roles": [
+            "metadata"
+          ]
+        },
+        "product_metadata": {
+          "href": "S2B_T33UXP_20260218T100524_L2A/product_metadata.xml",
+          "type": "application/xml",
+          "roles": [
+            "metadata"
+          ]
+        },
+        "vienna_boundary": {
+          "href": "vienna-boundary.geojson",
+          "type": "application/geo+json",
+          "title": "Vienna administrative boundary",
+          "description": "City of Vienna Open Government Data, CC BY 4.0",
+          "roles": [
+            "metadata"
+          ]
+        }
+      }
+    },
+    {
+      "id": "S2B_T33UXP_20260519T100022_L2A",
+      "datetime": "2026-05-19T10:07:11.493000Z",
+      "bbox": [
+        16.34339055064835,
+        48.10529168459065,
+        16.586359695887285,
+        48.32299359792704
+      ],
+      "cloudCover": 11.111718,
+      "assets": {
+        "red": {
+          "href": "S2B_T33UXP_20260519T100022_L2A/red.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "Red - 10m",
+          "eo:bands": [
+            {
+              "name": "B04",
+              "common_name": "red",
+              "center_wavelength": 0.665,
+              "full_width_half_max": 0.038
+            }
+          ],
+          "gsd": 10,
+          "proj:shape": [
+            2387,
+            1760
+          ],
+          "proj:transform": [
+            10.0,
+            0.0,
+            600000.0,
+            0.0,
+            -10.0,
+            5353080.0
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint16",
+              "spatial_resolution": 10,
+              "scale": 0.0001,
+              "offset": -0.1
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "green": {
+          "href": "S2B_T33UXP_20260519T100022_L2A/green.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "Green - 10m",
+          "eo:bands": [
+            {
+              "name": "B03",
+              "common_name": "green",
+              "center_wavelength": 0.56,
+              "full_width_half_max": 0.045
+            }
+          ],
+          "gsd": 10,
+          "proj:shape": [
+            2387,
+            1760
+          ],
+          "proj:transform": [
+            10.0,
+            0.0,
+            600000.0,
+            0.0,
+            -10.0,
+            5353080.0
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint16",
+              "spatial_resolution": 10,
+              "scale": 0.0001,
+              "offset": -0.1
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "blue": {
+          "href": "S2B_T33UXP_20260519T100022_L2A/blue.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "Blue - 10m",
+          "eo:bands": [
+            {
+              "name": "B02",
+              "common_name": "blue",
+              "center_wavelength": 0.49,
+              "full_width_half_max": 0.098
+            }
+          ],
+          "gsd": 10,
+          "proj:shape": [
+            2387,
+            1760
+          ],
+          "proj:transform": [
+            10.0,
+            0.0,
+            600000.0,
+            0.0,
+            -10.0,
+            5353080.0
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint16",
+              "spatial_resolution": 10,
+              "scale": 0.0001,
+              "offset": -0.1
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "nir": {
+          "href": "S2B_T33UXP_20260519T100022_L2A/nir.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "NIR 1 - 10m",
+          "eo:bands": [
+            {
+              "name": "B08",
+              "common_name": "nir",
+              "center_wavelength": 0.842,
+              "full_width_half_max": 0.145
+            }
+          ],
+          "gsd": 10,
+          "proj:shape": [
+            2387,
+            1760
+          ],
+          "proj:transform": [
+            10.0,
+            0.0,
+            600000.0,
+            0.0,
+            -10.0,
+            5353080.0
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint16",
+              "spatial_resolution": 10,
+              "scale": 0.0001,
+              "offset": -0.1
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "cloud": {
+          "href": "S2B_T33UXP_20260519T100022_L2A/cloud.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "Cloud Probabilities",
+          "gsd": 20,
+          "proj:shape": [
+            1194,
+            880
+          ],
+          "proj:transform": [
+            20.0,
+            0.0,
+            600000.0,
+            0.0,
+            -20.0,
+            5353080.0
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint8",
+              "spatial_resolution": 20
+            }
+          ],
+          "roles": [
+            "data",
+            "cloud"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "snow": {
+          "href": "S2B_T33UXP_20260519T100022_L2A/snow.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "Snow Probabilities",
+          "proj:shape": [
+            1194,
+            880
+          ],
+          "proj:transform": [
+            20.0,
+            0.0,
+            600000.0,
+            0.0,
+            -20.0,
+            5353080.0
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint8",
+              "spatial_resolution": 20
+            }
+          ],
+          "roles": [
+            "data",
+            "snow-ice"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "overview": {
+          "href": "S2B_T33UXP_20260519T100022_L2A/overview.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "True color image",
+          "eo:bands": [
+            {
+              "name": "B04",
+              "common_name": "red",
+              "center_wavelength": 0.665,
+              "full_width_half_max": 0.038
+            },
+            {
+              "name": "B03",
+              "common_name": "green",
+              "center_wavelength": 0.56,
+              "full_width_half_max": 0.045
+            },
+            {
+              "name": "B02",
+              "common_name": "blue",
+              "center_wavelength": 0.49,
+              "full_width_half_max": 0.098
+            }
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint8",
+              "spatial_resolution": 10
+            },
+            {
+              "nodata": 0,
+              "data_type": "uint8",
+              "spatial_resolution": 10
+            },
+            {
+              "nodata": 0,
+              "data_type": "uint8",
+              "spatial_resolution": 10
+            }
+          ],
+          "gsd": 10,
+          "proj:shape": [
+            2387,
+            1760
+          ],
+          "proj:transform": [
+            10.0,
+            0.0,
+            600000.0,
+            0.0,
+            -10.0,
+            5353080.0
+          ],
+          "roles": [
+            "visual"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "rgb": {
+          "href": "S2B_T33UXP_20260519T100022_L2A/rgb.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "Vienna RGB composite",
+          "roles": [
+            "visual"
+          ],
+          "proj:shape": [
+            2387,
+            1760
+          ],
+          "proj:transform": [
+            10.0,
+            0.0,
+            600000.0,
+            0.0,
+            -10.0,
+            5353080.0
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "granule_metadata": {
+          "href": "S2B_T33UXP_20260519T100022_L2A/granule_metadata.xml",
+          "type": "application/xml",
+          "roles": [
+            "metadata"
+          ]
+        },
+        "tileinfo_metadata": {
+          "href": "S2B_T33UXP_20260519T100022_L2A/tileinfo_metadata.json",
+          "type": "application/json",
+          "roles": [
+            "metadata"
+          ]
+        },
+        "product_metadata": {
+          "href": "S2B_T33UXP_20260519T100022_L2A/product_metadata.xml",
+          "type": "application/xml",
+          "roles": [
+            "metadata"
+          ]
+        },
+        "vienna_boundary": {
+          "href": "vienna-boundary.geojson",
+          "type": "application/geo+json",
+          "title": "Vienna administrative boundary",
+          "description": "City of Vienna Open Government Data, CC BY 4.0",
+          "roles": [
+            "metadata"
+          ]
+        }
+      }
+    },
+    {
+      "id": "S2B_T33UWP_20260814T095452_L2A",
+      "datetime": "2026-08-14T09:57:19.897000Z",
+      "bbox": [
+        16.17510305462538,
+        48.10668751736761,
+        16.480910099625905,
+        48.32485172090121
+      ],
+      "cloudCover": 0.001907,
+      "assets": {
+        "red": {
+          "href": "S2B_T33UWP_20260814T095452_L2A/red.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "Red - 10m",
+          "eo:bands": [
+            {
+              "name": "B04",
+              "common_name": "red",
+              "center_wavelength": 0.665,
+              "full_width_half_max": 0.038
+            }
+          ],
+          "gsd": 10,
+          "proj:shape": [
+            2387,
+            2231
+          ],
+          "proj:transform": [
+            10.0,
+            0.0,
+            587470.0,
+            0.0,
+            -10.0,
+            5353080.0
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint16",
+              "spatial_resolution": 10,
+              "scale": 0.0001,
+              "offset": -0.1
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "green": {
+          "href": "S2B_T33UWP_20260814T095452_L2A/green.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "Green - 10m",
+          "eo:bands": [
+            {
+              "name": "B03",
+              "common_name": "green",
+              "center_wavelength": 0.56,
+              "full_width_half_max": 0.045
+            }
+          ],
+          "gsd": 10,
+          "proj:shape": [
+            2387,
+            2231
+          ],
+          "proj:transform": [
+            10.0,
+            0.0,
+            587470.0,
+            0.0,
+            -10.0,
+            5353080.0
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint16",
+              "spatial_resolution": 10,
+              "scale": 0.0001,
+              "offset": -0.1
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "blue": {
+          "href": "S2B_T33UWP_20260814T095452_L2A/blue.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "Blue - 10m",
+          "eo:bands": [
+            {
+              "name": "B02",
+              "common_name": "blue",
+              "center_wavelength": 0.49,
+              "full_width_half_max": 0.098
+            }
+          ],
+          "gsd": 10,
+          "proj:shape": [
+            2387,
+            2231
+          ],
+          "proj:transform": [
+            10.0,
+            0.0,
+            587470.0,
+            0.0,
+            -10.0,
+            5353080.0
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint16",
+              "spatial_resolution": 10,
+              "scale": 0.0001,
+              "offset": -0.1
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "nir": {
+          "href": "S2B_T33UWP_20260814T095452_L2A/nir.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "NIR 1 - 10m",
+          "eo:bands": [
+            {
+              "name": "B08",
+              "common_name": "nir",
+              "center_wavelength": 0.842,
+              "full_width_half_max": 0.145
+            }
+          ],
+          "gsd": 10,
+          "proj:shape": [
+            2387,
+            2231
+          ],
+          "proj:transform": [
+            10.0,
+            0.0,
+            587470.0,
+            0.0,
+            -10.0,
+            5353080.0
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint16",
+              "spatial_resolution": 10,
+              "scale": 0.0001,
+              "offset": -0.1
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "cloud": {
+          "href": "S2B_T33UWP_20260814T095452_L2A/cloud.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "Cloud Probabilities",
+          "gsd": 20,
+          "proj:shape": [
+            1194,
+            1116
+          ],
+          "proj:transform": [
+            20.0,
+            0.0,
+            587460.0,
+            0.0,
+            -20.0,
+            5353080.0
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint8",
+              "spatial_resolution": 20
+            }
+          ],
+          "roles": [
+            "data",
+            "cloud"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "snow": {
+          "href": "S2B_T33UWP_20260814T095452_L2A/snow.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "Snow Probabilities",
+          "proj:shape": [
+            1194,
+            1116
+          ],
+          "proj:transform": [
+            20.0,
+            0.0,
+            587460.0,
+            0.0,
+            -20.0,
+            5353080.0
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint8",
+              "spatial_resolution": 20
+            }
+          ],
+          "roles": [
+            "data",
+            "snow-ice"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "overview": {
+          "href": "S2B_T33UWP_20260814T095452_L2A/overview.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "True color image",
+          "eo:bands": [
+            {
+              "name": "B04",
+              "common_name": "red",
+              "center_wavelength": 0.665,
+              "full_width_half_max": 0.038
+            },
+            {
+              "name": "B03",
+              "common_name": "green",
+              "center_wavelength": 0.56,
+              "full_width_half_max": 0.045
+            },
+            {
+              "name": "B02",
+              "common_name": "blue",
+              "center_wavelength": 0.49,
+              "full_width_half_max": 0.098
+            }
+          ],
+          "raster:bands": [
+            {
+              "nodata": 0,
+              "data_type": "uint8",
+              "spatial_resolution": 10
+            },
+            {
+              "nodata": 0,
+              "data_type": "uint8",
+              "spatial_resolution": 10
+            },
+            {
+              "nodata": 0,
+              "data_type": "uint8",
+              "spatial_resolution": 10
+            }
+          ],
+          "gsd": 10,
+          "proj:shape": [
+            2387,
+            2231
+          ],
+          "proj:transform": [
+            10.0,
+            0.0,
+            587470.0,
+            0.0,
+            -10.0,
+            5353080.0
+          ],
+          "roles": [
+            "visual"
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "rgb": {
+          "href": "S2B_T33UWP_20260814T095452_L2A/rgb.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "title": "Vienna RGB composite",
+          "roles": [
+            "visual"
+          ],
+          "proj:shape": [
+            2387,
+            2231
+          ],
+          "proj:transform": [
+            10.0,
+            0.0,
+            587470.0,
+            0.0,
+            -10.0,
+            5353080.0
+          ],
+          "proj:code": "EPSG:32633"
+        },
+        "granule_metadata": {
+          "href": "S2B_T33UWP_20260814T095452_L2A/granule_metadata.xml",
+          "type": "application/xml",
+          "roles": [
+            "metadata"
+          ]
+        },
+        "tileinfo_metadata": {
+          "href": "S2B_T33UWP_20260814T095452_L2A/tileinfo_metadata.json",
+          "type": "application/json",
+          "roles": [
+            "metadata"
+          ]
+        },
+        "product_metadata": {
+          "href": "S2B_T33UWP_20260814T095452_L2A/product_metadata.xml",
+          "type": "application/xml",
+          "roles": [
+            "metadata"
+          ]
+        },
+        "vienna_boundary": {
+          "href": "vienna-boundary.geojson",
+          "type": "application/geo+json",
+          "title": "Vienna administrative boundary",
+          "description": "City of Vienna Open Government Data, CC BY 4.0",
+          "roles": [
+            "metadata"
+          ]
+        }
+      }
+    }
+  ],
+  "license": "proprietary",
+  "licenseLink": "https://sentinel.esa.int/documents/247904/690755/Sentinel_Data_Legal_Notice"
+}

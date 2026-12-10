@@ -22,9 +22,10 @@ selected assigned roles.
 Device and standard flows inherit the realm's access-token lifespan. Device
 login requests offline access, so the helper can refresh these short-lived
 tokens for up to 30 days, subject to the realm's offline-session limits.
-Exchanged access tokens inherit the same realm lifespan and have no refresh
-token in the current setup. Options for longer delegated access are discussed
-in [ADR-004](0004-token-lifetime-for-delegated-access.md).
+Exchanged access tokens have no refresh token in the current setup. From
+Keycloak 26.8.2, their lifetime is also limited by the source token unless the
+requesting client permits a later expiry. Options for longer delegated access
+are discussed in [ADR-004](0004-token-lifetime-for-delegated-access.md).
 
 A broad client-role mapper can emit user-held roles that the request did not
 select, even with Full Scope Allowed off. The provider must select the roles

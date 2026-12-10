@@ -100,7 +100,7 @@ def main():
             return error if failed else complete
 
         try:
-            wait(finished, "Valkey backup Job completion")
+            wait(finished, "Valkey backup Job " + job["metadata"]["name"])
         except Exception:
             print(kube("describe", resource), flush=True)
             print(kube("logs", resource), flush=True)

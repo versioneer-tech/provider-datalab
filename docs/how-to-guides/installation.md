@@ -4,6 +4,9 @@ Run these commands from a repository checkout with access to the target
 cluster. For a shared installation, manage manifests and Secrets through your
 platform's GitOps and Secret tools.
 
+Select the host kubeconfig and context for both kubectl and Helm. These
+commands need permission to install cluster resources and create namespaces.
+
 ## Prerequisites
 
 The cluster needs Crossplane and Keycloak. The CNI must enforce Kubernetes
@@ -117,15 +120,32 @@ in this order:
 | `00-mrap.yaml` | Activate the managed resource kinds used by the composition. |
 | `01-deploymentRuntimeConfigs.yaml` | Set Pod security and function message limits. |
 | `02-providers.yaml` | Install the Kubernetes and Keycloak providers. |
-| `03-providerConfigs.yaml` | Configure those providers in the claim namespace. |
 | `functions.yaml` | Install the composition functions. |
 | `rbac.yaml` | Grant provider access, admission policy management, and source Secret reads. |
+| `03-providerConfigs.yaml` | Configure those providers in the claim namespace. |
 
-Apply `03-providerConfigs.yaml` with `kubectl apply -n workspace -f ...`.
-Create its referenced Keycloak credential Secret in that namespace through
-your platform's Secret tools. The Keycloak account needs permission to manage
-clients, client scopes, service-account roles, groups, memberships, role
+Install the packages and RBAC, then wait for the package APIs and runtimes:
+
+```bash
+kubectl apply -f dependencies/00-mrap.yaml
+kubectl apply -f dependencies/01-deploymentRuntimeConfigs.yaml
+kubectl apply -f dependencies/02-providers.yaml
+kubectl apply -f dependencies/functions.yaml
+kubectl apply -f dependencies/rbac.yaml
+kubectl wait --for=condition=Healthy --timeout=10m -f dependencies/02-providers.yaml
+kubectl wait --for=condition=Healthy --timeout=10m -f dependencies/functions.yaml
+```
+
+Create the Keycloak credential Secret referenced by `03-providerConfigs.yaml`
+in `workspace` through your platform's Secret tools. The Keycloak account needs
+permission to manage clients, client scopes, service-account roles, groups, memberships, role
 mappings, and client policies in the target realm.
+
+Then configure both providers in the claim namespace:
+
+```bash
+kubectl apply -n workspace -f dependencies/03-providerConfigs.yaml
+```
 
 Use Keycloak 26.8.1 or later. Configure identity scopes, client policies, and
 browser sign-in as described in [Authentication](authentication.md).
@@ -239,6 +259,12 @@ data:
 ```
 
 Replace the network ranges, endpoints, and DNS names before applying it.
+Save the resource as `datalab-environment.yaml`, then apply it:
+
+```bash
+kubectl apply -f datalab-environment.yaml
+```
+
 Configure the [identity prerequisites](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#identity-prerequisites)
 before users access the services.
 
@@ -546,7 +572,7 @@ kubectl get datalabs -n workspace
 kubectl describe datalab s-joe -n workspace
 ```
 
-See [Use a Datalab](usage_concepts.md) for volume, managed services, and sharing.
+See [Managed services](usage_concepts.md) for volumes, databases, and sharing.
 
 ## 7. Check the installation
 

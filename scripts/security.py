@@ -26,7 +26,12 @@ DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 IMAGE = re.compile(r"(?:[a-z0-9.-]+(?::[0-9]+)?/)*[a-zA-Z0-9_.-]+:[a-zA-Z0-9_.-]+(?:@sha256:[0-9a-f]{64})?")
 REPOSITORY = "ghcr.io/versioneer-tech/provider-datalab"
 LOCKFILES = ("scripts/requirements.txt", "docs/requirements.txt", "tools/requirements.txt")
-TEST_LOCKFILES = ("tests/s3/requirements.txt", "tests/vcluster/requirements.txt", "tests/vcluster/tooling/requirements.txt")
+TEST_LOCKFILES = {
+    "tests/s3/requirements.txt": "test",
+    "tests/raster/requirements.txt": "browser",
+    "tests/vcluster/requirements.txt": "catalog",
+    "tests/vcluster/tooling/requirements.txt": "catalog-build",
+}
 VULNERABILITY_EXCEPTIONS = ROOT / "scripts/vulnerability-exceptions.json"
 
 
@@ -323,7 +328,7 @@ def verify(candidate, reports=None, version=None, commit=None, allow_dirty=False
 
 def load_vulnerability_exceptions(path=None):
     policy = json.loads((path or VULNERABILITY_EXCEPTIONS).read_text())
-    if not isinstance(policy, dict) or policy.get("schema") != 3 or not isinstance(policy.get("exceptions"), list):
+    if not isinstance(policy, dict) or policy.get("schema") != 4 or not isinstance(policy.get("exceptions"), list):
         raise ValueError("Invalid vulnerability exception policy")
     fields = ("owner", "reason", "mitigation", "tracking", "accepted_on", "expires_on")
     if any(not isinstance(policy.get(key), str) or not policy[key].strip() for key in fields):
@@ -338,7 +343,20 @@ def load_vulnerability_exceptions(path=None):
             raise ValueError("Vulnerability exceptions require an immutable image")
         if reference in exceptions:
             raise ValueError("Duplicate vulnerability exception")
-        exceptions[reference] = {"image": reference, **{key: policy[key] for key in fields}}
+        review = {key: entry.get(key, policy[key]) for key in fields}
+        if any(not isinstance(value, str) or not value.strip() for value in review.values()):
+            raise ValueError("Incomplete vulnerability exception assessment")
+        if not start <= date.fromisoformat(review["accepted_on"]) < date.fromisoformat(review["expires_on"]) <= end:
+            raise ValueError("Image exception must stay within the policy review period")
+        exception = {"image": reference, **review}
+        if "cves" in entry:
+            cves = entry["cves"]
+            if (not isinstance(cves, list) or not cves or
+                    any(not isinstance(cve, str) or not re.fullmatch(r"CVE-[0-9]{4}-[0-9]{4,}", cve) for cve in cves) or
+                    len(set(cves)) != len(cves)):
+                raise ValueError("Image exception needs a non-empty list of unique CVE identifiers")
+            exception["cves"] = cves
+        exceptions[reference] = exception
     return exceptions
 
 
@@ -347,6 +365,8 @@ def apply_vulnerability_exceptions(assessment, reference, exceptions, today=None
     result = {**assessment, "blocking": [], "accepted": [], "expired_exceptions": []}
     for finding in assessment["blocking"]:
         entry = exceptions.get(reference)
+        if entry and "cves" in entry and finding.get("VulnerabilityID") not in entry["cves"]:
+            entry = None
         if entry and date.fromisoformat(entry["accepted_on"]) <= today < date.fromisoformat(entry["expires_on"]):
             result["accepted"].append({**finding, "exception": entry})
         else:

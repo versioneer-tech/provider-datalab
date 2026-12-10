@@ -9,6 +9,16 @@ references serve these flows.
 The operator must configure the
 [identity prerequisites](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#identity-prerequisites).
 
+Choose the flow for your task:
+
+| Task | Instructions |
+| --- | --- |
+| Sign in to the Data browser | Open the published Data address and follow its sign-in page. |
+| Use kubectl as yourself | [Virtual cluster device login](vcluster.md#human-access) |
+| Give another caller a limited user token | [User-token exchange](#user-token-exchange), then [delegated access](vcluster.md#delegated-access) |
+| Connect an automated workload | [Machine access](vcluster.md#machine-access) |
+| Read an S3 export | [S3 client access](s3-access.md) |
+
 ## Groups and roles
 
 Users in `spec.users` must exist in the configured realm. The first user and
@@ -108,8 +118,9 @@ Keycloak sets these lifetimes; the helper uses the issued expiry values.
 
 The device helper can refresh tokens for up to 30 days, subject to realm
 limits. See [human login lifetime](vcluster.md#human-login-lifetime) for cache
-and revocation details. Exchanged tokens have no refresh token; longer
-delegated access is discussed in
+and revocation details. Exchanged tokens have no refresh token. From Keycloak
+26.8.2, their expiry is also capped at the source token's expiry unless the
+requesting client permits a longer lifetime. See
 [ADR-004](../architecture/0004-token-lifetime-for-delegated-access.md).
 
 ## User-token exchange
@@ -155,9 +166,10 @@ This applies to both members and administrators selecting the profile. The
 result must omit `ws_access`, `ws_admin`, built-in cluster-admin, unrequested
 profiles, and roles for other Datalabs. Identity claims can remain.
 
-To use tokens issued by the Datalab client with another service, add its client ID to
-`EnvironmentConfig.data.iam.extraAudiences`. For example, for
-[EOEPCA Workspace API](https://github.com/EOEPCA/rm-workspace-api/):
+To use tokens issued by the Datalab client with another service, add that service's
+required audience to `EnvironmentConfig.data.iam.extraAudiences`. For
+[workspace-r](https://github.com/versioneer-tech/workspace-r/), use its configured
+`AUTH_AUDIENCE`, which defaults to `workspace-api`:
 
 ```yaml
 iam:
@@ -165,16 +177,19 @@ iam:
   - workspace-api
 ```
 
-An exchange request can then include both `audience=s-joe` and
-`audience=workspace-api` to retain those two recipients. Removing the setting
-removes its managed audience mapper. For tokens issued by a separate login
-client, configure the Datalab audience on that client.
+To use the exchanged token with both the Datalab and workspace-r, retain both
+audiences.
+If the exchange request filters audiences, include both `audience=s-joe` and
+`audience=workspace-api`. Use the configured API audience if it differs from
+the default. Removing the setting removes its managed audience mapper. For
+tokens issued by a separate login client, configure the Datalab audience on
+that client.
 
 Keycloak checks the user's role grants before applying an optional profile
 scope. A user without the role can receive a successful response with that
 scope and role omitted. Consumers must reject a result missing a requested
 role. See
-[Keycloak scope permissions](https://www.keycloak.org/docs/latest/server_admin/index.html#_client_scopes_permissions).
+[Keycloak scope permissions](https://www.keycloak.org/docs/latest/server_admin/index.html#client-scopes-permissions).
 
 Reconciliation removes a deleted or renamed profile's optional association,
 role scope mapping, Client Scope, and managed group grants. Instance deletion

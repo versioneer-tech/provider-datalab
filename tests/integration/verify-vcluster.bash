@@ -539,8 +539,10 @@ main() {
       --context "${KUBECTL_CONTEXT}" --datalab verify-vcluster --capture "${work_directory}/lab-records.json"
     kube delete datalabs.versioneer.at/verify-vcluster --namespace workspace --wait=false
     kube wait datalabs.versioneer.at/verify-vcluster --namespace workspace --for=delete --timeout=10m
-    # Namespace cleanup can retry after half of PostgreSQL's 1800-second shutdown grace.
-    kube wait "namespace/${VCLUSTER_NAMESPACE}" --for=delete --timeout=20m
+    # Service and recovery checks are complete; the remaining data is disposable.
+    kube delete pods --namespace "${VCLUSTER_NAMESPACE}" --selector cnpg.io/cluster \
+      --ignore-not-found --grace-period=30 --wait=false
+    kube wait "namespace/${VCLUSTER_NAMESPACE}" --for=delete --timeout=5m
     python3 "${INTEGRATION_DIR}/wait-for-cleanup.py" --kubeconfig "${PROVIDER_DATALAB_KUBECONFIG}" \
       --context "${KUBECTL_CONTEXT}" --datalab verify-vcluster --records "${work_directory}/lab-records.json"
     python3 "${INTEGRATION_DIR}/wait-for-cleanup.py" --kubeconfig "${PROVIDER_DATALAB_KUBECONFIG}" \

@@ -1,35 +1,22 @@
-# Use a Datalab
+# Managed services
 
 A `Datalab` resource defines the users, persistent volumes, and services for a team.
 The operator supplies the shared storage, identity, and network settings.
-Complete [installation](installation.md) before applying these examples.
 
-## Create a workspace
+In addition to a [virtual cluster](vcluster.md), you can request:
 
-Ask the operator for your claim namespace and confirm that the named users
-and their storage Secrets exist. Save this as `team-lab.yaml`, with your own
-namespace and usernames:
+- [PostgreSQL](#postgresql) databases.
+- [Valkey](#valkey) for key-value storage and caching.
+- [Persistent volumes](volumes.md) for application data.
+- [Data and sharing](#data-and-sharing) through a file browser.
+- [An OCI registry](#oci-registry) for container images.
 
-```yaml
-apiVersion: versioneer.at/v1
-kind: Datalab
-metadata:
-  name: team-lab
-  namespace: workspace
-spec:
-  users: [joe]
-```
+The platform automatically backs up PostgreSQL, Valkey, and named volumes
+when you set `backups: true` on each entry. See [Backups](#backups) for the
+schedule, retention, and recovery limits.
 
-Apply it and check readiness:
-
-```bash
-kubectl apply -f team-lab.yaml
-kubectl get datalab team-lab -n workspace
-```
-
-`Ready=True` means the requested resources are ready. If it stays false, use
-[Check provisioning](#check-provisioning). Add stores, volumes, or virtual
-clusters using the examples below.
+[Create a workspace](create-workspace.md) first. Merge the `spec` blocks below
+into its manifest and apply it again. Keep the entries for existing services.
 
 ## Volumes
 
@@ -68,12 +55,17 @@ spec:
       backups: true
 ```
 
-This creates the `pg0` cluster with `dev` and `prod` databases. The PostgreSQL
+This creates the `postgres-pg0` cluster with `dev` and `prod` databases. The PostgreSQL
 operator manages the database Pods, credentials, and configured backups.
 Stopping an application does not stop the database.
-The `<datalab>-postgres-pg0` connection Secret supplies `host`, `port`,
-`user`, `password`, and `dev_url` or `prod_url`. When the platform enables an
-external TLSRoute, it also supplies `dev_url_external` and `prod_url_external`.
+Find the ready `postgres` connection named `pg0` in `status.connections`.
+Its referenced Secret supplies `host`, `port`, `user`, `password`, `dbname`,
+`uri`, and JSON `names`. Select `dev` or `prod` explicitly in your client;
+`dbname` and `uri` can select the administrative `postgres` database.
+
+The additional `<datalab>-postgres-pg0` Secret in the claim namespace supplies
+`dev_url` and `prod_url`. When the platform enables an external TLSRoute,
+it also supplies `dev_url_external` and `prod_url_external`.
 External connections require a client that supports direct TLS with SNI.
 
 ### Connect from a workload
@@ -116,10 +108,12 @@ writes at that limit. This leaves memory for persistence work. The AOF log is
 flushed every second. A crash can lose recent writes that have not reached durable storage.
 The data PVC is managed separately from the StatefulSet. Increase `storage`
 when its StorageClass supports volume expansion. Shrinking a PVC is not supported.
-Valkey needs no separate database operator. Read `url` from `<datalab>-valkey-cache`;
+Valkey needs no separate database operator. Read `url` from
+`<datalab>-valkey-cache` in the claim namespace;
 its `redis://` scheme works with Redis-compatible clients.
-The connection Secrets contain host and credential fields, a JSON `names`
-array and, for Valkey, a JSON `prefixes` map.
+The `valkey` connection named `cache` in `status.connections` references a
+Secret with `user`, `password`, JSON `names`, and JSON `prefixes`. For its
+host, port, and URL, use the additional Secret above.
 
 Clients must reload connection values after credentials change. See
 [connections and Secret bindings](connections.md) for discovery and selected
@@ -211,10 +205,11 @@ the link can browse and download those files without signing in.
 
 ## OCI registry
 
-The shared registry is available at `https://s-jane.lab.acme.com/v2/` for
-Datalab `s-jane`. Use the `registry` connection named `primary` in
-`status.connections` to find its Secret. Enter that Secret's `user` and
-`password` at the Docker login prompt:
+Ask the operator to enable the registry and its public route. For Datalab
+`s-jane` with domain `lab.acme.com`, its address is
+`https://s-jane.lab.acme.com/v2/`. Use the ready `registry` connection named
+`primary` in `status.connections` to find its endpoint and Secret. Enter that
+Secret's `user` and `password` at the Docker login prompt:
 
 ```bash
 docker login s-jane.lab.acme.com
@@ -222,6 +217,8 @@ docker tag example:latest s-jane.lab.acme.com/team/example:latest
 docker push s-jane.lab.acme.com/team/example:latest
 ```
 
+Replace the hostname with your published endpoint and `example:latest` with
+an image that exists locally.
 Docker login and image references use the hostname without `/v2/`.
 Images use the Datalab's S3 bucket and remain in storage when the registry is disabled.
 The operator can disable the registry through the EnvironmentConfig.

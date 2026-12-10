@@ -96,7 +96,7 @@ def test_package_updates(source):
 
     results = []
     groups = tomllib.loads((source / "pyproject.toml").read_text())["dependency-groups"]
-    for lock, group in zip(SECURITY["TEST_LOCKFILES"], ("test", "catalog", "catalog-build")):
+    for lock, group in SECURITY["TEST_LOCKFILES"].items():
         versions = dict(re.findall(r"(?m)^([\w.-]+)==([^\s;]+)", (source / lock).read_text()))
         for line in groups[group]:
             requirement = Requirement(line)

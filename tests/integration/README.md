@@ -84,6 +84,10 @@ a different class from workload and snapshot-test PVCs.
 
 ## Run profiles
 
+The full Kind command runs the [S3 access examples](../README.md#s3-access-examples)
+after the eight service profiles. Other targets skip them. Vienna imagery
+requires a separate download; the Web Editor browser check runs separately.
+
 Run all profiles with one platform setup, or select one profile:
 
 ```bash
@@ -111,9 +115,9 @@ restart keeps the `emptyDir` test data; replacing its Pod discards it. This setu
 is for the dedicated test cluster.
 
 The runner reapplies the checked charts and image pins before the tests.
-
-Successful profiles remove their test resources. Failed profiles keep them for
-diagnosis. To keep successful resources, set the matching variable to `1`:
+Successful service profiles remove their test resources; failed profiles keep
+them for diagnosis. The S3 access demo retains its resources for inspection.
+To keep a successful service profile, set its variable to `1`:
 
 | Profile | Variable |
 | --- | --- |
@@ -144,8 +148,6 @@ providers, functions, and service containers must have readiness and liveness
 probes and become ready before their service checks run. Network
 and Data restore shared environment settings; S3 and vCluster set their own
 Gateway and identity settings.
-
-Probe checks cover Provider Datalab components.
 
 ## Network and service checks
 
@@ -180,25 +182,14 @@ ready after the first PVC mount. Each volume with `backups: true` gets a backup 
 runs Jobs from the generated CronJob. The default retention must leave exactly
 two ready snapshots.
 
-The profile checks:
+The checks recover files into a separate PVC, preserve unrelated recovery
+points, and verify retention after failed backups or PVC replacement. They
+also check backup permissions, published status, independent schedules, and
+recovery after source-volume removal. See [verify-volumes.py](verify-volumes.py)
+for the scenarios.
 
-- Actual file recovery after the source changes, and independent writes to the
-  restored PVC.
-- Two ready recovery points for the current PVC UID; unrelated snapshots remain.
-- Completed recovery points after a failed Job, and incomplete snapshot cleanup
-  before another successful backup.
-- Backup identity denial for PVC deletion, Secret reads, and snapshots in
-  another namespace.
-- The observed PVC reference and phase, ready-snapshot count, and last successful
-  time in Datalab status.
-- Disabling backups preserves the data PVC and completed snapshots.
-- Independent backup schedules for source and restored volumes; volume removal
-  removes its schedule and preserves the other volume.
-- Recovery from a snapshot after the source volume declaration and PVC are removed.
-
-These checks use the selected test cluster API because the resources being
-tested are host resources. They do not install resources through a separate
-physical host API when the selected target is a virtual cluster.
+These host resources use the selected test API. On a virtual target, the
+runner does not install them through the physical host API.
 
 ## Virtual cluster checks
 
@@ -227,9 +218,10 @@ Named-volume checks mount a Datalab host PVC through an explicit binding.
 Virtual claim replacement and binding removal must keep file contents, the host
 PVC UID, the backup schedule, and a ready snapshot. Host admission must preserve
 read-only mounts and other Pod volumes. Removing `vc0` with a running bound Pod
-must finish and keep the host volume and its backups. If the snapshot probe
-fails on an existing target, these named-volume checks are skipped. The profile
-still checks ordinary application PVCs, authentication, routing, and lifecycle.
+must finish and keep the host volume and its backups. When snapshot checks are
+unavailable, named-volume checks are skipped under the
+[capability rules](#select-a-cluster). The profile still checks ordinary
+application PVCs, authentication, routing, and lifecycle.
 
 Other checks cover OAuth2 discovery, source Secret deletion and recovery,
 and separate custom Secrets for users. STAC item search must still work
@@ -251,6 +243,6 @@ The runner reports durations and CPU requests. Use
 requests. Probe and backup execution timeouts start after scheduling.
 Failures report events and the resource budget.
 
-Integration builds a separate Composition artifact with a `1m` Python TTL default.
-Environment overrides and the separate environment and auto-ready TTLs still
-apply. See [build settings](../../templates/README.md).
+Integration uses a separate Composition with `1m` TTLs for Python, environment
+selection, and auto-ready. See [build settings](../../templates/README.md) for
+override precedence.

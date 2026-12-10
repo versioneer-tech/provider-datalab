@@ -1,5 +1,9 @@
 # Use volumes
 
+Start with an existing [workspace](create-workspace.md). Merge the volume
+settings below into its Datalab manifest and apply it through the host API.
+The examples use Datalab `s-joe`; replace it with your workspace name.
+
 Declare persistent volumes under `spec.volumes`. Each volume has a PVC and an optional CSI
 backup schedule in the Datalab host namespace. Virtual cluster removal does
 not remove these volumes.
@@ -31,6 +35,14 @@ For backups or recovery, the operator must configure [snapshot infrastructure](i
 To use the volume through a virtual API, add a binding as shown below.
 
 ## Check status
+
+Read `status.volumes` through the host API:
+
+```bash
+kubectl -n workspace get datalab s-joe -o yaml
+```
+
+For example:
 
 ```yaml
 status:
@@ -80,7 +92,8 @@ virtual cluster. The host needs Kubernetes 1.36 or later with
 [mutating admission support](vcluster.md#host-requirements).
 
 Save the [mount Pod example](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/vcluster/volume-pod.yaml)
-as `volume-pod.yaml`. Use the downloaded virtual kubeconfig:
+as `volume-pod.yaml`. Apply the updated Datalab and
+[download the virtual profile](vcluster.md#human-access) before running these commands:
 
 ```bash
 kubectl --kubeconfig ./s-joe-vc0.kubeconfig apply -f volume-pod.yaml

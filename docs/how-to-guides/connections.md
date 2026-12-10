@@ -3,6 +3,16 @@
 The provider publishes connection metadata in `status.connections`. Credentials
 remain in the referenced Secrets.
 
+First request the [managed service](usage_concepts.md) and, for a binding,
+the [virtual cluster](vcluster.md). Read the Datalab through the host API:
+
+```bash
+kubectl -n workspace get datalab team-lab -o yaml
+```
+
+In `status.connections`, find the required type and name, check `ready: true`,
+and read `secretRef`. Replace `team-lab` with your Datalab name.
+
 | Type | Name | Secret contents |
 | --- | --- | --- |
 | `s3` | `primary` | Storage source Secret; AWS keys and optional session token |
@@ -23,10 +33,14 @@ the source. S3 requires a current source Secret and a ready observer. Virtual
 profiles require ready runtime, routing, RBAC, and identity resources.
 Connection readiness does not confirm Secret delivery into a virtual cluster.
 
-The service examples use additional Secrets in the Datalab namespace:
+The service examples use additional Secrets in the claim namespace:
 `<datalab>-s3`, `<datalab>-postgres-<store>`, and
 `<datalab>-valkey-<store>`. They supply host, URI, and storage fields.
 For bindings, use the Secret reference in status.
+
+An S3 binding copies the input Secret's keys. If an application needs
+`AWS_ENDPOINT_URL` or `AWS_REGION` in that Secret, ask the operator to supply
+them there, or configure them separately from the connection metadata.
 
 When Data or the registry is enabled, `<datalab>-storage` supplies only storage
 credentials in the service namespace. Public Data and S3 proxies use a separate
@@ -57,11 +71,22 @@ spec:
           name: database-credentials
 ```
 
+Merge this block into the existing Datalab manifest and apply it through the
+host API. It creates database `analytics` and binds its credentials to `vc0`.
+
 The mapping uses the selected connection's `secretRef`. vCluster creates the
 target namespace and copies the whole Secret with its original data keys.
 It applies source updates and deletion to the copy. Only ready, unambiguous
 connections generate mappings; reconciliation removes mappings that are no
 longer ready. Check that the target Secret exists before starting the application.
+
+Use the [downloaded virtual profile](vcluster.md#download-a-profile) to check
+the target, with your own kubeconfig filename:
+
+```bash
+kubectl --kubeconfig ./team-lab-vc0.kubeconfig -n applications \
+  wait --for=create secret/database-credentials --timeout=5m
+```
 
 Applications must reload changed files or restart; environment variables do
 not update in a running process. Revoke the backend identity when access must end.
