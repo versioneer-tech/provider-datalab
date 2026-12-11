@@ -28,9 +28,7 @@ REPOSITORY = "ghcr.io/versioneer-tech/provider-datalab"
 LOCKFILES = ("scripts/requirements.txt", "docs/requirements.txt", "tools/requirements.txt")
 TEST_LOCKFILES = {
     "tests/s3/requirements.txt": "test",
-    "tests/raster/requirements.txt": "browser",
-    "tests/vcluster/requirements.txt": "catalog",
-    "tests/vcluster/tooling/requirements.txt": "catalog-build",
+    "tests/vcluster/requirements.txt": "vcluster",
 }
 VULNERABILITY_EXCEPTIONS = ROOT / "scripts/vulnerability-exceptions.json"
 

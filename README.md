@@ -20,9 +20,6 @@ Use the [documentation site](https://provider-datalab.versioneer.at/),
 [installation guide](docs/how-to-guides/installation.md), and
 [API reference](docs/reference-guides/api.md).
 
-For dataset access and the Web Editor example, see [S3 clients](docs/how-to-guides/s3-access.md).
-For a searchable catalog, see the [STAC example](docs/how-to-guides/vcluster.md#datalab-stac-catalog).
-
 <a id="get-started"></a>
 <a id="cluster-prerequisites"></a>
 
@@ -33,7 +30,7 @@ in your team's claim namespace:
 apiVersion: versioneer.at/v1
 kind: Datalab
 metadata:
-  name: team-lab
+  name: s-joe
   namespace: workspace
 spec:
   users: [joe]
@@ -135,9 +132,7 @@ in the [integration guide](tests/integration/README.md).
 On Kind, the full integration run also checks a Configuration package from the
 Crossplane offline cache. To check a saved candidate, add
 `--candidate <directory>/datalab.xpkg`. The runner verifies its digest,
-installation status, and installed Composition. The run also checks the
-[S3 access examples](tests/README.md#s3-access-examples). Vienna imagery needs
-a separate download; the browser check runs separately.
+installation status, and installed Composition.
 
 The full unit command checks test dependency updates and vulnerabilities before
 running fixtures. Reports stay under `build/test-dependencies/`. Review findings
@@ -150,20 +145,12 @@ See the test documentation for [focused unit and S3 checks](tests/README.md#focu
 [test coverage](tests/README.md#test-files). Focused checks do not replace the
 required full checks for a runtime change.
 
-### S3 access demo
-
-Follow the [local Kind walkthrough](tests/README.md#s3-access-examples) for
-static S3 clients and token access through the TiTiler-openEO Web Editor.
-The [S3 access guide](docs/how-to-guides/s3-access.md) explains the access rules.
-
 ### Maintain dependencies
 
 Declare Python dependencies in [pyproject.toml](pyproject.toml). The root
 [uv.lock](uv.lock) covers build tools, docs, and tests. The `docs`, `tools`, and
-`test` groups sync by default. The catalog and its build tools have separate
-exports for the container build, including its reviewed source-only dependency.
-Browser checks add the optional `browser` group; it has its own audit inventory
-and is excluded from the S3 client image.
+`test` groups sync by default. The virtual cluster HTTP probe has a separate
+export for its PostgreSQL client dependency.
 
 After an input change, refresh the lock and its hashed requirements exports:
 

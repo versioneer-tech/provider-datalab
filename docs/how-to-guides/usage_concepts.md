@@ -18,6 +18,16 @@ schedule, retention, and recovery limits.
 [Create a workspace](create-workspace.md) first. Merge the `spec` blocks below
 into its manifest and apply it again. Keep the entries for existing services.
 
+## Service namespace and storage
+
+The provider creates a namespace with the Datalab name. Data, the registry,
+managed stores, and virtual cluster control planes run there. Quotas and
+network policies come from EnvironmentConfig. A host ResourceQuota bounds the
+team's CPU, memory, and storage; one LimitRange supplies missing container
+requests and limits. These controls also apply to virtual cluster workloads.
+Connection Secrets are published in the Datalab claim namespace. Data and the
+registry use a separate storage-only Secret in the service namespace.
+
 ## Volumes
 
 Use `spec.volumes` for named PVCs with optional CSI snapshots in the Datalab
@@ -28,16 +38,6 @@ one virtual namespace. Applications use the virtual API to mount it. See
 
 Workloads can create their own PVCs through the virtual API. Arrange backups
 for those PVCs separately. Managed databases use the backup settings below.
-
-## Service namespace and storage
-
-The provider creates a namespace with the Datalab name. Data, the registry,
-managed stores, and virtual cluster control planes run there. Quotas and
-network policies come from EnvironmentConfig. A host ResourceQuota bounds the
-team's CPU, memory, and storage; one LimitRange supplies missing container
-requests and limits. These controls also apply to virtual cluster workloads.
-Connection Secrets are published in the Datalab claim namespace. Data and the
-registry use a separate storage-only Secret in the service namespace.
 
 ## PostgreSQL
 
@@ -194,10 +194,11 @@ IAM limits every request. For read-only access with AWS tools, see
 
 ### Sharing data with the world
 
-Put files in `<datalab>/public` in the bucket named after your Datalab, then
-send the public share link. For example, `s-jane/public/results.csv` belongs
-to the default public share for `s-jane`. A folder named `public` elsewhere
-is not shared automatically.
+Put files under `public/` in the bucket named after your Datalab, then send
+the public share link. For `s-jane`, browser path `/s-jane/public/results.csv`
+means bucket `s-jane` and object key `public/results.csv`:
+`s3://s-jane/public/results.csv`. A folder named `public` elsewhere is not
+shared automatically.
 
 Public sharing needs a permanent Data address. Upload files through the Data
 browser when write access is allowed, or use your storage tools. Anyone with
@@ -230,8 +231,8 @@ before you apply these manifests in your claim namespace.
 
 | Manifest | Environment | Use |
 | --- | --- | --- |
-| [Joe](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/001-lab.yaml) | `datalab` | Data and storage access. |
-| [Jeff, Jim, and Jane](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/002-lab.yaml) | `datalab` | Shared PostgreSQL and Valkey stores; Jim has the Datalab admin role. |
+| [Joe](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/001-lab.yaml) | `datalab` | S3 exports, a virtual cluster, a bound host volume, and PostgreSQL. |
+| [Jim, John, and Jane](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/002-lab.yaml) | `datalab` | Shared PostgreSQL and Valkey stores; John has the Datalab admin role. |
 | [Jane](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/003-lab.yaml) | `datalab-custom` | A virtual cluster with service Secret bindings, a bound host volume, PostgreSQL, and the shared registry. |
 | [John](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/004-lab.yaml) | `datalab-custom` | Read-only Data, custom connections, and namespace policy. |
 
@@ -249,7 +250,7 @@ Check the Datalab conditions after applying a resource:
 
 ```bash
 kubectl get datalabs -n workspace
-kubectl describe datalab team-lab -n workspace
+kubectl describe datalab s-joe -n workspace
 ```
 
 `Synced=True` means the composition reconciled. `Ready=True` means its

@@ -29,9 +29,6 @@ spec:
     - name: oauth
       mountPath: /oauth
       readOnly: true
-    - name: postgres
-      mountPath: /postgres
-      readOnly: true
   volumes:
   - name: test
     configMap:
@@ -47,10 +44,6 @@ spec:
   - name: other
     secret:
       secretName: __OTHER_SECRET__
-      defaultMode: 256
-  - name: postgres
-    secret:
-      secretName: verify-vcluster-postgres-pg0
       defaultMode: 256
   - name: oauth
     secret:

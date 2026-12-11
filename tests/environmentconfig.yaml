@@ -18,11 +18,20 @@ data:
     realm: acme
     redirectURIs:
     - http://localhost:8080/callback
+    issuerURL: https://identity.acme.com/realms/acme
+    internalURL: http://keycloak.keycloak:8080/realms/acme
   ingress:
     class: ""
     domain: lab.acme.com
     secret: wildcard-tls
     annotations: {}
+  httpRoute:
+    enabled: true
+    enableS3: true
+    parentName: default
+    parentNamespace: contour
+    sectionName: workspaces-https
+    httpSectionName: workspaces-http
   oauth2Proxy:
     upstreamTimeout: 3600s
   storage:
@@ -72,6 +81,11 @@ data:
       parentNamespace: projectcontour
       sectionName: postgres-passthrough
     storageClassName: ""
+    snapshotClassName: workspace-snapshots
+  volumes:
+    storageClasses:
+      allowed: [sbs-default, sbs-default-retain]
+      default: sbs-default
     snapshotClassName: workspace-snapshots
 ---
 apiVersion: apiextensions.crossplane.io/v1beta1

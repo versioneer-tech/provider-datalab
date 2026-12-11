@@ -4,14 +4,14 @@
 apiVersion: versioneer.at/v1
 kind: Datalab
 metadata:
-  name: s-jeff
+  name: s-jim
 spec:
   users:
-    - jeff
     - jim
+    - john
     - jane
   userOverrides:
-    jim:
+    john:
       grantedAt: "2025-01-10T19:00:00Z"
       role: admin
   stores:

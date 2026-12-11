@@ -3,7 +3,13 @@
 Provider Datalab creates team workspaces on Kubernetes. A `Datalab` resource
 lists team members and requests virtual clusters, persistent volumes, and
 data services. The platform operator supplies identity, storage, and network
-settings.
+settings through EnvironmentConfig resources.
+
+The host claim namespace (`workspace` in the examples) holds Datalab resources
+and connection Secrets. Each Datalab gets a host service namespace with its
+name, such as `s-joe`; this is also called its runtime namespace. Application
+namespaces such as `demo` belong to a virtual cluster. Change the Datalab
+through the host API and install applications through the virtual API.
 
 | What you want to do | Start here |
 | --- | --- |
@@ -14,7 +20,6 @@ settings.
 | Use persistent storage and backups | [Volumes](how-to-guides/volumes.md) |
 | Connect an application to a database or service | [Connections](how-to-guides/connections.md) |
 | Use S3 clients | [S3 access](how-to-guides/s3-access.md) |
-| Read shared imagery with a token | [Web Editor example](how-to-guides/s3-access.md#view-and-process-the-raster) |
 | Set up login or token exchange | [Authentication](how-to-guides/authentication.md) |
 | Find resource fields and status | [API reference](reference-guides/api.md) |
 

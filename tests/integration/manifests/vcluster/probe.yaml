@@ -1,0 +1,61 @@
+# Copyright 2026, EOX (https://eox.at) and Versioneer (https://versioneer.at)
+# SPDX-License-Identifier: Apache-2.0
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: service-probe
+  namespace: demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: service-probe}
+  template:
+    metadata:
+      labels: {app: service-probe}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+      - name: probe
+        image: __PROBE_IMAGE__
+        imagePullPolicy: IfNotPresent
+        ports: [{containerPort: 8080}]
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: [ALL]}
+        resources:
+          requests: {cpu: 20m, memory: 64Mi}
+          limits: {cpu: 200m, memory: 256Mi}
+        startupProbe:
+          httpGet: {path: /healthz, port: 8080}
+          periodSeconds: 3
+          failureThreshold: 100
+        readinessProbe:
+          httpGet: {path: /healthz, port: 8080}
+          periodSeconds: 5
+        livenessProbe:
+          tcpSocket: {port: 8080}
+          periodSeconds: 10
+        volumeMounts:
+        - name: postgres
+          mountPath: /postgres
+          readOnly: true
+      volumes:
+      - name: postgres
+        secret:
+          secretName: postgres-connection
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: service-probe
+  namespace: demo
+spec:
+  selector: {app: service-probe}
+  ports: [{port: 8080, targetPort: 8080}]

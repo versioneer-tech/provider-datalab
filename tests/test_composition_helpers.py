@@ -23,7 +23,6 @@ class HelperTests(unittest.TestCase):
     def test_new_credentials_have_independent_random_entropy(self):
         first, second = self.token(), self.token()
         self.assertNotEqual(first, second)
-        self.assertGreaterEqual(len(first), 40)
         self.assertEqual(len(base64.urlsafe_b64decode(first + "=")), 32)
 
     def test_reconciliation_retains_a_stored_password(self):

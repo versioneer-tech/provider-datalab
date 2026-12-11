@@ -16,7 +16,6 @@ readonly store_type=valkey
 readonly DATALAB_NAME=verify-valkey RESOURCE_TYPE=statefulset RESOURCE_NAME=valkey-verify
 readonly POD_NAME=valkey-verify-0 SERVICE_NAME=valkey-verify CLIENT_IMAGE="${VALKEY_CLIENT_IMAGE}"
 readonly SECRET_KEYS=(host port user password database url)
-readonly STORAGE_SECRET="${DATALAB_NAME}"
 readonly CONNECTION_SECRET="${DATALAB_NAME}-${store_type}-verify"
 readonly PROBE_NAME="${DATALAB_NAME}"
 readonly STORE_NAMESPACE="${DATALAB_NAME}"
@@ -26,8 +25,7 @@ apply_store_datalab() {
   log "Applying the ${store_type} verification Datalab"
   apply_template "${MANIFEST_DIR}/${store_type}/datalab.yaml" \
     DATALAB_NAME "${DATALAB_NAME}" \
-    WORKSPACE_NAMESPACE "${WORKSPACE_NAMESPACE}" \
-    STORAGE_SECRET "${STORAGE_SECRET}"
+    WORKSPACE_NAMESPACE "${WORKSPACE_NAMESPACE}"
 }
 
 wait_for_store() {

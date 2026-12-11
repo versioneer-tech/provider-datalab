@@ -4,10 +4,10 @@
 apiVersion: kubernetes.m.crossplane.io/v1alpha1
 kind: Object
 metadata:
-  name: observe-storage-secret-s-jeff
+  name: observe-storage-secret-s-jim
   namespace: default
   annotations:
-    crossplane.io/composition-resource-name: observe-storage-secret-s-jeff
+    crossplane.io/composition-resource-name: observe-storage-secret-s-jim
 status:
   conditions:
     - type: Ready
@@ -17,20 +17,20 @@ status:
       apiVersion: v1
       kind: Secret
       metadata:
-        name: s-jeff
+        name: s-jim
         namespace: datalab
       data:
-        AWS_ACCESS_KEY_ID: amVmZi1hY2Nlc3Mta2V5
-        AWS_SECRET_ACCESS_KEY: amVmZi1zZWNyZXQta2V5
+        AWS_ACCESS_KEY_ID: amltLWFjY2Vzcy1rZXk=
+        AWS_SECRET_ACCESS_KEY: amltLXNlY3JldC1rZXk=
         AWS_SESSION_TOKEN: aW50ZWdyYXRpb24tc2Vzc2lvbi10b2tlbg==
 ---
 apiVersion: kubernetes.m.crossplane.io/v1alpha1
 kind: Object
 metadata:
-  name: observe-database-secret-s-jeff-pg0
+  name: observe-database-secret-s-jim-pg0
   namespace: default
   annotations:
-    crossplane.io/composition-resource-name: observe-database-secret-s-jeff-pg0
+    crossplane.io/composition-resource-name: observe-database-secret-s-jim-pg0
 status:
   atProvider:
     manifest:
@@ -38,11 +38,11 @@ status:
       kind: Secret
       metadata:
         name: postgres-pg0-superuser
-        namespace: s-jeff
+        namespace: s-jim
       data:
-        uri: cG9zdGdyZXNxbDovL3Bvc3RncmVzOnBnLXNlY3JldEBwZzAtcHJpbWFyeS5zLWplZmYuc3ZjOjU0MzIvcG9zdGdyZXM=
+        uri: cG9zdGdyZXNxbDovL3Bvc3RncmVzOnBnLXNlY3JldEBwZzAtcHJpbWFyeS5zLWppbS5zdmM6NTQzMi9wb3N0Z3Jlcw==
         dbname: cG9zdGdyZXM=
-        host: cGcwLXByaW1hcnkucy1qZWZmLnN2Yw==
+        host: cGcwLXByaW1hcnkucy1qaW0uc3Zj
         port: NTQzMg==
         username: cG9zdGdyZXM=
         password: cGctc2VjcmV0
@@ -50,10 +50,10 @@ status:
 apiVersion: kubernetes.m.crossplane.io/v1alpha1
 kind: Object
 metadata:
-  name: valkey-observe-auth-secret-s-jeff-cache
+  name: valkey-observe-auth-secret-s-jim-cache
   namespace: default
   annotations:
-    crossplane.io/composition-resource-name: valkey-observe-auth-secret-s-jeff-cache
+    crossplane.io/composition-resource-name: valkey-observe-auth-secret-s-jim-cache
 status:
   conditions:
     - type: Ready
@@ -64,7 +64,7 @@ status:
       kind: Secret
       metadata:
         name: valkey-cache-auth
-        namespace: s-jeff
+        namespace: s-jim
       data:
         user: ZGVmYXVsdA==
         password: TXFab0xYRExRcndQT3V3Z00xZGo2THpPVE9NTA==

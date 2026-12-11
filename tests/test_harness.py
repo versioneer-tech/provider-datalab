@@ -24,13 +24,14 @@ class HarnessTests(unittest.TestCase):
             stub = ('#!/bin/bash\n'
                     'printf "%s\\n" "${0##*/} $*" >> ' + shlex.quote(str(calls)) + '\n'
                     'if [[ "${0##*/}" == python3 && "${1:-}" == - ]]; then\n'
-                    '  : > "$2/containers"\n'
+                    '  exec /usr/bin/python3 "$@"\n'
                     'fi\n')
             for name in ("python3", "crossplane", "dyff", "docker"):
                 tool = root / name
                 tool.write_text(stub)
                 tool.chmod(0o755)
-            for example, suites in (("002", "backups stores"), ("004", "")):
+            for example, suites, count in (("002", "backups stores", 2), ("004", "", 2), ("iam", "token-exchange", 0),
+                                           ("s3", "s3-connections s3-exports", 0)):
                 with self.subTest(example=example):
                     calls.write_text("")
                     result = subprocess.run(["bash", str(ROOT / "tests/unit.bash"), example],
@@ -39,11 +40,11 @@ class HarnessTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stderr)
                     commands = calls.read_text().splitlines()
                     renders = [line for line in commands if line.startswith("crossplane render ")]
-                    self.assertEqual(len(renders), 2)
+                    self.assertEqual(len(renders), count)
                     self.assertTrue(all(f"examples/base/{example}-lab.yaml" in line for line in renders))
-                    suite_calls = [line for line in commands if line.startswith("python3 - ")]
-                    self.assertEqual(len(suite_calls), 2)
-                    self.assertEqual(suite_calls[-1].split()[3:], suites.split())
+                    executed = [Path(line.split()[1]).stem for line in commands
+                                if line.startswith("python3 tests/") and not line.startswith("python3 tests/render.py ")]
+                    self.assertCountEqual(executed, suites.split())
                     self.assertFalse(any("unittest" in line or "tests/environment-" in line
                                          or "tests/response-ttl.py" in line for line in commands))
 

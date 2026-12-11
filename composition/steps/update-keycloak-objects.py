@@ -63,6 +63,17 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
     iam_env = environment.get("iam") or {}
     ingress_env = environment.get("ingress") or {}
     realm = iam_env.get("realm", "default")
+    s3_exports_scope_ref = iam_env.get("s3ExportsScopeRef")
+    if s3_exports_scope_ref is not None:
+        if (not isinstance(s3_exports_scope_ref, dict)
+                or not isinstance(s3_exports_scope_ref.get("name"), str)
+                or not s3_exports_scope_ref["name"].strip()):
+            raise ValueError("iam.s3ExportsScopeRef.name must be a non-empty string.")
+        s3_exports_scope_ref = {
+            **s3_exports_scope_ref,
+            "name": s3_exports_scope_ref["name"].strip(),
+            "policy": {"resolution": "Required", "resolve": "Always"},
+        }
     extra_audiences_raw = iam_env.get("extraAudiences")
     if isinstance(extra_audiences_raw, str):
         extra_audiences_raw = [extra_audiences_raw]
@@ -80,12 +91,13 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
     ])
 
     security_resources = {}
+    exchange_resources = {}
     security_kinds = {
         "ClientScope", "ClientDefaultScopes", "ClientOptionalScopes",
         "RoleMapper", "ProtocolMapper", "ClientPolicyProfile", "ClientPolicyProfilePolicy", "Usage",
     }
 
-    def put(key_base, body_base, name_override=xr_name):
+    def put(key_base, body_base, name_override=xr_name, *, required_for_exchange=True):
         key = f"{key_base}-{name_override}"
         body = body_base.copy()
         md = body.setdefault("metadata", {})
@@ -96,6 +108,8 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
         rsp.desired.resources[key].resource.update(body)
         if body["kind"] in security_kinds:
             security_resources[key] = body
+            if required_for_exchange:
+                exchange_resources[key] = body
 
     put(
         "keycloak-group",
@@ -226,17 +240,18 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
             used_kind=kind, used_name=used_name, policy_name=policy_name,
         ), _resource_name(xr_name, "exchange-policy-uses", kind.lower(), used_name))
 
-    def put_scope(name, resource, roles):
+    def put_scope(name, resource, role_resource, role_name):
         put("keycloak-optional-scope", _render_template(
             req, "keycloak/client-scope", realm=realm, scope_name=name,
         ), resource)
-        for role, role_name in roles:
-            mapper = resource
-            put("keycloak-optional-role", _render_template(
-                req, "keycloak/optional-role-scope-mapper", realm=realm,
-                scope_resource=resource, role_resource=role,
-            ), mapper)
-            put_selected_role(role, role_name, resource, mapper)
+        put("keycloak-optional-role", _render_template(
+            req, "keycloak/optional-role-scope-mapper", realm=realm,
+            scope_reference={
+                "name": resource,
+                "policy": {"resolution": "Required", "resolve": "Always"},
+            }, role_resource=role_resource,
+        ), resource)
+        put_selected_role(role_resource, role_name, resource, resource)
 
     instances = spec.get("vclusters") or {}
     vcluster_profiles = [
@@ -261,17 +276,17 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
     for role in ("ws_access", "ws_admin", "ws_api"):
         scope = f"{xr_name}:{role}"
         resource = _resource_name(xr_name, role.replace("_", "-"), "scope")
-        put_scope(scope, resource, [(f"{xr_name}-{role.replace('_', '-')}", role)])
+        put_scope(scope, resource, f"{xr_name}-{role.replace('_', '-')}", role)
         optional_scopes.append(scope)
     for (instance, group), role in zip(vcluster_profiles, vcluster_roles):
         role_name = _vcluster_role(instance, group)
         scope = f"{xr_name}:{role_name}"
-        put_scope(scope, _identity_name(role, "scope"), [(role, role_name)])
+        put_scope(scope, _identity_name(role, "scope"), role, role_name)
         optional_scopes.append(scope)
 
     for profile, role in zip(s3_profiles, s3_roles):
         scope = f"{xr_name}:s3_{profile}"
-        put_scope(scope, _identity_name(role, "scope"), [(role, f"s3_{profile}")])
+        put_scope(scope, _identity_name(role, "scope"), role, f"s3_{profile}")
         optional_scopes.append(scope)
 
     for kind, field, names in (
@@ -293,6 +308,20 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
         mapper_resource=_resource_name(xr_name, "selected-roles"),
         claim_name=f"resource_access.{claim_client}.roles",
     ))
+
+    if s3_roles and s3_exports_scope_ref is not None:
+        # The platform owns the shared scope; each Datalab owns only its bindings.
+        for profile, role in zip(s3_profiles, s3_roles):
+            put("keycloak-s3-export-role", _render_template(
+                req, "keycloak/optional-role-scope-mapper", realm=realm,
+                scope_reference=s3_exports_scope_ref, role_resource=role,
+            ), _identity_name(xr_name, "s3-exports", "role", profile), required_for_exchange=False)
+        mapper = _identity_name(xr_name, "s3-exports", "roles")
+        put("keycloak-s3-export-claims", _render_template(
+            req, "keycloak/s3-export-roles-mapper", realm=realm, xr_name=xr_name,
+            scope_reference=s3_exports_scope_ref, mapper_name=mapper,
+            claim_name=f"resource_access.{claim_client}.roles",
+        ), mapper, required_for_exchange=False)
 
     for audience in extra_audiences:
         audience_name = (
@@ -489,4 +518,4 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
     )
     rsp.desired.resources[f"keycloak-client-{xr_name}"].resource["spec"]["forProvider"][
         "standardTokenExchangeEnabled"
-    ] = not stale_security and _security_ready(req, security_resources)
+    ] = not stale_security and _security_ready(req, exchange_resources)

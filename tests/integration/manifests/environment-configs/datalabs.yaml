@@ -46,7 +46,6 @@ data:
             app.kubernetes.io/name: datalab-service-probe
         ports:
           - {protocol: TCP, port: 5432}
-          - {protocol: TCP, port: 27017}
           - {protocol: TCP, port: 6379}
     internalEgress:
       - namespace: minio
@@ -114,7 +113,6 @@ data:
             app.kubernetes.io/name: datalab-service-probe
         ports:
           - {protocol: TCP, port: 5432}
-          - {protocol: TCP, port: 27017}
           - {protocol: TCP, port: 6379}
     internalEgress:
       - namespace: minio

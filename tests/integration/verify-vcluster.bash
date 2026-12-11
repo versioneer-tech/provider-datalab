@@ -18,7 +18,7 @@ report_failure() {
   local result=$?
   trap - ERR
   kube get datalabs.versioneer.at/verify-vcluster --namespace workspace || true
-  kube get datalabs.versioneer.at/s-john datalabs.versioneer.at/s-jane --namespace workspace || true
+  kube get datalabs.versioneer.at/verify-vcluster-john datalabs.versioneer.at/verify-vcluster-jane --namespace workspace || true
   kube get objects.kubernetes.m.crossplane.io --namespace workspace --selector crossplane.io/composite=verify-vcluster || true
   kube get statefulsets,pods,httproutes,backendtlspolicies --namespace "${VCLUSTER_NAMESPACE}" || true
   kube get pvc,cronjobs,jobs,volumesnapshots --namespace "${VCLUSTER_NAMESPACE}" || true
@@ -29,34 +29,32 @@ report_failure() {
 }
 trap report_failure ERR
 
-build_catalog_image() {
+build_probe_image() {
   local digest
-  digest="$(cat "${REPO_ROOT}/tests/vcluster/"{catalog.Dockerfile,initialize.py,requirements.txt,tooling/requirements.txt} | sha256sum | cut -c1-16)"
-  catalog_image="${VCLUSTER_CATALOG_IMAGE:-}"
+  digest="$(cat "${REPO_ROOT}/tests/vcluster/"{probe.Dockerfile,probe.py,requirements.txt} | sha256sum | cut -c1-16)"
+  probe_image="${VCLUSTER_PROBE_IMAGE:-}"
   mkdir -p "${work_directory}/docker" "${work_directory}/build/tests/vcluster"
-  cp "${REPO_ROOT}/tests/vcluster/"{initialize.py,requirements.txt} "${work_directory}/build/tests/vcluster/"
-  mkdir -p "${work_directory}/build/tests/vcluster/tooling"
-  cp "${REPO_ROOT}/tests/vcluster/tooling/requirements.txt" "${work_directory}/build/tests/vcluster/tooling/"
-  if [[ -z "${catalog_image}" ]]; then
+  cp "${REPO_ROOT}/tests/vcluster/"{probe.py,requirements.txt} "${work_directory}/build/tests/vcluster/"
+  if [[ -z "${probe_image}" ]]; then
     require_command docker
-    catalog_image="$(test_image_name "datalab-stac:${digest}")"
-    if ! DOCKER_CONFIG="${work_directory}/docker" docker image inspect "${catalog_image}" >/dev/null 2>&1; then
-      DOCKER_CONFIG="${work_directory}/docker" docker build --provenance=false --tag "${catalog_image}" \
-        --file "${REPO_ROOT}/tests/vcluster/catalog.Dockerfile" "${work_directory}/build"
+    probe_image="$(test_image_name "datalab-vcluster-probe:${digest}")"
+    if ! DOCKER_CONFIG="${work_directory}/docker" docker image inspect "${probe_image}" >/dev/null 2>&1; then
+      DOCKER_CONFIG="${work_directory}/docker" docker build --provenance=false --tag "${probe_image}" \
+        --file "${REPO_ROOT}/tests/vcluster/probe.Dockerfile" "${work_directory}/build"
     fi
-    publish_test_image "${catalog_image}" "${work_directory}/docker"
+    publish_test_image "${probe_image}" "${work_directory}/docker"
   fi
-  python3 - "${REPO_ROOT}/examples/vcluster/stac-fastapi.yaml" "${catalog_image}" "${PROVIDER_DATALAB_IMAGE_PULL_SECRET:-}" >"${work_directory}/catalog.json" <<'CATALOG'
+  python3 - "${MANIFEST_DIR}/vcluster/probe.yaml" "${probe_image}" "${PROVIDER_DATALAB_IMAGE_PULL_SECRET:-}" >"${work_directory}/probe.json" <<'PROBE'
 import json, sys, yaml
 from pathlib import Path
-documents = list(yaml.safe_load_all(Path(sys.argv[1]).read_text().replace('__CATALOG_IMAGE__', sys.argv[2])))
+documents = list(yaml.safe_load_all(Path(sys.argv[1]).read_text().replace('__PROBE_IMAGE__', sys.argv[2])))
 if sys.argv[3]:
     for document in documents:
         template = document.get('spec', {}).get('template')
         if template:
             template['spec']['imagePullSecrets'] = [{'name': sys.argv[3]}]
 print(json.dumps(documents))
-CATALOG
+PROBE
 }
 
 build_client_image() {
@@ -234,7 +232,7 @@ verify_custom_connections() {
   local team namespace key deadline expected
   kube patch environmentconfig/datalab-custom --type=merge --patch \
     '{"data":{"customSecrets":[{"name":"apikey-1"},{"name":"apikey-2"}],"packageR":{"enabled":false},"registry":{"enabled":false}}}'
-  for team in s-john s-jane; do
+  for team in verify-vcluster-john verify-vcluster-jane; do
     kube create secret generic "${team}" --namespace workspace \
       --from-literal=AWS_ACCESS_KEY_ID=minioadmin --from-literal=AWS_SECRET_ACCESS_KEY=minioadmin \
       --dry-run=client -o yaml | kube apply -f -
@@ -251,21 +249,21 @@ spec:
   users: [verify-s3]
 DATALAB
   done
-  for team in s-john s-jane; do
+  for team in verify-vcluster-john verify-vcluster-jane; do
     namespace="$(wait_for_runtime_namespace "${team}")"
     [[ "${namespace}" == "${team}" ]]
     kube wait "datalabs.versioneer.at/${team}" --namespace workspace --for=condition=Ready --timeout=10m
     kube get "datalabs.versioneer.at/${team}" --namespace workspace -o json \
       | jq -e '[.status.connections[]? | select(.type == "custom")] | length == 0' >/dev/null
     for key in apikey-1 apikey-2; do
-      [[ "${team}" != s-jane || "${key}" != apikey-2 ]] || continue
+      [[ "${team}" != verify-vcluster-jane || "${key}" != apikey-2 ]] || continue
       kube create secret generic "${key}" --namespace "${namespace}" \
         --from-literal=token=integration-test --dry-run=client -o yaml | kube apply -f -
     done
   done
-  for team in s-john s-jane; do
+  for team in verify-vcluster-john verify-vcluster-jane; do
     expected='["apikey-1","apikey-2"]'
-    [[ "${team}" != s-jane ]] || expected='["apikey-1"]'
+    [[ "${team}" != verify-vcluster-jane ]] || expected='["apikey-1"]'
     deadline=$((SECONDS + 600))
     until kube get "datalabs.versioneer.at/${team}" --namespace workspace -o json | jq -e --argjson expected "${expected}" \
       '([.status.connections[]? | select(.type == "custom") | .name] | sort) == $expected and all(.status.connections[]?; .ready)' >/dev/null; do
@@ -278,14 +276,14 @@ DATALAB
   done
   printf 'PASS custom connections include available Secrets and omit missing sources\n'
   if [[ "${KEEP_VCLUSTER_RESOURCES}" != 1 ]]; then
-    kube delete datalabs.versioneer.at/s-john datalabs.versioneer.at/s-jane --namespace workspace --wait=false
-    for team in s-john s-jane; do
+    kube delete datalabs.versioneer.at/verify-vcluster-john datalabs.versioneer.at/verify-vcluster-jane --namespace workspace --wait=false
+    for team in verify-vcluster-john verify-vcluster-jane; do
       kube wait "datalabs.versioneer.at/${team}" --namespace workspace --for=delete --timeout=10m
       python3 "${INTEGRATION_DIR}/verify-service-connections.py" \
         --kubeconfig "${PROVIDER_DATALAB_KUBECONFIG}" --context "${KUBECTL_CONTEXT}" --namespace workspace --datalab "${team}" --deleted
       kube wait "namespace/${team}" --for=delete --timeout=10m
     done
-    kube delete secret/s-john secret/s-jane --namespace workspace
+    kube delete secret/verify-vcluster-john secret/verify-vcluster-jane --namespace workspace
   fi
 }
 
@@ -361,7 +359,6 @@ yaml.safe_dump(document, sys.stdout)
 DATALAB
   runtime_namespace="$(wait_for_runtime_namespace verify-vcluster)"
   [[ "${runtime_namespace}" == "${VCLUSTER_NAMESPACE}" ]]
-  kube apply -f "${MANIFEST_DIR}/vcluster/postgres-network.yaml"
   for instance in vc0 vc1; do
     kube wait "statefulset/vcluster-${instance}" --namespace "${runtime_namespace}" --for=create --timeout=10m
     kube rollout status "statefulset/vcluster-${instance}" --namespace "${runtime_namespace}" --timeout=15m
@@ -430,7 +427,7 @@ PVC
   gateway_ip="$(kube get "service/${service}" --namespace projectcontour -o jsonpath='{.spec.clusterIP}')"
   kube create configmap verify-vcluster-client --namespace workspace \
     --from-file="${work_directory}/gateway.crt" --from-file="${work_directory}/issuer.crt" \
-    --from-file="${work_directory}/catalog.json" --from-file="${REPO_ROOT}/tests/vcluster/e2e.py" \
+    --from-file="${work_directory}/probe.json" --from-file="${REPO_ROOT}/tests/vcluster/e2e.py" \
     --from-file="${REPO_ROOT}/tests/vcluster/volume_bindings.py" \
     --dry-run=client -o yaml | kube apply -f -
   kube delete pod/verify-vcluster-client --namespace workspace --ignore-not-found --wait=true
@@ -519,7 +516,7 @@ main() {
   check_volume_binding_settings
   if snapshot_tests_available verify-vcluster; then snapshots_enabled=1; fi
   install_prerequisites
-  build_catalog_image
+  build_probe_image
   build_client_image
   verify_name_admission
   verify_custom_connections

@@ -50,9 +50,7 @@ INTEGRATION_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.bash
 source "${INTEGRATION_DIR}/lib.bash"
 
-all_profiles=0
 if [[ "${profile}" == all ]]; then
-  all_profiles=1
   profiles=(verify-network verify-data verify-s3 verify-postgres verify-valkey verify-registry verify-volumes verify-vcluster)
 else
   profiles=("$(selected_profile "${profile}" "$0")")
@@ -103,11 +101,3 @@ for profile in "${profiles[@]}"; do
   resource_budget
   printf '\nIntegration profile %s completed in %s seconds (see PASS and SKIPPED results above).\n' "${profile}" "$((SECONDS - started))"
 done
-
-if ((all_profiles)); then
-  if [[ "${PROVIDER_DATALAB_CLUSTER}" == kind ]]; then
-    python3 "${INTEGRATION_DIR}/verify-raster.py" --resume
-  else
-    printf 'SKIPPED S3 access examples: this demo requires the dedicated Kind cluster.\n'
-  fi
-fi

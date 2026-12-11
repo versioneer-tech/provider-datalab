@@ -12,9 +12,33 @@ spec:
     exports:
       all:
         source:
-          bucket: satellite-data
+          bucket: s-joe-bucket
           prefix: ""
-      project-a:
+      vienna:
         source:
-          bucket: satellite-data
-          prefix: processed/2026/region-a/
+          bucket: s-joe-bucket
+          prefix: s2-l2a/2026/vienna/
+  volumes:
+    demo:
+      backups: true
+      storage: 1Gi
+  vclusters:
+    vc0:
+      storage: 5Gi
+      volumeBindings:
+      - name: demo
+        target:
+          namespace: demo
+          name: demo
+      groups:
+      - name: namespace-demo
+        namespace: demo
+        role: edit
+      - name: cluster-admin
+        namespace: "*"
+        role: cluster-admin
+  stores:
+    pg0:
+      type: postgres
+      names: [catalog]
+      storage: 5Gi

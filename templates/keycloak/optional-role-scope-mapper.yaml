@@ -9,11 +9,7 @@ spec:
     kind: ProviderConfig
   forProvider:
     realmId: ${realm}
-    clientScopeIdRef:
-      name: ${scope_resource}
-      policy:
-        resolution: Required
-        resolve: Always
+    clientScopeIdRef: ${scope_reference}
     roleIdRef:
       name: ${role_resource}
       policy:

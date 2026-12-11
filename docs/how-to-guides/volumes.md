@@ -8,6 +8,11 @@ Declare persistent volumes under `spec.volumes`. Each volume has a PVC and an op
 backup schedule in the Datalab host namespace. Virtual cluster removal does
 not remove these volumes.
 
+The operator must configure a non-empty StorageClass allowlist in
+`EnvironmentConfig.data.volumes.storageClasses.allowed`. For backups or recovery,
+the operator must also configure [snapshot infrastructure](installation.md#volume-snapshots).
+Set `backups: false` if that infrastructure is not available.
+
 ```yaml
 apiVersion: versioneer.at/v1
 kind: Datalab
@@ -24,14 +29,11 @@ spec:
 
 This creates host PVC `s-joe/volume-demo` and its snapshot schedule.
 The size defaults to `EnvironmentConfig.data.volumes.storage`, or `1Gi`.
-The PVC uses filesystem volume mode and `ReadWriteOnce`. The operator selects
-the allowed classes with `EnvironmentConfig.data.volumes.storageClasses.allowed`.
+The PVC uses filesystem volume mode and `ReadWriteOnce`.
 `volumes.storageClasses.default` selects the class for named volumes and virtual
-workloads; without that setting, the first allowed class applies. The allowlist
-must be non-empty when volumes or virtual clusters are declared.
+workloads; without that setting, the first allowed class applies.
 The request counts toward the Datalab's host storage quota.
 
-For backups or recovery, the operator must configure [snapshot infrastructure](installation.md#volume-snapshots).
 To use the volume through a virtual API, add a binding as shown below.
 
 ## Check status
@@ -91,7 +93,7 @@ Each named volume can have one binding. PVC targets must be unique within each
 virtual cluster. The host needs Kubernetes 1.36 or later with
 [mutating admission support](vcluster.md#host-requirements).
 
-Save the [mount Pod example](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/vcluster/volume-pod.yaml)
+Save the [mount Pod example](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/volume-pod.yaml)
 as `volume-pod.yaml`. Apply the updated Datalab and
 [download the virtual profile](vcluster.md#human-access) before running these commands:
 
@@ -106,7 +108,7 @@ kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo exec volume-demo -- cat /dat
 
 Application installation and file access need only virtual cluster credentials.
 The complete Datalab is in the
-[virtual cluster example](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/vcluster/datalab.yaml).
+[base example](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/001-lab.yaml).
 `ReadWriteOnce` permits mounts on one node; it does not prevent concurrent
 writes from Pods on that node. Use separate volumes for independent data.
 

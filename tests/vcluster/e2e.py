@@ -28,8 +28,7 @@ LAB = "verify-vcluster"
 HOST = "verify-vcluster.lab.acme.com"
 
 
-CATALOG_PATH = "/api/v1/namespaces/demo/services/catalog:8080/proxy"
-COLLECTION = "verify-vcluster-catalog"
+PROBE_PATH = "/api/v1/namespaces/demo/services/service-probe:8080/proxy"
 
 
 class ApiError(AssertionError):
@@ -65,176 +64,52 @@ def check_workload_quota(api, bearer):
     print("PASS virtual workloads cannot exceed host CPU and memory quotas", flush=True)
 
 
-def check_catalog(api, bearer):
-    result = None
+def check_probe(api, bearer):
+    expected = Path('/tmp/vcluster-database-marker').read_text()
 
-    def searchable():
-        nonlocal result
+    def readable():
         try:
-            result = api(
-                CATALOG_PATH + "/search",
-                bearer,
-                {"collections": [COLLECTION], "bbox": [16, 47, 18, 49]},
-                method="POST",
-            )
+            actual = api(PROBE_PATH + '/', bearer)
         except ApiError as error:
             if error.status != 503:
                 raise
             return False
+        assert actual == {'marker': expected}, 'PostgreSQL lost the stored marker'
         return True
 
-    # The virtual API can be ready before the catalog Pod after resume.
-    wait_until(searchable, "STAC catalog search stayed unavailable", seconds=300)
-    assert [item["id"] for item in result["features"]] == ["catalog-item"]
-    assert result["features"][0]["collection"] == COLLECTION
-    print(
-        "PASS Datalab catalog item is searchable through the vcluster API", flush=True
-    )
+    # The virtual API can become ready before its workload after resume.
+    wait_until(readable, 'HTTP and PostgreSQL probe did not recover')
+    print('PASS HTTP workload reads retained PostgreSQL data through the bound Secret', flush=True)
 
 
-def deploy_catalog(api, bearer):
-    postgres = Path("/postgres")
-    admin_values = {
-        key: (postgres / key).read_text().strip()
-        for key in ("host", "port", "user", "password")
-    }
-    values = {"PG" + key.upper(): value for key, value in admin_values.items()}
-    values["PGDATABASE"] = "catalog"
-    for name, data in (
-        ("catalog-postgres-admin", admin_values),
-        (
-            "catalog-postgres",
-            {**values, "PGUSER": "catalog", "PGPASSWORD": secrets.token_urlsafe(32)},
-        ),
-    ):
-        api(
-            "/api/v1/namespaces/demo/secrets",
-            bearer,
-            method="POST",
-            expected=201,
-            body={
-                "apiVersion": "v1",
-                "kind": "Secret",
-                "metadata": {"name": name},
-                "stringData": data,
-            },
-        )
-    documents = json.loads(Path("/test/catalog.json").read_text())
-    api(
-        "/apis/batch/v1/namespaces/demo/jobs",
-        bearer,
-        documents[0],
-        method="POST",
-        expected=201,
-    )
+def deploy_probe(api, bearer):
+    documents = json.loads(Path('/test/probe.json').read_text())
+    for document, endpoint in zip(documents, ('/apis/apps/v1/namespaces/demo/deployments',
+                                              '/api/v1/namespaces/demo/services')):
+        api(endpoint, bearer, document, method='POST', expected=201)
 
-    def initialization_finished():
-        status = api("/apis/batch/v1/namespaces/demo/jobs/catalog-initialize", bearer).get(
-            "status", {}
-        )
-        assert not status.get("failed"), "PgSTAC initialization Job failed"
-        return status.get("succeeded") == 1
+    def ready():
+        deployment = api('/apis/apps/v1/namespaces/demo/deployments/service-probe', bearer)
+        status = deployment.get('status', {})
+        return (status.get('observedGeneration') == deployment['metadata']['generation']
+                and status.get('readyReplicas') == status.get('updatedReplicas') == status.get('replicas') == 1
+                and status.get('unavailableReplicas', 0) == 0)
 
-    wait_until(initialization_finished, "PgSTAC initialization did not finish")
-    # Remove the administrator credential before starting the application.
-    api(
-        "/api/v1/namespaces/demo/secrets/catalog-postgres-admin",
-        bearer,
-        method="DELETE",
-    )
-    api(
-        "/apis/apps/v1/namespaces/demo/deployments",
-        bearer,
-        documents[1],
-        method="POST",
-        expected=201,
-    )
-    api(
-        "/api/v1/namespaces/demo/services",
-        bearer,
-        documents[2],
-        method="POST",
-        expected=201,
-    )
-
-    def catalog_ready():
-        deployment = api("/apis/apps/v1/namespaces/demo/deployments/catalog", bearer)
-        status = deployment.get("status", {})
-        return (
-            status.get("observedGeneration") == deployment["metadata"]["generation"]
-            and status.get("replicas") == 1
-            and status.get("readyReplicas") == 1
-            and status.get("updatedReplicas") == 1
-            and status.get("unavailableReplicas", 0) == 0
-        )
-
-    wait_until(catalog_ready, "STAC FastAPI did not become ready")
-    api(
-        CATALOG_PATH + "/collections",
-        bearer,
-        {
-            "type": "Collection",
-            "stac_version": "1.0.0",
-            "id": COLLECTION,
-            "description": "The Datalab integration catalog.",
-            "license": "proprietary",
-            "links": [],
-            "extent": {
-                "spatial": {"bbox": [[16, 47, 18, 49]]},
-                "temporal": {"interval": [["2025-01-01T00:00:00Z", None]]},
-            },
-        },
-        method="POST",
-        expected=(200, 201),
-    )
-    api(
-        CATALOG_PATH + f"/collections/{COLLECTION}/items",
-        bearer,
-        {
-            "type": "Feature",
-            "stac_version": "1.0.0",
-            "id": "catalog-item",
-            "collection": COLLECTION,
-            "geometry": {"type": "Point", "coordinates": [17, 48]},
-            "bbox": [17, 48, 17, 48],
-            "properties": {"datetime": "2025-01-01T00:00:00Z"},
-            "links": [],
-            "assets": {},
-        },
-        method="POST",
-        expected=(200, 201),
-    )
-    check_catalog(api, bearer)
-    before = {
-        p["metadata"]["uid"]
-        for p in api(
-            "/api/v1/namespaces/demo/pods?labelSelector=app%3Dcatalog", bearer
-        )["items"]
-    }
-    api(
-        "/apis/apps/v1/namespaces/demo/deployments/catalog",
-        bearer,
-        {
-            "spec": {
-                "template": {
-                    "metadata": {
-                        "annotations": {"test.datalab/restart": str(time.time())}
-                    }
-                }
-            }
-        },
-        method="PATCH",
-    )
-    wait_until(catalog_ready, "STAC FastAPI did not recover after restart")
-    after = {
-        p["metadata"]["uid"]
-        for p in api(
-            "/api/v1/namespaces/demo/pods?labelSelector=app%3Dcatalog", bearer
-        )["items"]
-    }
-    assert after - before, "The catalog API did not restart"
-    check_catalog(api, bearer)
-    print("PASS PostgreSQL catalog survives a STAC API restart", flush=True)
+    wait_until(ready, 'HTTP and PostgreSQL workload did not become ready')
+    marker = secrets.token_urlsafe(24)
+    assert api(PROBE_PATH + '/', bearer, {'marker': marker}, method='POST') == {'marker': marker}
+    Path('/tmp/vcluster-database-marker').write_text(marker)
+    check_probe(api, bearer)
+    pods = '/api/v1/namespaces/demo/pods?labelSelector=app%3Dservice-probe'
+    previous = {pod['metadata']['uid'] for pod in api(pods, bearer)['items']}
+    api('/apis/apps/v1/namespaces/demo/deployments/service-probe', bearer,
+        {'spec': {'template': {'metadata': {'annotations': {'test.datalab/restart': str(time.time())}}}}},
+        method='PATCH')
+    wait_until(ready, 'HTTP workload did not recover after replacement')
+    current = {pod['metadata']['uid'] for pod in api(pods, bearer)['items']}
+    assert current - previous, 'The HTTP workload Pod did not change'
+    check_probe(api, bearer)
+    print('PASS PostgreSQL data survives HTTP workload replacement', flush=True)
 
 
 def admin_identity(path, values=None, method=None):
@@ -829,15 +704,17 @@ def main():
                 },
             },
         )
-        deadline = time.monotonic() + 300
-        while not any(
-            condition.get("type") == "Ready" and condition.get("status") == "True"
-            for condition in api(
-                "/api/v1/namespaces/demo/pods/" + pod_name, editor
-            ).get("status", {}).get("conditions", [])
-        ):
-            assert time.monotonic() < deadline, "PVC workload did not become ready"
-            time.sleep(3)
+        def ready():
+            try:
+                pod = api(path, editor)
+            except ApiError as error:
+                if error.status != 503:
+                    raise
+                return False
+            return any(condition.get("type") == "Ready" and condition.get("status") == "True"
+                       for condition in pod.get("status", {}).get("conditions", []))
+
+        wait_until(ready, "PVC workload did not become ready")
 
     path = "/api/v1/namespaces/default/configmaps/restart-marker"
     if args.check_only:
@@ -854,7 +731,7 @@ def main():
         ):
             assert time.monotonic() < deadline, "Workload PVC data did not survive"
             time.sleep(2)
-        check_catalog(api, bearer)
+        check_probe(api, bearer)
         print(
             "PASS cluster state and workload PVC data after control-plane restart",
             flush=True,
@@ -1179,7 +1056,7 @@ def main():
         proxy.shutdown()
         proxy.server_close()
         kubeconfig.unlink()
-    deploy_catalog(api, editor)
+    deploy_probe(api, editor)
     api("/api/v1/namespaces", expected=(401, 403))
     for label, roles, audience in (
         ("access", ["ws_access"], LAB),

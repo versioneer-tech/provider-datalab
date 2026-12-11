@@ -33,13 +33,15 @@ class ComponentTests(unittest.TestCase):
             self.assertTrue(any(name in ref for ref in tests))
 
     def test_platform_images_are_pinned_before_installation(self):
+        expected = COMPONENTS["image_pin"]("xpkg.crossplane.io/crossplane/crossplane")
         rendered = COMPONENTS["pin_images"]({"spec": {"containers": [
-            {"image": "xpkg.crossplane.io/crossplane/crossplane:v2.4.4"}]}})
-        self.assertIn("@sha256:", rendered["spec"]["containers"][0]["image"])
+            {"image": expected.split("@")[0]}]}})
+        self.assertEqual(rendered["spec"]["containers"][0]["image"], expected)
 
     def test_provisioner_creates_pinned_runtime_images(self):
+        contour = COMPONENTS["image_pin"]("ghcr.io/projectcontour/contour")
         result = COMPONENTS["pin_images"]({"args": ["gateway-provisioner"],
-            "image": "ghcr.io/projectcontour/contour:v1.33.8"})
+            "image": contour.split("@")[0]})
         for prefix in ("--contour-image=", "--envoy-image="):
             self.assertTrue(any(arg.startswith(prefix) and "@sha256:" in arg for arg in result["args"]))
 

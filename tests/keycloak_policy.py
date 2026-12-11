@@ -17,7 +17,7 @@ import uuid
 import yaml
 
 
-def verify_keycloak_policy(resources, image=None):
+def verify_keycloak_policy(resources, image=None, export_resources=None):
     def params(kind):
         return [item['spec']['forProvider'] for item in resources.values() if item.get('kind') == kind]
 
@@ -176,6 +176,9 @@ def verify_keycloak_policy(resources, image=None):
             status, admin = call('/realms/master/protocol/openid-connect/token', {
                 'grant_type': 'password', 'client_id': 'admin-cli', 'username': 'test-admin', 'password': 'test-admin-password'})
             assert status == 200, 'Local Keycloak test administration failed'
+            if export_resources is not None:
+                from keycloak_s3 import verify_s3_exports
+                verify_s3_exports(call, claims, admin['access_token'], export_resources)
             member_login = {'grant_type': 'password', 'client_id': login_client_id,
                             'username': 'test-member', 'password': 'test-password', 'scope': 'openid'}
             status, unscoped = call(endpoint, member_login)

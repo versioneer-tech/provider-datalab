@@ -7,11 +7,24 @@ First request the [managed service](usage_concepts.md) and, for a binding,
 the [virtual cluster](vcluster.md). Read the Datalab through the host API:
 
 ```bash
-kubectl -n workspace get datalab team-lab -o yaml
+kubectl -n workspace get datalab s-joe -o yaml
 ```
 
 In `status.connections`, find the required type and name, check `ready: true`,
-and read `secretRef`. Replace `team-lab` with your Datalab name.
+and read `secretRef`. Replace `s-joe` with your Datalab name.
+
+For example, a ready PostgreSQL connection can look like this:
+
+```yaml
+status:
+  connections:
+  - type: postgres
+    name: pg0
+    ready: true
+    secretRef:
+      namespace: workspace
+      name: s-joe-postgres-pg0-connection-f693161adf
+```
 
 | Type | Name | Secret contents |
 | --- | --- | --- |
@@ -84,7 +97,7 @@ Use the [downloaded virtual profile](vcluster.md#download-a-profile) to check
 the target, with your own kubeconfig filename:
 
 ```bash
-kubectl --kubeconfig ./team-lab-vc0.kubeconfig -n applications \
+kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n applications \
   wait --for=create secret/database-credentials --timeout=5m
 ```
 

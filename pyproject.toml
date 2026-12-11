@@ -22,10 +22,7 @@ tools = [
   "rumdl>=0.3.10,<0.4",
 ]
 test = ["boto3==1.44.13"]
-browser = ["playwright==1.65.1"]
-# The catalog image builds the reviewed version-parser source with these tools.
-catalog = ["stac-fastapi-pgstac[server]==7.4.0", "pypgstac[psycopg]==0.10.2", "psycopg[binary,pool]"]
-catalog-build = ["setuptools>=80", "wheel>=0.45"]
+vcluster = ["psycopg[binary]==3.3.9"]
 
 [tool.uv]
 package = false

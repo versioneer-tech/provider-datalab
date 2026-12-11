@@ -5,7 +5,6 @@
 
 import base64
 from copy import deepcopy
-import hashlib
 from pathlib import Path
 
 import yaml
@@ -13,22 +12,19 @@ import yaml
 from render import arguments, environment, manifest, render, requirements
 
 
-def main():
-    args = arguments()
-    observed = list(yaml.safe_load_all(Path("tests/observed/001-lab.yaml").read_text()))
+def oauth_observer(secret):
+    return {
+        "apiVersion": "kubernetes.m.crossplane.io/v1alpha1", "kind": "Object",
+        "metadata": {"name": "observe-oauth-client-secret-s-joe", "annotations": {
+            "crossplane.io/composition-resource-name": "observe-oauth-client-secret-s-joe"}},
+        "status": {"atProvider": {"manifest": {
+            "apiVersion": "v1", "kind": "Secret",
+            "metadata": {"name": "s-joe-oauth-client", "namespace": "default"},
+            "data": {"clientSecret": base64.b64encode(secret.encode()).decode()}}}},
+    }
 
-    def oauth_observer(secret):
-        return {
-            "apiVersion": "kubernetes.m.crossplane.io/v1alpha1", "kind": "Object",
-            "metadata": {"name": "observe-oauth-client-secret-s-joe", "annotations": {
-                "crossplane.io/composition-resource-name": "observe-oauth-client-secret-s-joe"}},
-            "status": {"atProvider": {"manifest": {
-                "apiVersion": "v1", "kind": "Secret",
-                "metadata": {"name": "s-joe-oauth-client", "namespace": "default"},
-                "data": {
-                "clientSecret": base64.b64encode(secret.encode()).decode()}}}},
-        }
 
+def check_routes(args, datalab, observed):
     for exposure in ("ingress", "gateway", "gateway-s3", "disabled-data", "internal"):
         env = environment()
         if exposure in ("ingress", "internal"):
@@ -40,12 +36,11 @@ def main():
             env["data"].update({"packageR": {"enabled": False}})
         env["data"]["registry"] = {"enabled": False}
         if exposure == "ingress":
-            env["data"]["ingress"]["annotations"] = {
-            }
+            env["data"]["ingress"]["annotations"] = {}
         if exposure == "gateway-s3":
             env["data"]["httpRoute"]["timeouts"] = {"request": "2h", "backendRequest": "1h30m"}
             env["data"]["oauth2Proxy"] = {"upstreamTimeout": "90m"}
-        resources = render(args, env, observed=observed + [oauth_observer("initial-client-secret")])
+        resources = render(args, env, source=datalab, observed=observed + [oauth_observer("initial-client-secret")])
         assert ("oauth2-client-secret-s-joe" in resources) == (
             exposure in ("ingress", "gateway", "gateway-s3")
         )
@@ -98,10 +93,12 @@ def main():
             assert "--upstream-timeout=3600s" in next(c["args"] for c in containers if c["name"] == "oauth2-proxy")
         print(f"PASS Data exposure: {exposure}", flush=True)
 
+
+def check_storage_settings(args, datalab):
     env = environment()
     env["data"]["iam"]["namespace"] = "identity"
     env["data"]["storage"].update(forcePathStyle=False)
-    resources = render(args, env)
+    resources = render(args, env, source=datalab)
     policy = manifest(resources, "data-s3-networkpolicy-s-joe")["spec"]
     destinations = [target for rule in policy["egress"] for target in rule.get("to", [])]
     assert any(target.get("namespaceSelector", {}).get("matchLabels", {}).get("kubernetes.io/metadata.name") == "identity"
@@ -115,20 +112,24 @@ def main():
                for container in containers for entry in container.get("env", []))
     print("PASS custom IAM namespace and storage path style", flush=True)
 
+
+def check_credential_rotation(args, datalab, observed):
     outputs = []
+    cookie_secrets = []
     for secret in ("initial-client-secret", "rotated-client-secret"):
-        resources = render(args, environment(), observed=observed + [oauth_observer(secret)])
+        resources = render(args, environment(), source=datalab, observed=observed + [oauth_observer(secret)])
         projected = manifest(resources, "oauth2-client-secret-s-joe")
         assert "stringData" not in projected
-        assert {key: base64.b64decode(value).decode() for key, value in projected["data"].items()} == {
-            "client_id": "s-joe", "client_secret": secret,
-            "cookie_secret": hashlib.sha256(secret.encode()).hexdigest()[:32],
-        }
+        credentials = {key: base64.b64decode(value).decode() for key, value in projected["data"].items()}
+        cookie_secrets.append(credentials.pop("cookie_secret"))
+        assert credentials == {"client_id": "s-joe", "client_secret": secret}
+        assert len(cookie_secrets[-1].encode()) == 32
         generated = resources["connection-s-joe-s3"]["stringData"]
         assert not any(key.startswith("OAUTH2_") for key in generated)
         assert "secret-s-joe-datalab" not in resources
         assert "[default]" in generated["aws-credentials"]
         outputs.append(resources)
+    assert cookie_secrets[0] != cookie_secrets[1], "Client secret rotation must replace the cookie secret"
     for name in ("data-deployment-s-joe", "data-s3-deployment-s-joe"):
         checksums = [manifest(output, name)["spec"]["template"]["metadata"]["annotations"][
             "datalabs.versioneer.at/oauth2-cookie-checksum"] for output in outputs]
@@ -142,22 +143,28 @@ def main():
         source = body.get("status", {}).get("atProvider", {}).get("manifest", {})
         if source.get("kind") == "Secret":
             source["data"] = {"redacted": None}
-    secured = render(args, required, observed=sanitized)
+    secured = render(args, required, source=datalab, observed=sanitized)
     assert secured == outputs[0]
     print("PASS redacted observer status does not change current credentials", flush=True)
 
-    pending = render(args, environment(), observed=[oauth_observer("initial-client-secret")])
+    return outputs[0]
+
+
+def check_disabled_data(args, datalab, observed, baseline):
+    pending = render(args, environment(), source=datalab, observed=[oauth_observer("initial-client-secret")])
     assert "oauth2-client-secret-s-joe" in pending
     disabled_env = environment()
     disabled_env["data"].update({"packageR": {"enabled": False}})
-    disabled = render(args, disabled_env, observed=observed + [
-        oauth_observer("initial-client-secret"), outputs[0]["oauth2-client-secret-s-joe"],
+    disabled = render(args, disabled_env, source=datalab, observed=observed + [
+        oauth_observer("initial-client-secret"), baseline["oauth2-client-secret-s-joe"],
     ])
     assert "oauth2-client-secret-s-joe" not in disabled
     assert "observe-oauth-client-secret-s-joe" in disabled
     assert disabled["keycloak-client-s-joe"]["spec"]["writeConnectionSecretToRef"]["name"] == "s-joe-oauth-client"
     print("PASS runtime OAuth credentials use the service namespace and are removed with the proxy", flush=True)
 
+
+def check_invalid_settings(args, datalab):
     for path, value, error in (
         (("ingress", "enabled"), True, "Enable only one"),
         (("httpRoute", "enabled"), False, "enableS3 requires"),
@@ -168,13 +175,15 @@ def main():
             env["data"][path[0]].pop(path[1])
         else:
             env["data"][path[0]][path[1]] = value
-        render(args, env, error=error)
+        render(args, env, source=datalab, error=error)
     env = environment()
     env["data"]["ingress"].update(enabled=True, **{"class": "test-ingress"})
     env["data"]["httpRoute"].update(enabled=False, enableS3=False)
-    render(args, env, error="ingress.secret")
+    render(args, env, source=datalab, error="ingress.secret")
     print("PASS invalid exposure settings rejected", flush=True)
 
+
+def check_timeouts(args, datalab):
     for request, backend, error in (
         ("10s", "11s", "backendRequest must not exceed request"),
         ("-1s", "1s", "httpRoute.timeouts.request must be a duration"),
@@ -182,20 +191,34 @@ def main():
     ):
         env = environment()
         env["data"]["httpRoute"]["timeouts"] = {"request": request, "backendRequest": backend}
-        render(args, env, error=error)
+        render(args, env, source=datalab, error=error)
     env = environment()
     env["data"]["oauth2Proxy"] = {"upstreamTimeout": "invalid"}
-    render(args, env, error="oauth2Proxy.upstreamTimeout must be a duration")
+    render(args, env, source=datalab, error="oauth2Proxy.upstreamTimeout must be a duration")
     for request in ("10m", "0s"):
         env = environment()
         env["data"]["httpRoute"]["timeouts"] = {"request": request}
         env["data"]["oauth2Proxy"] = {"upstreamTimeout": "0s"}
-        resources = render(args, env)
+        resources = render(args, env, source=datalab)
         assert all(rule["timeouts"] == {"request": request, "backendRequest": request}
                    for rule in manifest(resources, "data-route-s-joe")["spec"]["rules"])
         containers = manifest(resources, "data-deployment-s-joe")["spec"]["template"]["spec"]["containers"]
         assert "--upstream-timeout=0s" in next(c["args"] for c in containers if c["name"] == "oauth2-proxy")
     print("PASS route timeouts inherit request limits; zero disables deadlines", flush=True)
+
+
+def main():
+    args = arguments()
+    datalab = yaml.safe_load(Path("examples/base/001-lab.yaml").read_text())
+    datalab["spec"] = {key: datalab["spec"][key] for key in ("users", "s3")}
+    observed = list(yaml.safe_load_all(Path("tests/observed/001-lab.yaml").read_text()))
+
+    check_routes(args, datalab, observed)
+    check_storage_settings(args, datalab)
+    baseline = check_credential_rotation(args, datalab, observed)
+    check_disabled_data(args, datalab, observed, baseline)
+    check_invalid_settings(args, datalab)
+    check_timeouts(args, datalab)
 
 
 if __name__ == "__main__":

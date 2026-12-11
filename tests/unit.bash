@@ -9,18 +9,18 @@ cd "${REPO_ROOT}"
 started=${SECONDS}
 
 if [[ "${1:-}" == fast ]]; then
-  (($# == 1)) || { printf 'Usage: %s [fast|example number, such as 001]\n' "$0" >&2; exit 1; }
+  (($# == 1)) || { printf 'Usage: %s [fast|iam|s3|example number, such as 001]\n' "$0" >&2; exit 1; }
   python3 scripts/build-composition.py --check
   exec python3 -m unittest discover -s tests -p 'test_*.py' --durations 10
 fi
 
 examples=(examples/base/00*-lab.yaml)
 if (($#)); then
-  if (($# != 1)) || [[ ! -f "examples/base/$1-lab.yaml" ]]; then
-    printf 'Usage: %s [fast|example number, such as 001]\n' "$0" >&2
+  if (($# != 1)) || [[ "$1" != iam && "$1" != s3 && ! -f "examples/base/$1-lab.yaml" ]]; then
+    printf 'Usage: %s [fast|iam|s3|example number, such as 001]\n' "$0" >&2
     exit 1
   fi
-  examples=("examples/base/$1-lab.yaml")
+  if [[ "$1" == iam || "$1" == s3 ]]; then examples=(); else examples=("examples/base/$1-lab.yaml"); fi
 fi
 
 commands=(crossplane dyff docker python3)
@@ -101,6 +101,10 @@ done
 suites=()
 if (($# == 0)); then
   suites=(vclusters volumes registry s3-connections s3-exports service-connections oauth2 token-exchange)
+elif [[ "$1" == iam ]]; then
+  suites=(token-exchange)
+elif [[ "$1" == s3 ]]; then
+  suites=(s3-connections s3-exports)
 fi
 if [[ -f "${render_dir}/002x-lab.yaml" ]]; then
   suites+=(backups stores)

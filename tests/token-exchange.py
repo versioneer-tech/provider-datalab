@@ -128,9 +128,10 @@ def main():
     scoped_env["data"]["packageR"]["enabled"] = True
     scoped_source = deepcopy(source)
     scoped_source["spec"]["s3"] = {"exports": {
-        "project-a": {"source": {"bucket": "satellite-data", "prefix": "project-a/"}},
+        "project-a": {"source": {"bucket": "s-joe-bucket", "prefix": "project-a/"}},
     }}
-    verify_keycloak_policy(render(args, scoped_env, scoped_source, []))
+    from keycloak_s3 import export_resources
+    verify_keycloak_policy(render(args, scoped_env, scoped_source, []), export_resources=export_resources(args))
 
 
 if __name__ == "__main__":

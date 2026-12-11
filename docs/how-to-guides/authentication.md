@@ -25,6 +25,11 @@ Users in `spec.users` must exist in the configured realm. The first user and
 users with `userOverrides.<user>.role: admin` belong to the administrator group.
 All listed users belong to the Datalab users group.
 
+`ws_access` identifies workspace membership; `ws_admin` identifies workspace
+administration. `ws_api` permits service credential access through the
+[Workspace API](https://github.com/versioneer-tech/workspace-r/). Virtual API
+and S3 access use their own profile roles.
+
 | Managed group or account | Assigned Datalab client roles |
 | --- | --- |
 | `<datalab>` | `ws_access`, `ws_api`, every vcluster profile including built-in cluster-admin, and S3 exports |
@@ -41,9 +46,11 @@ is empty. Virtual cluster roles use `vclusters_<instance>_<group>`.
 
 ## OAuth scopes and direct login
 
-Every workspace permission requires its own optional scope. Each scope
-selects only its matching role from the subject's current grants. The provider writes the
-selected roles under `resource_access.<datalab>.roles`. Default identity
+Each workspace permission role assigned to a user or account has its own
+optional OAuth scope. Request that scope to include the role in the access
+token. The `aud` claim identifies the intended services.
+The provider writes the selected roles under
+`resource_access.<datalab>.roles`. Default identity
 scopes are `basic`, `profile`, and `email`; see the
 [identity requirements](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#identity-prerequisites).
 For the mapper design and an example, see
@@ -65,7 +72,7 @@ Roles in tokens use underscores. Dotted Kubernetes object names identify the
 resources that manage those roles; see the
 [field-by-field naming example](../architecture/0003-token-exchange-for-downscoping.md#use-underscores-in-roles-and-scope-suffixes).
 
-An unscoped token contains no workspace permission roles. Request one S3
+An unscoped Datalab token contains no workspace permission roles. Request one S3
 export scope for the selected view; `ws_api` is not needed for S3 reads. See [S3 client access](s3-access.md).
 
 A direct authorization-code request to `s-joe` can use these parameters:
@@ -90,6 +97,34 @@ You can also use a separate login client in the same realm. Its scope mappings
 control the roles in its tokens. Configure the Datalab audience on that client
 before exchanging its tokens. Exchange selects from the subject's current
 assignments; the selected role need not appear in the input token.
+
+### S3 exports through another login client
+
+With a separate login client such as `eoapi`, request `s3_exports` to include
+your S3 export roles across configured Datalabs:
+
+```text
+client_id=eoapi
+scope=openid s3_exports
+```
+
+The provider maps only declared export roles. You must already hold each
+role, directly or through groups or composites. The token keeps roles under
+their Datalab client and adds the matching audiences:
+
+```json
+{
+  "aud": ["s-joe", "s-jim"],
+  "resource_access": {
+    "s-joe": {"roles": ["s3_shared"]},
+    "s-jim": {"roles": ["s3_imagery"]}
+  }
+}
+```
+
+This scope supplies its own role and audience mappers; requesting `roles`
+is unnecessary. Other effective scopes can add roles and audiences. See
+[setup and client requirements](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#shared-s3-export-scope).
 
 ### CLI device login
 
@@ -133,10 +168,14 @@ token. The result is limited by the caller's roles. Exchange rejects the
 `<datalab>:ws_access` and `<datalab>:ws_admin` scopes, including requests that
 combine either with profile scopes. Direct human login can still use them.
 
-Post this form to the configured realm's token endpoint and authenticate as
-the confidential `s-joe` client:
+Read `token_endpoint` from `<issuerURL>/.well-known/openid-configuration`.
+Post this URL-encoded form to that endpoint, using the client secret supplied
+by the platform. For the example issuer, the endpoint is
+`https://identity.acme.com/realms/acme/protocol/openid-connect/token`:
 
 ```text
+client_id=s-joe
+client_secret=<Datalab client secret>
 grant_type=urn:ietf:params:oauth:grant-type:token-exchange
 subject_token=<caller access token>
 subject_token_type=urn:ietf:params:oauth:token-type:access_token

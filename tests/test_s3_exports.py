@@ -17,7 +17,7 @@ from helpers import ROOT, load_helpers
 class S3ExportTests(unittest.TestCase):
     def setUp(self):
         self.helpers = load_helpers("_s3_exports", "_s3_profile_data")
-        self.source = {"bucket": "satellite-data", "prefix": "processed/region-a/"}
+        self.source = {"bucket": "s-joe-bucket", "prefix": "processed/region-a/"}
 
     def test_sources_reject_paths_that_can_escape_or_alias_a_prefix(self):
         for prefix in ("/private/", "../private/", "project/../private/", "a//b/", "a\\b/", "a\n/", "a"):

@@ -21,7 +21,7 @@ Application owners supply the application image, configuration, and lifecycle.
 The examples below use virtual namespace `demo`. Add these bindings to the
 Datalab's existing `vc0` entry. PostgreSQL also needs a `pg0` store with a `dev`
 database, as in the
-[Jeff example](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/002-lab.yaml).
+[Jim example](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/002-lab.yaml).
 
 ```yaml
 spec:
@@ -94,7 +94,7 @@ server arguments, with your bucket name:
 ```bash
 mlflow server \
   --backend-store-uri sqlite:////mlflow/mlflow.db \
-  --artifacts-destination s3://satellite-data/mlruns \
+  --artifacts-destination s3://s-joe-bucket/mlruns \
   --host 0.0.0.0 \
   --port 5000
 ```

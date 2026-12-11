@@ -40,6 +40,8 @@ def environment():
                      "labels": {"datalabs.versioneer.at/name": "datalab"}},
         "data": {
             "database": {"snapshotClassName": "test-snapshots"},
+            "volumes": {"storageClasses": {"allowed": ["test-storage"]},
+                        "snapshotClassName": "test-snapshots"},
             "iam": {"realm": "acme", "issuerURL": "https://identity.acme.com/realms/acme",
                     "internalURL": "http://keycloak.keycloak:8080/realms/acme"},
             "storage": {"secretNamespace": "datalab"},

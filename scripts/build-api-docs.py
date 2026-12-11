@@ -5,6 +5,7 @@
 """Generate the Datalab API reference from its resource schema."""
 
 import argparse
+from html import escape
 from pathlib import Path
 import re
 import subprocess
@@ -16,11 +17,34 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "docs/reference-guides/api.md"
 
 
+def describe_constraints(schema, item=False):
+    details = []
+    for key, label in (("minProperties", "Minimum entries"), ("maxProperties", "Maximum entries"),
+                       ("minItems", "Minimum items"), ("maxItems", "Maximum items"),
+                       ("minLength", "Minimum length"), ("maxLength", "Maximum length")):
+        if key in schema:
+            details.append(f"{label}: {schema[key]}.")
+    if "pattern" in schema:
+        details.append(f"Pattern: <code>{escape(schema['pattern'])}</code>.")
+    # crdoc omits validation rules on array items and map values.
+    if item:
+        details.extend(rule.get("message", rule["rule"]) for rule in schema.get("x-kubernetes-validations", []))
+    if details:
+        schema["description"] = " ".join([schema.get("description", "").strip(), *details]).strip()
+    for child in schema.get("properties", {}).values():
+        describe_constraints(child)
+    for key in ("items", "additionalProperties"):
+        if isinstance(schema.get(key), dict):
+            describe_constraints(schema[key], item=True)
+
+
 def render():
     crd = yaml.safe_load((ROOT / "xrd.yaml").read_text())
     crd["apiVersion"] = "apiextensions.k8s.io/v1"
     crd["kind"] = "CustomResourceDefinition"
     crd["spec"]["versions"] = [version for version in crd["spec"]["versions"] if version.get("referenceable")]
+    for version in crd["spec"]["versions"]:
+        describe_constraints(version["schema"]["openAPIV3Schema"])
     with TemporaryDirectory(prefix="datalab-api-") as directory:
         source, output = Path(directory) / "crd.yaml", Path(directory) / "api.md"
         source.write_text(yaml.safe_dump(crd))

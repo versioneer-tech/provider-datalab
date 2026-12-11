@@ -23,11 +23,11 @@ spec:
     exports:
       all:
         source:
-          bucket: satellite-data
+          bucket: s-joe-bucket
           prefix: ""
       project-a:
         source:
-          bucket: satellite-data
+          bucket: s-joe-bucket
           prefix: projects/project-a/
 ```
 
@@ -36,7 +36,7 @@ An empty prefix selects the whole source bucket. A non-empty prefix is a
 relative path ending in `/`. A leading `/` is invalid.
 
 `all` is an ordinary export name. The example's `all` export contains only
-`satellite-data`; it does not select other backend buckets. There is no
+`s-joe-bucket`; it does not select other backend buckets. There is no
 implicit backend-wide export or permission bypass through workspace roles.
 The role identifies the named export, not its physical bucket and prefix.
 

@@ -354,8 +354,8 @@ class ImageUpdateTests(unittest.TestCase):
             results = UPDATES["test_package_updates"](ROOT)
         self.assertIn("-mod=readonly", command.call_args.args[0])
         self.assertTrue(any(item["package"] == "boto3" and item["update_available"] for item in results))
-        self.assertTrue(any(item["package"] == "playwright" and
-                            item["manifest"] == "tests/raster/requirements.txt" for item in results))
+        self.assertTrue(any(item["package"] == "psycopg" and
+                            item["manifest"] == "tests/vcluster/requirements.txt" for item in results))
         self.assertTrue(any(item["package"] == "example.test/module" for item in results))
         self.assertEqual(before, {name: (ROOT / name).read_bytes() for name in before})
 

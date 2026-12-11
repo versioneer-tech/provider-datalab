@@ -39,7 +39,7 @@ spec:
                   description: Optional EnvironmentConfig name. Use a lowercase DNS name with 1 to 63 characters. See the installation guide for selection rules.
                 users:
                   type: array
-                  description: Users associated with this datalab.
+                  description: Existing Keycloak usernames in this Datalab. The first user is an administrator; all listed users receive workspace membership and configured service profiles.
                   items:
                     type: string
                   default: []
@@ -95,6 +95,7 @@ spec:
                   properties:
                     exports:
                       type: object
+                      description: Virtual bucket names and their read-only storage sources.
                       default: {}
                       maxProperties: 20
                       x-kubernetes-validations:
@@ -102,6 +103,7 @@ spec:
                         message: Export names must use 3-40 lowercase letters, digits, or hyphens.
                       additionalProperties:
                         type: object
+                        description: One read-only export with a fixed storage source.
                         required: [source]
                         x-kubernetes-validations:
                         - rule: self.source == oldSelf.source
@@ -109,10 +111,12 @@ spec:
                         properties:
                           source:
                             type: object
+                            description: Existing backend bucket and optional object-key prefix.
                             required: [bucket]
                             properties:
                               bucket:
                                 type: string
+                                description: Backend S3 bucket readable with the Datalab storage credentials.
                                 minLength: 3
                                 maxLength: 63
                                 pattern: '^[a-z0-9][a-z0-9.-]*[a-z0-9]$'
@@ -121,6 +125,7 @@ spec:
                                   message: Select an S3 bucket name, without consecutive dots or an IP address.
                               prefix:
                                 type: string
+                                description: Backend object-key prefix omitted from client-visible keys. An empty value selects the whole bucket.
                                 default: ''
                                 maxLength: 1024
                                 pattern: '^([^\\\x00-\x1f\x7f]*)$'
@@ -129,6 +134,7 @@ spec:
                                   message: Use an empty prefix or a relative path ending in /, without empty or dot segments.
                 vclusters:
                   type: object
+                  description: Virtual Kubernetes clusters keyed by instance name.
                   default: {}
                   maxProperties: 20
                   x-kubernetes-validations:
@@ -203,14 +209,17 @@ spec:
                               description: Service instance, primary for storage, or a predefined custom Secret name.
                             target:
                               type: object
+                              description: Destination Secret in this virtual cluster.
                               required: [namespace, name]
                               properties:
                                 namespace:
                                   type: string
+                                  description: Virtual namespace to create for the Secret.
                                   maxLength: 63
                                   pattern: ^[a-z]([a-z0-9-]*[a-z0-9])?$
                                 name:
                                   type: string
+                                  description: Secret name in the virtual namespace. The copy keeps the source data keys.
                                   maxLength: 253
                                   pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
                       volumeBindings:
@@ -231,10 +240,12 @@ spec:
                               description: A name declared in spec.volumes.
                             target:
                               type: object
+                              description: Virtual PVC backed by the named host volume, without a second storage allocation.
                               required: [namespace, name]
                               properties:
                                 namespace:
                                   type: string
+                                  description: Virtual workload namespace to create for the PVC.
                                   maxLength: 63
                                   pattern: ^[a-z]([a-z0-9-]*[a-z0-9])?$
                                   x-kubernetes-validations:
@@ -301,18 +312,24 @@ spec:
                     properties:
                       name:
                         type: string
+                        description: Instance name from spec.vclusters.
                       phase:
                         type: string
+                        description: Observed lifecycle phase. Running confirms the control plane; connection readiness also checks routes and access.
                         enum: [Starting, Running, Hibernating, Hibernated, Resuming, Failed]
                       message:
                         type: string
+                        description: Explanation of the current lifecycle phase or cleanup failure.
                       cleanupJob:
                         type: string
+                        description: Host Job that removes this instance's synced Pods during hibernation.
                       cleanupGeneration:
                         type: integer
+                        description: Datalab generation associated with the retained cleanup Job.
                         format: int64
                       observedGeneration:
                         type: integer
+                        description: Datalab generation evaluated for this lifecycle state. Compare it with metadata.generation before using the status.
                         format: int64
                 volumes:
                   type: array
@@ -325,19 +342,25 @@ spec:
                     properties:
                       name:
                         type: string
+                        description: Volume name from spec.volumes.
                       pvcRef:
                         type: object
+                        description: Named host PVC, independent of virtual cluster state.
                         required: [name, namespace]
                         properties:
                           name:
                             type: string
+                            description: Host PVC name.
                           namespace:
                             type: string
+                            description: Datalab service namespace that contains the PVC.
                       phase:
                         type: string
+                        description: Observed host PVC phase. WaitForFirstConsumer storage can remain Pending until a workload mounts it.
                         enum: [Pending, Bound, Lost]
                       backup:
                         type: object
+                        description: Completed CSI snapshots for the current host PVC. Check failed backup Jobs separately.
                         required: [readySnapshots]
                         properties:
                           readySnapshots:
@@ -355,10 +378,13 @@ spec:
                   properties:
                     endpoint:
                       type: string
+                      description: HTTPS S3 proxy address shared with the Data browser hostname.
                     ready:
                       type: boolean
+                      description: Whether the S3 runtime, routing, and profile configuration are current and ready. Check identity readiness on each profile.
                     profiles:
                       type: array
+                      description: Declared read-only exports and their public client settings. Access tokens remain with the caller.
                       x-kubernetes-list-type: atomic
                       items:
                         type: object
@@ -366,16 +392,22 @@ spec:
                         properties:
                           name:
                             type: string
+                            description: Export name from spec.s3.exports.
                           role:
                             type: string
+                            description: Required Keycloak client role, such as s3_vienna.
                           scope:
                             type: string
+                            description: Optional OAuth scope for this export when using the Datalab client.
                           accessKeyId:
                             type: string
+                            description: Public signing identifier used as both the S3 access key ID and secret access key. A valid access token is also required.
                           bucket:
                             type: string
+                            description: Virtual bucket name presented to S3 clients, without the backend bucket or prefix.
                           ready:
                             type: boolean
+                            description: Whether this export's configuration, routing, runtime, and identity resources are ready. This does not grant caller access.
                 oauth2:
                   type: array
                   description: OAuth2 discovery by client ID. Contains metadata and Secret references only.
@@ -391,18 +423,24 @@ spec:
                       type:
                         type: string
                         enum: [client]
+                        description: OAuth credential source type; always client.
                       issuerUrl:
                         type: string
+                        description: Public OIDC issuer for this Datalab client.
                       secretRef:
                         type: object
+                        description: Source Secret with the Datalab OAuth client credentials. Read permission is required separately.
                         required: [name, namespace]
                         properties:
                           name:
                             type: string
+                            description: OAuth client credential Secret name.
                           namespace:
                             type: string
+                            description: Claim namespace that contains the OAuth client credential Secret.
                       ready:
                         type: boolean
+                        description: Whether the observed client and source Secret are ready and their credentials match.
                 connections:
                   type: array
                   description: Service and virtual API connection metadata. Managed service and custom connections are ready when their published Secret in the Datalab namespace matches the available source. Readiness does not confirm delivery into a virtual cluster or caller authorization.
@@ -414,8 +452,10 @@ spec:
                     properties:
                       name:
                         type: string
+                        description: Service instance name, primary for storage or registry, a custom Secret name, or vclusters.<instance>.<group> for a virtual API profile.
                       type:
                         type: string
+                        description: Connection service or profile type. Select it together with name.
                         enum: [s3, postgres, valkey, registry, custom, vcluster]
                       names:
                         type: array
@@ -424,24 +464,33 @@ spec:
                         description: Logical database names or Valkey key prefixes for a managed store instance.
                       instance:
                         type: string
+                        description: Virtual cluster instance name; present for vcluster connections.
                       group:
                         type: string
+                        description: Virtual API profile name; present for vcluster connections.
                       targetNamespace:
                         type: string
+                        description: Default virtual namespace for the profile, or '*' for cluster administration.
                       role:
                         type: string
+                        description: Kubernetes ClusterRole granted to the virtual API profile.
                       endpoint:
                         type: string
+                        description: Service or virtual API address. Managed stores can use separate host and port values in their connection Secrets.
                       region:
                         type: string
                         description: S3 region, when configured.
                       ready:
                         type: boolean
+                        description: Whether this connection's source and required resources are current and ready. This does not confirm caller authorization or delivery into a virtual cluster.
                       secretRef:
                         type: object
+                        description: Secret with service credentials or public virtual API settings. Read its name and namespace from this reference.
                         required: [name, namespace]
                         properties:
                           name:
                             type: string
+                            description: Connection Secret name; long generated names can be shortened with a hash.
                           namespace:
                             type: string
+                            description: Namespace that contains the referenced Secret. Storage can refer directly to the configured source namespace.

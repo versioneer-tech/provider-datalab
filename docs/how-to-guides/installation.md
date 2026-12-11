@@ -9,34 +9,38 @@ commands need permission to install cluster resources and create namespaces.
 
 ## Prerequisites
 
-The cluster needs Crossplane and Keycloak. The CNI must enforce Kubernetes
-NetworkPolicy. Data and the optional registry need an S3-compatible object
-store. Install an ingress or Gateway controller when public routes are enabled.
-Use Crossplane from the supported range in the package's
-[metadata](https://github.com/versioneer-tech/provider-datalab/blob/main/crossplane.yaml).
+The installation commands need kubectl, Helm, and Python with PyYAML.
+
+Use Crossplane 2.4.3 or later in the v2 series, as required by the
+[package metadata](https://github.com/versioneer-tech/provider-datalab/blob/main/crossplane.yaml),
+and Keycloak 26.8.1 or later. The CNI must enforce Kubernetes NetworkPolicy.
+Data and the optional registry need an S3-compatible object store.
 
 PostgreSQL requires CloudNativePG. Valkey uses a native StatefulSet and needs
 no store operator. Install the [PostgreSQL controller](#postgresql-controller) before requesting a store;
 enabled backups also need the [snapshot prerequisites](#volume-snapshots).
 
-Gateway exposure also needs a Gateway API controller. Data uses HTTPRoute
-with HTTP and TLS-terminating HTTPS listeners. External PostgreSQL access uses
-`TLSRoute` in `gateway.networking.k8s.io/v1` and direct TLS with SNI.
+Use Kubernetes `1.36` for the complete Datalab feature set and the supported
+CloudNativePG range. CloudNativePG `1.30` also tests Kubernetes `1.37`, but does
+not list it as supported. See its [support table](https://cloudnative-pg.io/docs/1.30/supported_releases/).
+
+Public routes need an Ingress or Gateway API controller. Gateway Data exposure
+uses HTTPRoute with HTTP and TLS-terminating HTTPS listeners. External
+PostgreSQL access uses `TLSRoute` in `gateway.networking.k8s.io/v1` and direct
+TLS with SNI.
 
 For `spec.vclusters`, apply the supplied provider RBAC and configure an HTTPS
 issuer, allowed StorageClasses, and an HTTPS Gateway listener. The package runs
 vCluster OSS with the Kubernetes image pinned in the
 [control-plane template](https://github.com/versioneer-tech/provider-datalab/blob/main/templates/vcluster/statefulset.yaml). The host needs
-ValidatingAdmissionPolicy and BackendTLSPolicy support. Volume bindings require
-host Kubernetes 1.36 or later with `admissionregistration.k8s.io/v1`
-MutatingAdmissionPolicy support. See
+ValidatingAdmissionPolicy and BackendTLSPolicy support. Volume bindings also
+need the `admissionregistration.k8s.io/v1` MutatingAdmissionPolicy APIs. See
 [virtual cluster setup](vcluster.md#platform-settings).
 Application owners install their controllers and workloads through the virtual
 API. Use [Volumes](volumes.md) to check persistent volumes after setup.
 
 ### Dependency baseline
 
-The package requires Crossplane 2.4.3 or later in the v2 series.
 The [provider manifests](https://github.com/versioneer-tech/provider-datalab/blob/main/dependencies/02-providers.yaml)
 and [function manifests](https://github.com/versioneer-tech/provider-datalab/blob/main/dependencies/functions.yaml)
 contain the package versions and immutable image references. Use those files
@@ -53,9 +57,8 @@ helm install crossplane "${chart}" \
   --post-renderer scripts/crossplane-probes.py
 ```
 
-The installation commands need Python with PyYAML. Keep the supplied Helm
-values and `runtimeConfigRef` settings for resource activation, Pod security,
-and health checks.
+Keep the supplied Helm values and `runtimeConfigRef` settings for resource
+activation, Pod security, and health checks.
 
 The Kubernetes provider watches resources and redacts Secret data in Object
 status. The composition reads source Secrets directly by namespace and name;
@@ -83,10 +86,6 @@ helm upgrade --install cnpg "${chart}" \
   --post-renderer scripts/components.py \
   --set fullnameOverride=cnpg --wait
 ```
-
-Use Kubernetes `1.36` for the complete Datalab feature set and the supported
-CloudNativePG range. CloudNativePG `1.30` also tests Kubernetes `1.37`, but does
-not list it as supported. See its [support table](https://cloudnative-pg.io/docs/1.30/supported_releases/).
 
 ## 1. Choose the claim namespace
 
@@ -141,16 +140,26 @@ in `workspace` through your platform's Secret tools. The Keycloak account needs
 permission to manage clients, client scopes, service-account roles, groups, memberships, role
 mappings, and client policies in the target realm.
 
+The supplied ProviderConfig reads `workspace/keycloak-secret`, key
+`credentials`. For service-account authentication, its value is a JSON object
+with `url` (the Keycloak server base URL), `realm` (the authentication realm),
+`client_id`, and `client_secret`. The authentication realm can differ from
+`iam.realm`, which selects the realm to manage. See the provider's
+[credential reference](https://crossplane-contrib.github.io/provider-keycloak/docs/using/reference/credentials/)
+for other login methods and required client scopes.
+
 Then configure both providers in the claim namespace:
 
 ```bash
 kubectl apply -n workspace -f dependencies/03-providerConfigs.yaml
 ```
 
-Use Keycloak 26.8.1 or later. Configure identity scopes, client policies, and
-browser sign-in as described in [Authentication](authentication.md).
+Configure identity scopes, client policies, and browser sign-in as described
+in [Authentication](authentication.md).
 The realm must permit the built-in `offline_access` scope and user role for
 [CLI device login](vcluster.md#human-access).
+For export tokens through separate login clients, configure the optional
+[shared S3 export scope](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#shared-s3-export-scope).
 
 Use the package pins in the dependency manifests. Wait for the provider and
 function revisions to report healthy before installing the configuration
@@ -268,6 +277,98 @@ kubectl apply -f datalab-environment.yaml
 Configure the [identity prerequisites](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#identity-prerequisites)
 before users access the services.
 
+## 5. Supply storage credentials
+
+Create the object-storage bucket and credentials through your platform's
+storage process or [Provider Storage](https://provider-storage.versioneer.at/).
+Provider Datalab reads an existing input Secret with the same name as the Datalab.
+
+The Secret must exist in `storage.secretNamespace` and contain
+`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. The storage identity must
+permit bucket listing with `s3:ListAllMyBuckets`. The endpoint must support
+path-style S3 requests.
+
+The registry needs a bucket with the same name as the Datalab and permission
+to read, write, list, delete, and use multipart uploads. Distribution uses its
+standard object layout without an extra prefix or PVC. Disabling the registry
+retains its S3 objects. The registry is disabled by default. Set
+`registry.enabled: true` only when the platform provides this storage.
+
+S3 exports can select other existing buckets. The source credentials must
+permit reads of each declared source; Joe's base example uses `s-joe-bucket`.
+
+For a manual setup, create the Secret with your credential values:
+
+```bash
+kubectl -n datalab create secret generic s-joe \
+  --from-literal=AWS_ACCESS_KEY_ID='<KEY_ID>' \
+  --from-literal=AWS_SECRET_ACCESS_KEY='<SECRET>'
+```
+
+Use the platform's Secret tools for shared installations. Keep live
+credentials out of Git.
+
+## 6. Create a Datalab
+
+Save this resource as `datalab.yaml`. The user `joe` must already exist in
+Keycloak. This minimal resource enables the platform's default services. The
+[Joe example](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/001-lab.yaml)
+also declares S3 exports, a virtual cluster, a named volume, and PostgreSQL.
+
+```yaml
+apiVersion: versioneer.at/v1
+kind: Datalab
+metadata:
+  name: s-joe
+  namespace: workspace
+spec:
+  users:
+  - joe
+```
+
+Apply it and check its conditions:
+
+```bash
+kubectl apply -f datalab.yaml
+kubectl get datalabs -n workspace
+kubectl describe datalab s-joe -n workspace
+```
+
+See [Managed services](usage_concepts.md) for volumes, databases, and sharing.
+
+## 7. Check the installation
+
+Check that provider and function revisions are healthy and that the
+Datalab reports `Synced=True` and `Ready=True`:
+
+```bash
+kubectl get providers.pkg.crossplane.io
+kubectl get providerrevisions.pkg.crossplane.io
+kubectl get functions.pkg.crossplane.io
+kubectl get functionrevisions.pkg.crossplane.io
+kubectl get configurations.pkg.crossplane.io
+kubectl get configurationrevisions.pkg.crossplane.io
+kubectl get datalabs -n workspace
+```
+
+If reconciliation fails, read the Datalab conditions and events. Check that
+the required APIs are served. The provider APIs used here are namespaced:
+
+```bash
+kubectl api-resources --api-group=kubernetes.m.crossplane.io
+kubectl api-resources --api-group=keycloak.m.crossplane.io
+kubectl api-resources --api-group=gateway.networking.k8s.io
+kubectl api-resources --api-group=postgresql.cnpg.io
+```
+
+Verify the Data address, storage access, and each requested service before
+giving users access. For virtual clusters, also check user login, application
+installation, and [volume persistence](volumes.md).
+
+## Optional configuration
+
+The following settings extend the shared environment from [step 4](#4-set-the-shared-environment). Configure service routes before giving users access.
+
 ### Named environment override
 
 For a named override, set the optional `spec.environmentName`. It has no
@@ -291,7 +392,7 @@ data:
 apiVersion: versioneer.at/v1
 kind: Datalab
 metadata:
-  name: team-workspace
+  name: s-jane
   namespace: workspace
 spec:
   environmentName: team-datalab
@@ -299,7 +400,7 @@ spec:
 ```
 
 This override retains the other shared quota settings. A labeled config named
-`team-workspace` takes precedence.
+`s-jane` takes precedence.
 
 ### Service addresses
 
@@ -429,6 +530,7 @@ to containers without the corresponding resource settings.
 | Setting | Default | Use |
 | --- | --- | --- |
 | `iam.realm` | `default` | Keycloak realm; users must already exist here. |
+| `iam.s3ExportsScopeRef` | Not set | Shared `s3_exports` scope: resource `name` and optional `namespace`. |
 | `iam.namespace` | `keycloak` | Namespace selected by IAM egress rules. |
 | `iam.issuerURL` | Not set | Public OIDC issuer for Data and virtual cluster access. |
 | `iam.internalURL` | Not set | Token and signing-key URL; required for permanent Data exposure. |
@@ -518,90 +620,6 @@ See [connection bindings](connections.md#bind-a-connection).
 
 See [Network access in SECURITY.md](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#network-access)
 for host network ranges, cross-namespace rules, and policy checks.
-
-## 5. Supply storage credentials
-
-Create the object-storage bucket and credentials through your platform's
-storage process or [Provider Storage](https://provider-storage.versioneer.at/).
-Provider Datalab reads an existing input Secret with the same name as the Datalab.
-
-The Secret must exist in `storage.secretNamespace` and contain
-`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. The storage identity must
-permit bucket listing with `s3:ListAllMyBuckets`. The endpoint must support
-path-style S3 requests.
-
-The registry needs a bucket with the same name as the Datalab and permission
-to read, write, list, delete, and use multipart uploads. Distribution uses its
-standard object layout without an extra prefix or PVC. Disabling the registry
-retains its S3 objects. The registry is disabled by default. Set
-`registry.enabled: true` only when the platform provides this storage.
-
-For a manual setup, create the Secret with your credential values:
-
-```bash
-kubectl -n datalab create secret generic s-joe \
-  --from-literal=AWS_ACCESS_KEY_ID='<KEY_ID>' \
-  --from-literal=AWS_SECRET_ACCESS_KEY='<SECRET>'
-```
-
-Use the platform's Secret tools for shared installations. Keep live
-credentials out of Git.
-
-## 6. Create a Datalab
-
-Save this resource as `datalab.yaml`. The user `joe` must already exist in
-Keycloak. This uses the [Joe example](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/001-lab.yaml)
-with an explicit claim namespace.
-
-```yaml
-apiVersion: versioneer.at/v1
-kind: Datalab
-metadata:
-  name: s-joe
-  namespace: workspace
-spec:
-  users:
-  - joe
-```
-
-Apply it and check its conditions:
-
-```bash
-kubectl apply -f datalab.yaml
-kubectl get datalabs -n workspace
-kubectl describe datalab s-joe -n workspace
-```
-
-See [Managed services](usage_concepts.md) for volumes, databases, and sharing.
-
-## 7. Check the installation
-
-Check that provider and function revisions are healthy and that the
-Datalab reports `Synced=True` and `Ready=True`:
-
-```bash
-kubectl get providers.pkg.crossplane.io
-kubectl get providerrevisions.pkg.crossplane.io
-kubectl get functions.pkg.crossplane.io
-kubectl get functionrevisions.pkg.crossplane.io
-kubectl get configurations.pkg.crossplane.io
-kubectl get configurationrevisions.pkg.crossplane.io
-kubectl get datalabs -n workspace
-```
-
-If reconciliation fails, read the Datalab conditions and events. Check that
-the required APIs are served. The provider APIs used here are namespaced:
-
-```bash
-kubectl api-resources --api-group=kubernetes.m.crossplane.io
-kubectl api-resources --api-group=keycloak.m.crossplane.io
-kubectl api-resources --api-group=gateway.networking.k8s.io
-kubectl api-resources --api-group=postgresql.cnpg.io
-```
-
-Verify the Data address, storage access, and each requested service before
-giving users access. For virtual clusters, also check user login, application
-installation, and [volume persistence](volumes.md).
 
 ## Volume snapshots
 

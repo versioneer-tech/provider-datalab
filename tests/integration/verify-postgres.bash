@@ -17,8 +17,6 @@ POSTGRES_SNAPSHOTS=false
 
 readonly DATALAB_NAME=verify-postgres
 readonly POSTGRES_NAMESPACE="${DATALAB_NAME}"
-readonly POSTGRES_CLUSTER=postgres-pg0
-readonly STORAGE_SECRET=verify-postgres
 readonly CONNECTION_SECRET="${DATALAB_NAME}-postgres-pg0"
 readonly POSTGRES_URL_KEY=verify_url
 readonly PROBE_NAME=verify-postgres
@@ -29,7 +27,6 @@ apply_postgres_datalab() {
   apply_template "${MANIFEST_DIR}/postgres/datalab.yaml" \
     DATALAB_NAME "${DATALAB_NAME}" \
     WORKSPACE_NAMESPACE "${WORKSPACE_NAMESPACE}" \
-    STORAGE_SECRET "${STORAGE_SECRET}" \
     BACKUPS_ENABLED "${POSTGRES_SNAPSHOTS}"
 }
 

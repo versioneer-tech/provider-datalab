@@ -17,7 +17,7 @@ Response times depend on maintainer availability.
 
 CI uses the [local check commands](README.md#checks). Full Tests runs include
 file and secret checks, strict documentation, units, all eight integration
-profiles, the S3 access demo on Kind, and candidate scans. Draft PRs defer
+profiles and candidate scans. Draft PRs defer
 cluster tests. Documentation-only changes run file and documentation checks;
 manual and release calls run all checks.
 
@@ -213,6 +213,42 @@ The realm must permit the `offline_access` scope and role for CLI device login.
 See [Authentication](docs/how-to-guides/authentication.md) for generated roles,
 scopes, and login flows.
 
+### Shared S3 export scope
+
+Create one platform-owned `s3_exports` scope per realm. Adapt the realm,
+namespace, and provider reference in [the bootstrap manifest](examples/s3-export-scope.yaml).
+Apply it after the Keycloak provider configuration:
+
+```bash
+kubectl apply -f examples/s3-export-scope.yaml
+```
+
+Set its resource name in the EnvironmentConfig:
+
+```yaml
+data:
+  iam:
+    realm: acme
+    s3ExportsScopeRef:
+      name: acme-s3-exports
+      namespace: workspace
+```
+
+Each Datalab manages its export bindings and claim mapper. The platform owns
+the shared scope and audience mapper, outside Datalab compositions. Omit
+`s3ExportsScopeRef` to disable these bindings. Its namespace defaults to the
+Datalab's claim namespace.
+
+On a separate login client such as `eoapi`, set `fullScopeAllowed=false` and
+link `s3_exports` as an approved default or optional scope. Do not link it to
+a Datalab client or make it a realm-wide default. Keycloak selects the
+requesting client's own held roles, even with Full Scope Allowed off.
+
+Other effective scopes can add roles and audiences. For export-only Datalab
+entries, those scopes and client mappings must select no other Datalab roles.
+Keep export roles free of composite members and keep Datalab Role Name
+selectors off consumer clients. See the [request example](docs/how-to-guides/authentication.md#s3-exports-through-another-login-client).
+
 ## Login clients
 
 Check OAuth state, use PKCE, and authenticate the confidential client when
@@ -329,8 +365,8 @@ to remove completed cold Backups older than seven days. Kubernetes then removes
 their owned snapshots. It checks once an hour and does not target other stores.
 
 Use a Kyverno installation that serves `policies.kyverno.io/v1`
-`NamespacedDeletingPolicy`. Replace `team-demo`, `postgres-main`, and
-`postgres-snapshot-main` with the Datalab namespace, native cluster name, and
+`NamespacedDeletingPolicy`. Replace `s-jim`, `postgres-pg0`, and
+`postgres-snapshot-pg0` with the Datalab namespace, native cluster name, and
 schedule name. Replace the RoleBinding subject with the installed cleanup
 controller's ServiceAccount and namespace. This grants additional Backup access
 only in the selected namespace. Provider Datalab does not install Kyverno or

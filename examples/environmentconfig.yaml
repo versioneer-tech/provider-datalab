@@ -8,20 +8,31 @@ metadata:
   labels:
     datalabs.versioneer.at/name: datalab
 data:
-  images:
   iam:
     realm: acme
+    issuerURL: https://identity.acme.com/realms/acme
+    internalURL: http://keycloak.keycloak:8080/realms/acme
+    s3ExportsScopeRef:
+      name: acme-s3-exports
+      namespace: workspace
     redirectURIs: []
     webOrigins: []
   ingress:
     class: ""
     domain: lab.acme.com
     secret: wildcard-tls
+  httpRoute:
+    enabled: true
+    enableS3: true
+    parentName: default
+    parentNamespace: projectcontour
+    sectionName: workspaces-https
+    httpSectionName: workspaces-http
   storage:
     endpoint: https://s3.acme.com
     forcePathStyle: 'true'
     provider: Other
-    region: acme
+    region: us-east-1
     secretNamespace: datalab
   network:
     externalEgressCIDRs:

@@ -46,4 +46,4 @@ spec:
       type: postgres
       storage: 1Gi
       names:
-      - catalog
+      - probe

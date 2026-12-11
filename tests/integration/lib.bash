@@ -177,9 +177,9 @@ check_test_images() {
   [[ -z "${PROVIDER_DATALAB_IMAGE_REGISTRY:-}" ]] || return 0
   case "$1" in
     all)
-      [[ -n "${S3_CLIENT_IMAGE:-}" && -n "${VCLUSTER_CLIENT_IMAGE:-}" && -n "${VCLUSTER_CATALOG_IMAGE:-}" ]] && return 0 ;;
+      [[ -n "${S3_CLIENT_IMAGE:-}" && -n "${VCLUSTER_CLIENT_IMAGE:-}" && -n "${VCLUSTER_PROBE_IMAGE:-}" ]] && return 0 ;;
     verify-s3) [[ -n "${S3_CLIENT_IMAGE:-}" ]] && return 0 ;;
-    verify-vcluster) [[ -n "${VCLUSTER_CLIENT_IMAGE:-}" && -n "${VCLUSTER_CATALOG_IMAGE:-}" ]] && return 0 ;;
+    verify-vcluster) [[ -n "${VCLUSTER_CLIENT_IMAGE:-}" && -n "${VCLUSTER_PROBE_IMAGE:-}" ]] && return 0 ;;
     *) return 0 ;;
   esac
   printf 'Supply an image registry or the prebuilt images required by this profile.\n' >&2

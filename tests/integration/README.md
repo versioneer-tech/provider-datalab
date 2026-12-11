@@ -24,7 +24,8 @@ Snapshot checks require a matching StorageClass and VolumeSnapshotClass with
 `Delete` policy, the snapshot APIs, and snapshot management permissions. The
 probe checks access for the test identity, Crossplane, and the Kubernetes
 provider. Supply `--snapshot-class` to enable it. Without that option, snapshot
-checks are skipped on existing targets. With that option, failed snapshot
+checks are skipped on existing targets; the volume and Valkey profiles are
+skipped in full. With that option, failed snapshot
 prerequisites stop the run.
 After setup, volume tests check the generated backup ServiceAccount's access.
 Other PVCs, Secrets, snapshot contents, class changes, and snapshots in another
@@ -63,10 +64,10 @@ The registry must accept pushes and be reachable from cluster nodes. The
 runner uses an empty Docker config unless you supply `--docker-config <directory>`
 with a config prepared for the test. To use published images,
 omit `--image-registry` and set `S3_CLIENT_IMAGE`, `VCLUSTER_CLIENT_IMAGE`, and
-`VCLUSTER_CATALOG_IMAGE`. Build them from the matching Dockerfiles in this
+`VCLUSTER_PROBE_IMAGE`. Build them from the matching Dockerfiles in this
 checkout. For private images, create a pull Secret in `workspace` and pass its
 name with `--image-pull-secret`. The suite copies it to the S3 client namespace
-and binds it into the nested catalog namespace.
+and binds it into the virtual probe namespace.
 
 Standalone profile scripts use `PROVIDER_DATALAB_CLUSTER=existing`,
 `PROVIDER_DATALAB_KUBECONFIG`, and `PROVIDER_DATALAB_CONTEXT` for the target.
@@ -83,10 +84,6 @@ Use `PROVIDER_DATALAB_CONTROL_PLANE_STORAGE_CLASS` when control-plane PVCs need
 a different class from workload and snapshot-test PVCs.
 
 ## Run profiles
-
-The full Kind command runs the [S3 access examples](../README.md#s3-access-examples)
-after the eight service profiles. Other targets skip them. Vienna imagery
-requires a separate download; the Web Editor browser check runs separately.
 
 Run all profiles with one platform setup, or select one profile:
 
@@ -116,8 +113,7 @@ is for the dedicated test cluster.
 
 The runner reapplies the checked charts and image pins before the tests.
 Successful service profiles remove their test resources; failed profiles keep
-them for diagnosis. The S3 access demo retains its resources for inspection.
-To keep a successful service profile, set its variable to `1`:
+them for diagnosis. To keep a successful service profile, set its variable to `1`:
 
 | Profile | Variable |
 | --- | --- |
@@ -141,7 +137,7 @@ To keep a successful service profile, set its variable to `1`:
 | `verify-postgres` | [PostgreSQL](manifests/postgres/datalab.yaml) | SQL over TLS, named-user login, password rotation, logical-name retention, store type admission, PostGIS, native cold snapshot scheduling and recovery, Backup-owned snapshot cleanup, and backup disable. `pg1` has no backups. |
 | `verify-valkey` | [Valkey](manifests/valkey/datalab.yaml) | Published key prefixes; data PVC expansion when its StorageClass allows it; CSI capture, failed backup preservation, retention, RDB recovery in a new PVC, AOF restart, and disable without loss of recovery points. |
 | `verify-volumes` | [Volumes](manifests/volumes/datalab.yaml) | Host PVCs, snapshot Jobs, restore contents, retention, backup status, and storage removal without a virtual cluster. |
-| `verify-vcluster` | [Virtual clusters](manifests/vcluster/datalab.yaml) | Access, routing, workload and STAC behavior, and application PVC persistence. See below. |
+| `verify-vcluster` | [Virtual clusters](manifests/vcluster/datalab.yaml) | Access, HTTP and PostgreSQL probes, routing, lifecycle, and application PVC persistence. See below. |
 
 Fixtures use profile-named Secrets and enable the services they test. Deployed
 providers, functions, and service containers must have readiness and liveness
@@ -199,8 +195,8 @@ certificate for `*.lab.acme.com`.
 The `test-login` client uses generated passwords to obtain user tokens.
 Checks cover members, administrators, unauthorized profiles, exact roles and
 audiences, and rejection of human workspace scopes during token exchange.
-Deleting the test client in Keycloak must restore credentials, scopes,
-and role grants with a new client ID.
+Deleting the Datalab's Keycloak client must trigger recreation of its
+credentials, scopes, and role grants with a new client UUID.
 
 The workspace service account holds every configured vcluster profile and
 `ws_api`, without human workspace roles. Unscoped tokens contain no permission
@@ -224,8 +220,10 @@ unavailable, named-volume checks are skipped under the
 application PVCs, authentication, routing, and lifecycle.
 
 Other checks cover OAuth2 discovery, source Secret deletion and recovery,
-and separate custom Secrets for users. STAC item search must still work
-after both instances hibernate and resume and after a control-plane restart.
+and separate custom Secrets for Datalabs. A small HTTP workload uses the bound
+PostgreSQL connection to write a random marker. Reads must return that marker
+after workload replacement, both instances hibernate and resume, and a
+control-plane restart. Recovery checks never write the marker again.
 Hibernation must remove their synced Pods, keep the same PVCs, and leave PostgreSQL
 ready. Removing one virtual cluster must leave the
 other cluster and PostgreSQL available.
