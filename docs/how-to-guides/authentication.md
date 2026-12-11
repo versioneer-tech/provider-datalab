@@ -6,14 +6,14 @@ Use that client for browser login, CLI device login, machine access, and
 restricted user-token exchange. The same client credentials and Secret
 references serve these flows.
 
-The operator must configure the
+Configure the
 [identity prerequisites](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#identity-prerequisites).
 
 Choose the flow for your task:
 
 | Task | Instructions |
 | --- | --- |
-| Sign in to the Data browser | Open the published Data address and follow its sign-in page. |
+| Sign in to the data browser | Open the published data browser address and follow its sign-in page. |
 | Use kubectl as yourself | [Virtual cluster device login](vcluster.md#human-access) |
 | Give another caller a limited user token | [User-token exchange](#user-token-exchange), then [delegated access](vcluster.md#delegated-access) |
 | Connect an automated workload | [Machine access](vcluster.md#machine-access) |
@@ -86,7 +86,7 @@ scope=openid profile email s-joe:ws_access s-joe:vclusters_vc0_namespace-demo
 
 Add `http://localhost:8080/callback` to `EnvironmentConfig.data.iam.redirectURIs`
 for this example. Set `iam.webOrigins` only for additional browser origins.
-The Data callback is included by default.
+The data browser's callback is included by default.
 
 For a namespace-only direct login, request only the namespace permission
 scope and the required identity scopes. Follow the
@@ -280,9 +280,9 @@ They do not need the runtime OAuth Secret below. See
 | Secret | Namespace | Use |
 | --- | --- | --- |
 | `<datalab>-oauth-client` | Claim namespace | Source credentials for the existing Datalab client |
-| `<datalab>-oauth2-client` | Runtime namespace | Created only for public Data/S3 OAuth2 proxies; contains `client_id`, `client_secret`, and `cookie_secret` |
+| `<datalab>-oauth2-client` | Runtime namespace | Created only for public data browser/S3 OAuth2 proxies; contains `client_id`, `client_secret`, and `cookie_secret` |
 
-The runtime copy is needed only when Data is enabled and exposed through an
+The runtime copy is needed only when the data browser is enabled and exposed through an
 Ingress or HTTPRoute. It uses the Datalab service namespace and is removed
 when that proxy is disabled. Token exchange and virtual-cluster access do not
 need this copy. Storage and database Secrets do not contain OAuth credentials.

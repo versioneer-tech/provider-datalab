@@ -274,7 +274,7 @@ token can forward ports where its role permits; it does not need `ws_access`.
 A `ws_api`-only service account cannot access the virtual cluster.
 
 Application owners install their controllers and define their runtime access.
-Keep application credentials separate from the Data and S3 proxy Secrets.
+Keep application credentials separate from the data browser and S3 proxy Secrets.
 Port forwarding authenticates the API connection; direct Pod traffic needs the
 application's own controls when required. The shared network boundary is
 described in [ADR-001](0001-use-the-datalab-crd-as-the-workspace-contract.md#use-datalab-for-team-resources).

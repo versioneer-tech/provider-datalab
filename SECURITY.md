@@ -402,12 +402,12 @@ platform controls when needed.
 | `allow-namespace-ingress` | By default | Traffic from Pods in the same host service namespace. |
 | `deny-egress` | By default | No egress by itself; other policies can allow traffic. |
 | `allow-namespace-egress` | By default | Traffic to Pods in the same runtime namespace. |
-| `allow-dns-egress` | External egress, Data, registry, or vCluster is enabled | DNS to `kube-system` on TCP and UDP port 53. |
+| `allow-dns-egress` | External egress, data browser, registry, or vCluster is enabled | DNS to `kube-system` on TCP and UDP port 53. |
 | `allow-external-egress` | External egress is enabled | The configured external CIDRs, minus excluded ranges. |
 | `allow-internal-egress` | Internal targets are configured | The selected backend Pods and ports in other namespaces. |
 | `allow-internal-ingress` | Internal sources are configured | The selected source Pods and ports from other namespaces. Target selectors can limit the receiving Pods. |
 
-The DNS rule lets Data and the registry resolve storage hosts and lets
+The DNS rule lets the data browser and registry resolve storage hosts and lets
 workloads resolve their vCluster Service. Same-namespace rules permit access
 to the Datalab's virtual API.
 
@@ -424,8 +424,8 @@ express ordered deny rules or DNS-name rules.
 
 | Service | Allowed ingress and dependency access |
 | --- | --- |
-| Data | Internal packageR on TCP 8888; permanent access through its OAuth proxy on 4180. |
-| S3 | Gateway on TCP 8080. Data and S3 proxies reach IAM on TCP 8080 in `iam.namespace`. |
+| Data browser | Internal packageR on TCP 8888; permanent access through its OAuth proxy on 4180. |
+| S3 | Gateway on TCP 8080. Browser and S3 proxies reach IAM on TCP 8080 in `iam.namespace`. |
 | Registry | TCP 5000; the health listener stays private. |
 | Virtual API | Gateway on TCP 8443, plus required control-plane and DNS traffic. |
 | Named-volume backups | DNS and API TCP 443/6443; no source PVC mount. |
@@ -448,7 +448,7 @@ do not reuse deleted names while tokens or cached views can remain.
 
 Use `EnvironmentConfig.data.network.excludePolicies` only when another policy
 system provides the required controls. Excluding `allow-dns-egress` also
-suppresses the Data DNS policy.
+suppresses the data browser's DNS policy.
 
 Use RBAC and admission rules to limit who can change NetworkPolicies or
 select privileged and admin settings.
@@ -504,7 +504,7 @@ network:
 
 These rules apply to existing runtime namespaces too. See
 [Network policies](#network-policies) for how policies combine,
-Data access, and policy exclusions.
+data browser access, and policy exclusions.
 
 ## Volume backup access
 
@@ -533,8 +533,8 @@ an unresponsive process.
 
 | Component | Readiness | Liveness and startup |
 | --- | --- | --- |
-| Data (`package-r`) | HTTP `/health` | HTTP `/health` |
-| Data OAuth proxy | HTTP `/ready` | HTTP `/ping` |
+| Data browser (`package-r`) | HTTP `/health` | HTTP `/health` |
+| Browser OAuth proxy | HTTP `/ready` | HTTP `/ping` |
 | S3 gateway | Gateway forwards `/_ready` to its OAuth proxy | Local `/_live` response |
 | S3 OAuth proxy | Gateway forwards `/_auth/ready` to loopback port 4180 | Gateway forwards `/_auth/ping` |
 | S3 rclone | Authenticated S3 listing through its local listener | Local unsigned HTTP request must return `403 Forbidden` |

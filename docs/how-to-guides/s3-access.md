@@ -5,9 +5,9 @@ read Joe's shared imagery. Joe exposes it as `vienna`, a read-only
 S3 export. John can read this export with a Keycloak token, without receiving
 storage credentials or gaining access to Joe's private data.
 
-Start with an existing [workspace](create-workspace.md). Ask the operator to
-confirm that its storage credentials can read the source bucket and to configure
-the endpoint and role assignments. S3 clients use the endpoint and an access token.
+Start with an existing [workspace](create-workspace.md). Check that its storage
+credentials can read the source bucket, then configure the endpoint and role
+assignments below. S3 clients use the endpoint and an access token.
 
 All `s3_*` export roles are read-only.
 For writes, use storage credentials:
@@ -22,9 +22,9 @@ export role.
 
 ## Enable the endpoint
 
-The operator sets `httpRoute.enableS3: true` in the selected
+Set `httpRoute.enableS3: true` in the selected
 [EnvironmentConfig](installation.md#identity-and-endpoints), with Gateway
-Data exposure configured under [Service addresses](installation.md#service-addresses).
+browser exposure configured under [Service addresses](installation.md#service-addresses).
 The Datalab must declare at least one export, as shown below. With omitted
 or empty exports, the provider creates no S3 server or endpoint.
 
@@ -34,8 +34,8 @@ is in another namespace. The
 [network policies](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#service-policies)
 must permit access from the Gateway and access to object storage and IAM.
 
-The S3 endpoint shares the Data browser's hostname. With S3 disabled, Data
-requests use the browser service.
+The S3 endpoint shares the data browser's hostname. With S3 disabled, requests
+use the browser service.
 
 ## Virtual exports
 
@@ -99,10 +99,15 @@ Use these settings in an S3 client:
 
 The two signing values are public identifiers. The access token must contain
 the Datalab in `aud` and `s3_vienna` under
-`resource_access.s-joe.roles`. Request scope
-`s-joe:s3_vienna` when using the Datalab client.
+`resource_access.s-joe.roles`. Choose the scope for the token's login flow:
+
+- For a request authenticated by Datalab client `s-joe`, use `s-joe:s3_vienna`.
+  This applies to its direct login, service account, and user-token exchange.
+- For a separate login client with the shared export scope configured, use
+  `openid s3_exports`. See [Read as John](#read-as-john).
+
 The endpoint supports list, HEAD, GET, and byte-range GET
-requests. Writes and presigned S3 URLs are rejected, even when the Data
+requests. Writes and presigned S3 URLs are rejected, even when the data
 browser permits writes. packageR download and share links use the browser route.
 
 The token permits only exports whose roles it contains. After access is
@@ -124,9 +129,9 @@ aws configure set s3.addressing_style path --profile s-joe
 
 ### Read as John
 
-Ask the operator which login application supplies your access token. Sign in
-as John and, if that application uses the [shared export scope](authentication.md#s3-exports-through-another-login-client),
-request `openid s3_exports`. A platform service can instead use
+Use the login application configured for the
+[shared export scope](authentication.md#s3-exports-through-another-login-client).
+Sign in as John and request `openid s3_exports`. A platform service can instead use
 [token exchange](authentication.md#user-token-exchange) with John's user token
 and scope `s-joe:s3_vienna`. John receives the resulting access token; Joe's
 client secret stays with the platform service.
@@ -174,7 +179,7 @@ SDK. Clear manual AWS settings, then configure the credential process:
 
 ```bash
 unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
-unset AWS_CONFIG_FILE AWS_PROFILE AWS_ENDPOINT_URL
+unset AWS_PROFILE AWS_ENDPOINT_URL
 unset AWS_DEFAULT_REGION AWS_REGION
 
 export AWS_PROFILE=s-joe

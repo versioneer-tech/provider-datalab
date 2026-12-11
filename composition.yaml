@@ -7799,6 +7799,18 @@ spec:
 
         def _service_token(req, rsp, key, name, namespace, field="password", old=None):
             stored = require_secret(req, rsp, key, name, namespace)
+            if not stored:
+                # Keep the declared credential while its native Secret is being created.
+                for observed in req.observed.resources.values():
+                    resource = _to_dict(observed.resource)
+                    if (resource.get("metadata") or {}).get("deletionTimestamp"):
+                        continue
+                    manifest = (resource.get("spec") or {}).get("forProvider", {}).get("manifest") or {}
+                    metadata = manifest.get("metadata") or {}
+                    if (manifest.get("apiVersion") == "v1" and manifest.get("kind") == "Secret"
+                            and metadata.get("name") == name and metadata.get("namespace") == namespace):
+                        stored = manifest
+                        break
             value = _b64get_any(stored.get("data") or {}, [field])
             if value and value != old:
                 return value
@@ -8583,6 +8595,18 @@ spec:
 
         def _service_token(req, rsp, key, name, namespace, field="password", old=None):
             stored = require_secret(req, rsp, key, name, namespace)
+            if not stored:
+                # Keep the declared credential while its native Secret is being created.
+                for observed in req.observed.resources.values():
+                    resource = _to_dict(observed.resource)
+                    if (resource.get("metadata") or {}).get("deletionTimestamp"):
+                        continue
+                    manifest = (resource.get("spec") or {}).get("forProvider", {}).get("manifest") or {}
+                    metadata = manifest.get("metadata") or {}
+                    if (manifest.get("apiVersion") == "v1" and manifest.get("kind") == "Secret"
+                            and metadata.get("name") == name and metadata.get("namespace") == namespace):
+                        stored = manifest
+                        break
             value = _b64get_any(stored.get("data") or {}, [field])
             if value and value != old:
                 return value

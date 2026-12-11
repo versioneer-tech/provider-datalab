@@ -36,7 +36,7 @@ seconds (`30s`), minutes (`5m`), or hours (`1h`). Invalid values stop the step
 before it creates resources. New function types need build support for their TTL.
 
 Load and validate the environment before resource steps. Observe connection
-Secrets before publishing service and OAuth2 proxy Secrets. The Data step
+Secrets before publishing service and OAuth2 proxy Secrets. The data browser step
 uses the desired OAuth2 proxy Secret. Publish status before the final resource
 and connection readiness checks.
 

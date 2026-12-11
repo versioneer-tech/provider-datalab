@@ -8,9 +8,9 @@ Declare persistent volumes under `spec.volumes`. Each volume has a PVC and an op
 backup schedule in the Datalab host namespace. Virtual cluster removal does
 not remove these volumes.
 
-The operator must configure a non-empty StorageClass allowlist in
+Configure a non-empty StorageClass allowlist in
 `EnvironmentConfig.data.volumes.storageClasses.allowed`. For backups or recovery,
-the operator must also configure [snapshot infrastructure](installation.md#volume-snapshots).
+also configure [snapshot infrastructure](installation.md#volume-snapshots).
 Set `backups: false` if that infrastructure is not available.
 
 ```yaml
@@ -107,7 +107,7 @@ kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo exec volume-demo -- cat /dat
 ```
 
 Application installation and file access need only virtual cluster credentials.
-The complete Datalab is in the
+For a Datalab with a bound volume, see the
 [base example](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/001-lab.yaml).
 `ReadWriteOnce` permits mounts on one node; it does not prevent concurrent
 writes from Pods on that node. Use separate volumes for independent data.
@@ -127,7 +127,7 @@ of application owner references. Removing an application must preserve it.
 
 ## Backup policy
 
-The operator sets one policy in EnvironmentConfig:
+Set one policy in EnvironmentConfig:
 
 ```yaml
 data:

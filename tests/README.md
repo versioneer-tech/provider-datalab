@@ -18,7 +18,7 @@ check login, offline refresh, and token exchange. Role-only results go to
 `build/permission-scenarios.json`.
 
 For focused commands, see [Focused checks](#focused-checks). A selected example
-runs its snapshots and related behavior checks: `001` adds Data exposure, `002`
+runs its snapshots and related behavior checks: `001` adds data browser exposure, `002`
 adds backups and stores, and `003` adds service settings. It omits unrelated
 suites and dependency reports. Use the full command for runtime validation.
 
@@ -110,8 +110,8 @@ values take precedence over environment settings.
 | Example | Environment | Main checks |
 | --- | --- | --- |
 | `001` | `datalab` | S3 exports, credential rotation, virtual cluster, bound volume, PostgreSQL |
-| `002` | `datalab` | Writable Data and managed stores |
-| `003` | `datalab-custom` | Virtual clusters, bound volume, read-only Data, PostgreSQL |
+| `002` | `datalab` | Writable data browser and managed stores |
+| `003` | `datalab-custom` | Virtual clusters, bound volume, read-only data browser, PostgreSQL |
 | `004` | `datalab-custom` | Custom service settings |
 
 Renders go to `/tmp`; snapshots are in `tests/expected/`. Normalize a render

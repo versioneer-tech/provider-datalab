@@ -1,15 +1,16 @@
 # Create a workspace
 
-After [installation](installation.md), ask the operator for your claim
-namespace and an existing Keycloak username. Choose a Datalab name that is
-unique across the host cluster and differs from the claim namespace.
+Use the claim namespace and Keycloak realm configured during
+[installation](installation.md). Select an existing username in that realm.
+Choose a Datalab name that is unique across the host cluster and differs from
+the claim namespace.
 
 The input storage Secret must have the same name as the Datalab: `s-joe`
 in this example. Its namespace is `storage.secretNamespace` (`datalab` here),
 or the claim namespace if that setting is absent.
 
 Save this as `s-joe.yaml`. Replace the names and credential placeholders.
-Omit the Secret if the operator already supplies it.
+Omit the Secret if your platform already supplies it.
 
 ```yaml
 apiVersion: v1
@@ -42,9 +43,9 @@ kubectl get datalab s-joe -n workspace
 `Ready=True` means the requested resources are ready. If it stays false, see
 [Check provisioning](usage_concepts.md#check-provisioning).
 
-Data is enabled by default. Ask the operator for its published address, such
-as `https://s-joe.lab.acme.com`, and sign in as `joe`. Check that the file
-browser opens. The operator can disable Data or keep it internal; see
+The data browser is enabled by default. With public exposure configured and
+`ingress.domain: lab.acme.com`, open `https://s-joe.lab.acme.com` and sign in
+as `joe`. Check that the file browser opens. To disable it or keep it internal, see
 [Data and sharing](usage_concepts.md#data-and-sharing) for access and sharing.
 Then add [virtual clusters](vcluster.md) or [managed services](usage_concepts.md).
 

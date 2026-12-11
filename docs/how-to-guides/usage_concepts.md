@@ -20,12 +20,12 @@ into its manifest and apply it again. Keep the entries for existing services.
 
 ## Service namespace and storage
 
-The provider creates a namespace with the Datalab name. Data, the registry,
-managed stores, and virtual cluster control planes run there. Quotas and
+The provider creates a namespace with the Datalab name. The data browser,
+registry, managed stores, and virtual cluster control planes run there. Quotas and
 network policies come from EnvironmentConfig. A host ResourceQuota bounds the
 team's CPU, memory, and storage; one LimitRange supplies missing container
 requests and limits. These controls also apply to virtual cluster workloads.
-Connection Secrets are published in the Datalab claim namespace. Data and the
+Connection Secrets are published in the Datalab claim namespace. The data browser and
 registry use a separate storage-only Secret in the service namespace.
 
 ## Volumes
@@ -158,7 +158,7 @@ an entry before removing it.
 
 ### Restore a managed store
 
-Ask the platform operator to restore into a separate service and check its data
+Restore into a separate service and check its data
 before use. PostgreSQL recovery uses the completed CNPG Backup and its snapshots.
 Keep the required Kubernetes metadata and credentials in a separate backup.
 
@@ -179,15 +179,16 @@ For named volumes, see [volume recovery](volumes.md#restore-into-a-new-volume).
 
 ## Data and sharing
 
-The Data service, packageR, is a file browser for the Datalab's object storage.
-The operator can publish a permanent authenticated Data address. Without one,
-Data accepts trusted callers inside the service namespace.
+The data browser, packageR, provides access to the Datalab's object storage.
+Configure a permanent authenticated browser address through
+[Service addresses](installation.md#service-addresses). Without one,
+the browser accepts trusted callers inside the service namespace.
 
 The file browser requires sign-in. Share individual files through temporary
 download URLs, or folders through public share links. Recipients do not need
 a Datalab account.
 
-The operator controls service availability and read-only permissions through
+Set service availability and read-only permissions through
 [EnvironmentConfig](installation.md#runtime-and-service-defaults). Storage
 IAM limits every request. For read-only access with AWS tools, see
 [S3 client access](s3-access.md).
@@ -195,34 +196,36 @@ IAM limits every request. For read-only access with AWS tools, see
 ### Sharing data with the world
 
 Put files under `public/` in the bucket named after your Datalab, then send
-the public share link. For `s-jane`, browser path `/s-jane/public/results.csv`
-means bucket `s-jane` and object key `public/results.csv`:
-`s3://s-jane/public/results.csv`. A folder named `public` elsewhere is not
+the public share link. For `s-joe`, browser path `/s-joe/public/results.csv`
+means bucket `s-joe` and object key `public/results.csv`:
+`s3://s-joe/public/results.csv`. A folder named `public` elsewhere is not
 shared automatically.
 
-Public sharing needs a permanent Data address. Upload files through the Data
-browser when write access is allowed, or use your storage tools. Anyone with
-the link can browse and download those files without signing in.
+Public sharing needs a permanent data browser address. Download URLs also use the
+object-storage endpoint, which recipients must be able to reach. Upload files
+through the data browser when write access is allowed, or use your storage tools.
+Anyone with the link can browse and download those files without signing in.
 
 ## OCI registry
 
-Ask the operator to enable the registry and its public route. For Datalab
-`s-jane` with domain `lab.acme.com`, its address is
-`https://s-jane.lab.acme.com/v2/`. Use the ready `registry` connection named
+Enable the registry and its public route through
+[EnvironmentConfig](installation.md#runtime-and-service-defaults). For Datalab
+`s-joe` with domain `lab.acme.com`, its address is
+`https://s-joe.lab.acme.com/v2/`. Use the ready `registry` connection named
 `primary` in `status.connections` to find its endpoint and Secret. Enter that
 Secret's `user` and `password` at the Docker login prompt:
 
 ```bash
-docker login s-jane.lab.acme.com
-docker tag example:latest s-jane.lab.acme.com/team/example:latest
-docker push s-jane.lab.acme.com/team/example:latest
+docker login s-joe.lab.acme.com
+docker tag example:latest s-joe.lab.acme.com/team/example:latest
+docker push s-joe.lab.acme.com/team/example:latest
 ```
 
 Replace the hostname with your published endpoint and `example:latest` with
 an image that exists locally.
 Docker login and image references use the hostname without `/v2/`.
 Images use the Datalab's S3 bucket and remain in storage when the registry is disabled.
-The operator can disable the registry through the EnvironmentConfig.
+Disable the registry through EnvironmentConfig when it is no longer needed.
 
 ## Examples
 
@@ -234,10 +237,10 @@ before you apply these manifests in your claim namespace.
 | [Joe](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/001-lab.yaml) | `datalab` | S3 exports, a virtual cluster, a bound host volume, and PostgreSQL. |
 | [Jim, John, and Jane](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/002-lab.yaml) | `datalab` | Shared PostgreSQL and Valkey stores; John has the Datalab admin role. |
 | [Jane](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/003-lab.yaml) | `datalab-custom` | A virtual cluster with service Secret bindings, a bound host volume, PostgreSQL, and the shared registry. |
-| [John](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/004-lab.yaml) | `datalab-custom` | Read-only Data, custom connections, and namespace policy. |
+| [John](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/004-lab.yaml) | `datalab-custom` | Read-only data browser, custom connections, and namespace policy. |
 
 The [environment examples](https://github.com/versioneer-tech/provider-datalab/blob/main/tests/environmentconfig.yaml)
-show the two configurations. `datalab-custom` demonstrates read-only Data,
+show the two configurations. `datalab-custom` demonstrates a read-only data browser,
 custom quotas and StorageClasses, Pod security, named virtual clusters,
 Gateway routing for explicit S3 exports, and
 internal network rules. Adapt these settings to your platform's access policy.

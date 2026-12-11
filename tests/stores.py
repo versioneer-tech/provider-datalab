@@ -153,6 +153,18 @@ def check_password_replacement(args, env, observed):
     print("PASS the Valkey store replaces public-name password hashes when Secret names stay the same", flush=True)
 
 
+def check_pending_valkey_credentials(args, env):
+    source = load("examples/base/002-lab.yaml")
+    source["spec"]["users"] = []
+    source["spec"]["stores"] = {"cache": {"type": "valkey", "storage": "1Gi", "backups": True}}
+    initial = render(args, env, source, [], required_resources=[env])
+    pending = render(args, env, source, list(initial.values()), required_resources=[env])
+    for key in ("valkey-auth-secret-s-jim-cache", "valkey-backup-auth-secret-s-jim-cache",
+                "valkey-acl-secret-s-jim-cache", "valkey-cache-s-jim-cache"):
+        assert manifest(pending, key) == manifest(initial, key), key + " changed before its native Secret was available"
+    print("PASS pending Valkey credentials preserve the ACL and first Pod revision", flush=True)
+
+
 def main():
     args = arguments()
     env = environment()
@@ -163,6 +175,7 @@ def main():
     check_images(args, env, observed)
     check_names(args, env, observed)
     check_password_replacement(args, env, observed)
+    check_pending_valkey_credentials(args, env)
 
 
 if __name__ == "__main__":

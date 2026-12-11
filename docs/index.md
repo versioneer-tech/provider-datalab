@@ -5,6 +5,9 @@ lists team members and requests virtual clusters, persistent volumes, and
 data services. The platform operator supplies identity, storage, and network
 settings through EnvironmentConfig resources.
 
+The setup and Datalab configuration steps are for platform operators with
+host API access. Application steps use a virtual cluster profile.
+
 The host claim namespace (`workspace` in the examples) holds Datalab resources
 and connection Secrets. Each Datalab gets a host service namespace with its
 name, such as `s-joe`; this is also called its runtime namespace. Application

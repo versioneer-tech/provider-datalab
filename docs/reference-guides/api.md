@@ -243,7 +243,7 @@ Existing backend bucket and optional object-key prefix.
         <td><b>storage</b></td>
         <td>string</td>
         <td>
-          Data PVC size as a Kubernetes quantity, such as 1Gi. Pattern: <code>^\+?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+|[numkMGTPE]|[KMGTPE]i)?$</code>.<br/>
+          Data browser PVC size as a Kubernetes quantity, such as 1Gi. Pattern: <code>^\+?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+|[numkMGTPE]|[KMGTPE]i)?$</code>.<br/>
         </td>
         <td>true</td>
       </tr><tr>
@@ -874,7 +874,7 @@ Proxy endpoint and token profiles. Readiness does not grant caller access.
         <td><b>endpoint</b></td>
         <td>string</td>
         <td>
-          HTTPS S3 proxy address shared with the Data browser hostname.<br/>
+          HTTPS S3 proxy address shared with the data browser hostname.<br/>
         </td>
         <td>false</td>
       </tr></tbody>

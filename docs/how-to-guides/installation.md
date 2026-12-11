@@ -14,7 +14,7 @@ The installation commands need kubectl, Helm, and Python with PyYAML.
 Use Crossplane 2.4.3 or later in the v2 series, as required by the
 [package metadata](https://github.com/versioneer-tech/provider-datalab/blob/main/crossplane.yaml),
 and Keycloak 26.8.1 or later. The CNI must enforce Kubernetes NetworkPolicy.
-Data and the optional registry need an S3-compatible object store.
+The data browser and optional registry need an S3-compatible object store.
 
 PostgreSQL requires CloudNativePG. Valkey uses a native StatefulSet and needs
 no store operator. Install the [PostgreSQL controller](#postgresql-controller) before requesting a store;
@@ -24,7 +24,7 @@ Use Kubernetes `1.36` for the complete Datalab feature set and the supported
 CloudNativePG range. CloudNativePG `1.30` also tests Kubernetes `1.37`, but does
 not list it as supported. See its [support table](https://cloudnative-pg.io/docs/1.30/supported_releases/).
 
-Public routes need an Ingress or Gateway API controller. Gateway Data exposure
+Public routes need an Ingress or Gateway API controller. Gateway browser exposure
 uses HTTPRoute with HTTP and TLS-terminating HTTPS listeners. External
 PostgreSQL access uses `TLSRoute` in `gateway.networking.k8s.io/v1` and direct
 TLS with SNI.
@@ -105,7 +105,7 @@ namespace and Kubernetes system namespaces. Datalab manifests use
 `apiVersion: versioneer.at/v1`.
 
 Each service publishes a [separate connection Secret](connections.md) in the
-claim namespace. Data and the registry use a storage-only Secret in the
+claim namespace. The data browser and registry use a storage-only Secret in the
 service namespace; their OAuth2 proxy credentials remain separate.
 
 ## 2. Install provider dependencies
@@ -287,6 +287,8 @@ The Secret must exist in `storage.secretNamespace` and contain
 `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. The storage identity must
 permit bucket listing with `s3:ListAllMyBuckets`. The endpoint must support
 path-style S3 requests.
+For browser downloads, use an object-storage endpoint that recipients can reach.
+The data browser returns signed storage URLs for file downloads.
 
 The registry needs a bucket with the same name as the Datalab and permission
 to read, write, list, delete, and use multipart uploads. Distribution uses its
@@ -361,7 +363,7 @@ kubectl api-resources --api-group=gateway.networking.k8s.io
 kubectl api-resources --api-group=postgresql.cnpg.io
 ```
 
-Verify the Data address, storage access, and each requested service before
+Verify the data browser address, storage access, and each requested service before
 giving users access. For virtual clusters, also check user login, application
 installation, and [volume persistence](volumes.md).
 
@@ -406,12 +408,12 @@ This override retains the other shared quota settings. A labeled config named
 
 Enable either `ingress.enabled` or `httpRoute.enabled` for public service
 access. Using both stops reconciliation. On each Datalab's
-hostname, `/v2/` serves the registry and other paths serve Data. Virtual API
+hostname, `/v2/` serves the registry and other paths serve the data browser. Virtual API
 routes use their instance path, such as `/.vc0`. With `httpRoute.enableS3`,
 requests signed by S3 clients use the read-only S3 service on the same host
 when the Datalab declares exports in `spec.s3.exports`.
 
-With neither exposure method enabled, use port-forwarding to the Data
+With neither exposure method enabled, use port-forwarding to the `package-r`
 Service. The registry is available only inside the cluster.
 
 For Ingress, supply `ingress.secret` in each Datalab service namespace. Use
@@ -440,11 +442,11 @@ For the optional read-only S3 endpoint, see [S3 client access](s3-access.md).
 
 #### Large file transfers
 
-`ingress.annotations` applies to both Data and registry Ingress objects. Set
+`ingress.annotations` applies to both browser and registry Ingress objects. Set
 upload limits and timeouts in the selected controller. The composition does
 not add controller-specific annotations.
 
-`httpRoute.timeouts` applies to Data, read-only S3, and registry backend rules.
+`httpRoute.timeouts` applies to browser, read-only S3, and registry backend rules.
 Both timeouts default to one hour. If only `request` is set, `backendRequest`
 uses that value. A nonzero backend timeout must not exceed a nonzero request
 timeout. Use `0s` for both to disable these deadlines.
@@ -496,12 +498,12 @@ image reference with a version tag and digest. Omitted settings use the
 
 | Setting | Use |
 | --- | --- |
-| `images.packageR` | Data server and its init containers. |
+| `images.packageR` | Data browser server and its init containers. |
 | `images.registry` | OCI registry. |
-| `images.rclone` | Data S3 service. |
+| `images.rclone` | Read-only S3 service. |
 | `images.postgres` | CloudNativePG-compatible PostgreSQL image with PostGIS. |
 | `images.valkey` | Valkey server. |
-| `images.oauth2Proxy` | OAuth2 Proxy for Data and S3. |
+| `images.oauth2Proxy` | OAuth2 Proxy for the data browser and S3. |
 | `images.volumeSnapshot` | Host CSI snapshot Job. |
 | `images.vclusterCleanup` | Host Pod cleanup during hibernation. |
 
@@ -532,23 +534,23 @@ to containers without the corresponding resource settings.
 | `iam.realm` | `default` | Keycloak realm; users must already exist here. |
 | `iam.s3ExportsScopeRef` | Not set | Shared `s3_exports` scope: resource `name` and optional `namespace`. |
 | `iam.namespace` | `keycloak` | Namespace selected by IAM egress rules. |
-| `iam.issuerURL` | Not set | Public OIDC issuer for Data and virtual cluster access. |
-| `iam.internalURL` | Not set | Token and signing-key URL; required for permanent Data exposure. |
-| `iam.redirectURIs` | `[]` | Additional OAuth redirect URIs. The Data `/oauth2/callback` URI is always included. Add a localhost callback only when needed. |
+| `iam.issuerURL` | Not set | Public OIDC issuer for browser and virtual cluster access. |
+| `iam.internalURL` | Not set | Token and signing-key URL; required for permanent browser exposure. |
+| `iam.redirectURIs` | `[]` | Additional OAuth redirect URIs. The browser's `/oauth2/callback` URI is always included. Add a localhost callback only when needed. |
 | `iam.webOrigins` | `[]` | Additional browser origins. The Datalab HTTPS origin is always included. |
 | `iam.extraAudiences` | `[]` | Additional audiences for tokens issued by the Datalab client. The Datalab audience is always included. |
-| `ingress.enabled` | `false` | Public Data and registry Ingress. |
+| `ingress.enabled` | `false` | Public browser and registry Ingress. |
 | `ingress.class` | Empty | Ingress class for public services. |
 | `ingress.domain` | `default` | Public host suffix for services. |
-| `ingress.secret` | Empty | TLS Secret; must be set for Data Ingress. |
+| `ingress.secret` | Empty | TLS Secret; must be set for browser Ingress. |
 | `ingress.annotations` | `{}` | Annotations on service Ingress objects. |
-| `httpRoute.enabled` | `false` | Public Data and registry Gateway routes. |
-| `httpRoute.enableS3` | `false` | Permit the read-only S3 endpoint; requires `httpRoute.enabled`, Data, and explicit `spec.s3.exports`. |
+| `httpRoute.enabled` | `false` | Public browser and registry Gateway routes. |
+| `httpRoute.enableS3` | `false` | Permit the read-only S3 endpoint; requires `httpRoute.enabled`, the data browser, and explicit `spec.s3.exports`. |
 | `httpRoute.parentName` | Not set | Gateway name; required when Gateway exposure is enabled. |
 | `httpRoute.parentNamespace` | Not set | Gateway namespace; required when Gateway exposure is enabled. |
 | `httpRoute.sectionName` | Not set | HTTPS listener; required when Gateway exposure is enabled. |
-| `httpRoute.httpSectionName` | Not set | HTTP redirect listener; required when Data uses Gateway exposure. |
-| `httpRoute.timeouts.request` | `3600s` | Request deadline for Data, S3, and registry routes; `0s` disables it. |
+| `httpRoute.httpSectionName` | Not set | HTTP redirect listener; required when the browser uses Gateway exposure. |
+| `httpRoute.timeouts.request` | `3600s` | Request deadline for browser, S3, and registry routes; `0s` disables it. |
 | `httpRoute.timeouts.backendRequest` | Request timeout | Deadline for each backend request, including its response body. |
 | `oauth2Proxy.upstreamTimeout` | `3600s` | Wait for packageR response headers after sending the request body. |
 

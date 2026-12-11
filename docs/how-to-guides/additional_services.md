@@ -21,7 +21,7 @@ Application owners supply the application image, configuration, and lifecycle.
 The examples below use virtual namespace `demo`. Add these bindings to the
 Datalab's existing `vc0` entry. PostgreSQL also needs a `pg0` store with a `dev`
 database, as in the
-[Jim example](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/002-lab.yaml).
+[Managed services example](usage_concepts.md#postgresql).
 
 ```yaml
 spec:
@@ -48,24 +48,36 @@ kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo wait --for=create \
 ```
 
 The PostgreSQL connection uses an administrative account. Use it for approved setup or
-diagnostics; ask the operator for an application account with suitable grants
-for a persistent service. See
+diagnostics. For a persistent service, create an application account with suitable grants
+and bind its credentials separately. See
 [credential access](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#credential-access).
 
 ## Dask
 
 Follow [Dask's Kubernetes deployment guide](https://docs.dask.org/en/stable/deploying-kubernetes.html)
 for the scheduler, workers, or Dask Gateway. Keep the Python client, scheduler,
-and worker environments compatible. Installing the operator or Gateway needs
-virtual cluster administrator access.
+and worker environments compatible. Installing Dask Operator or Dask Gateway
+needs virtual cluster administrator access.
 
 Use a ClusterIP Service and port forwarding for local access. For a scheduler
-Service named `dask-scheduler` in `demo`, open its dashboard with:
+Service named `dask-scheduler` in `demo`, forward its client and dashboard ports:
 
 ```bash
 kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo \
-  port-forward service/dask-scheduler 8787:8787
+  port-forward service/dask-scheduler 8786:8786 8787:8787
 ```
+
+Keep the forward running. In another terminal, use a compatible local Dask
+environment to submit a task:
+
+```python
+from dask.distributed import Client
+
+with Client("tcp://127.0.0.1:8786") as client:
+    print(client.submit(sum, [1, 2, 3]).result())
+```
+
+The result must be `6`. Open `http://127.0.0.1:8787` to check the workers and tasks.
 
 ## MLflow
 
@@ -94,14 +106,15 @@ server arguments, with your bucket name:
 ```bash
 mlflow server \
   --backend-store-uri sqlite:////mlflow/mlflow.db \
-  --artifacts-destination s3://s-joe-bucket/mlruns \
+  --artifacts-destination s3://s-joe/mlruns \
   --host 0.0.0.0 \
-  --port 5000
+  --port 5000 \
+  --workers 1
 ```
 
 Use a `Recreate` Deployment strategy so only one Pod writes the SQLite database.
-For a shared service, arrange a database and artifact backup policy with the
-operator. Clients can use the server's artifact proxy without storage credentials.
+For a shared service, configure database and artifact backups.
+Clients can use the server's artifact proxy without storage credentials.
 
 For a Service named `mlflow` in `demo`, connect through the virtual API:
 
@@ -115,6 +128,21 @@ In another terminal, set the tracking address:
 ```bash
 export MLFLOW_TRACKING_URI=http://127.0.0.1:5000
 ```
+
+With MLflow installed in that local Python environment, record a small run:
+
+```python
+import mlflow
+
+with mlflow.start_run(run_name="connection-check"):
+    mlflow.log_param("source", "datalab")
+    mlflow.log_metric("check", 1)
+    mlflow.log_text("ready\n", "check.txt")
+```
+
+Open `http://127.0.0.1:5000` and check that the run contains the parameter,
+metric, and `check.txt` artifact. This checks both the metadata database and
+the S3 artifact path.
 
 ## PostgreSQL with psql
 

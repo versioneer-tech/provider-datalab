@@ -52,11 +52,11 @@ The service examples use additional Secrets in the claim namespace:
 For bindings, use the Secret reference in status.
 
 An S3 binding copies the input Secret's keys. If an application needs
-`AWS_ENDPOINT_URL` or `AWS_REGION` in that Secret, ask the operator to supply
-them there, or configure them separately from the connection metadata.
+`AWS_ENDPOINT_URL` or `AWS_REGION`, add them to the input Secret or configure
+them separately from the connection metadata.
 
-When Data or the registry is enabled, `<datalab>-storage` supplies only storage
-credentials in the service namespace. Public Data and S3 proxies use a separate
+When the data browser or registry is enabled, `<datalab>-storage` supplies only storage
+credentials in the service namespace. Public data browser and S3 proxies use a separate
 `<datalab>-oauth2-client` Secret. Neither runtime Secret contains database
 credentials. Database outputs are generated independently of storage access.
 
@@ -72,20 +72,22 @@ spec:
   stores:
     pg0:
       type: postgres
-      names: [analytics]
-      storage: 5Gi
+      names: [dev, prod]
+      storage: 1Gi
   vclusters:
     vc0:
       secretBindings:
       - type: postgres
         name: pg0
         target:
-          namespace: applications
-          name: database-credentials
+          namespace: demo
+          name: postgres-credentials
 ```
 
 Merge this block into the existing Datalab manifest and apply it through the
-host API. It creates database `analytics` and binds its credentials to `vc0`.
+host API. It keeps the `dev` and `prod` databases from
+[Managed services](usage_concepts.md#postgresql) and binds their credentials to
+`vc0`, in the `demo` namespace used by its `namespace-demo` profile.
 
 The mapping uses the selected connection's `secretRef`. vCluster creates the
 target namespace and copies the whole Secret with its original data keys.
@@ -97,8 +99,8 @@ Use the [downloaded virtual profile](vcluster.md#download-a-profile) to check
 the target, with your own kubeconfig filename:
 
 ```bash
-kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n applications \
-  wait --for=create secret/database-credentials --timeout=5m
+kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo \
+  wait --for=create secret/postgres-credentials --timeout=5m
 ```
 
 Applications must reload changed files or restart; environment variables do
@@ -106,7 +108,7 @@ not update in a running process. Revoke the backend identity when access must en
 
 ### Custom connections
 
-The operator can list predefined host Secrets in
+List predefined host Secrets in
 `EnvironmentConfig.data.customSecrets`:
 
 ```yaml
@@ -131,7 +133,7 @@ spec:
       - type: custom
         name: application-key
         target:
-          namespace: applications
+          namespace: demo
           name: application-credentials
 ```
 

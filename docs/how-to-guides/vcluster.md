@@ -1,7 +1,7 @@
 # Use a Datalab virtual cluster
 
-Start with an existing [workspace](create-workspace.md). Ask the operator to
-complete the [platform settings](#platform-settings), including Gateway and
+Start with an existing [workspace](create-workspace.md). Complete the
+[platform settings](#platform-settings), including Gateway and
 storage setup. The examples use Datalab `s-joe`, instance `vc0`, and domain
 `lab.acme.com`; replace them with your platform's values.
 
@@ -422,7 +422,7 @@ directly through the virtual API keep their own lifecycle and backup requirement
 
 ## Platform settings
 
-The platform operator merges these values into the Datalab's EnvironmentConfig.
+Merge these values into the Datalab's EnvironmentConfig.
 Disable `ingress.enabled` if it is already enabled; public services use one
 exposure method at a time:
 

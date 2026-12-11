@@ -118,7 +118,7 @@ them for diagnosis. To keep a successful service profile, set its variable to `1
 | Profile | Variable |
 | --- | --- |
 | Network | `KEEP_NETWORK_RESOURCES` |
-| Data | `KEEP_DATA_RESOURCES` |
+| Data browser | `KEEP_DATA_RESOURCES` |
 | S3 | `KEEP_S3_RESOURCES` |
 | Registry | `KEEP_REGISTRY_RESOURCES` |
 | PostgreSQL | `KEEP_POSTGRES_RESOURCES` |
@@ -132,7 +132,7 @@ them for diagnosis. To keep a successful service profile, set its variable to `1
 | --- | --- | --- |
 | `verify-network` | [Two Datalabs](manifests/network/datalabs.yaml) | Resource defaults and quota rejection. Kind also checks namespace isolation, external egress, and MinIO access. |
 | `verify-registry` | [Registry](manifests/registry/datalab.yaml) | Authenticate with the published Secret, then write and read a blob in S3-backed storage. |
-| `verify-data` | [Data](manifests/data/datalabs.yaml) | File write/read, credential rotation with restart, and read-only write rejection. |
+| `verify-data` | [Data browser](manifests/data/datalabs.yaml) | File write/read, credential rotation with restart, and read-only write rejection. |
 | `verify-s3` | [S3](manifests/s3/datalab.yaml) | TLS, virtual export reads, write and cross-export rejection, profile changes during a download, and browser access after export removal or S3 disable. |
 | `verify-postgres` | [PostgreSQL](manifests/postgres/datalab.yaml) | SQL over TLS, named-user login, password rotation, logical-name retention, store type admission, PostGIS, native cold snapshot scheduling and recovery, Backup-owned snapshot cleanup, and backup disable. `pg1` has no backups. |
 | `verify-valkey` | [Valkey](manifests/valkey/datalab.yaml) | Published key prefixes; data PVC expansion when its StorageClass allows it; CSI capture, failed backup preservation, retention, RDB recovery in a new PVC, AOF restart, and disable without loss of recovery points. |
@@ -142,7 +142,7 @@ them for diagnosis. To keep a successful service profile, set its variable to `1
 Fixtures use profile-named Secrets and enable the services they test. Deployed
 providers, functions, and service containers must have readiness and liveness
 probes and become ready before their service checks run. Network
-and Data restore shared environment settings; S3 and vCluster set their own
+and data browser checks restore shared environment settings; S3 and vCluster set their own
 Gateway and identity settings.
 
 ## Network and service checks
@@ -153,7 +153,7 @@ and command errors fail the test. The external target is `https://www.iana.org/`
 A peer outside the team namespaces checks denied ingress. Server-side dry runs
 check host LimitRange defaults and all four CPU and memory quota fields.
 
-Data probes use the runtime Service and check writable and read-only access
+Data browser probes use the runtime Service and check writable and read-only access
 after credential and configuration changes.
 
 S3 installs Contour and Keycloak. Its boto3 client uses `s3-credentials.py` as

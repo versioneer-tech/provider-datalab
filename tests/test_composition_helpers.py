@@ -6,19 +6,23 @@
 import ast
 import base64
 import secrets
+from types import SimpleNamespace
 import unittest
 
 from helpers import HELPER_SOURCE, load_helpers
 
 
 class HelperTests(unittest.TestCase):
-    def token(self, stored=None, old=None):
+    def token(self, stored=None, old=None, pending=()):
         namespace = load_helpers("_b64get_any")
-        namespace.update(secrets=secrets, require_secret=lambda *args: stored or {})
+        namespace.update(secrets=secrets, require_secret=lambda *args: stored or {}, _to_dict=lambda value: value)
         tree = ast.parse(HELPER_SOURCE)
         function = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "_service_token")
         exec(ast.get_source_segment(HELPER_SOURCE, function), namespace)
-        return namespace["_service_token"](None, None, "test-auth", "test-auth", "test-team", old=old)
+        observed = {str(index): SimpleNamespace(resource={"spec": {"forProvider": {"manifest": secret}}})
+                    for index, secret in enumerate(pending)}
+        request = SimpleNamespace(observed=SimpleNamespace(resources=observed))
+        return namespace["_service_token"](request, None, "test-auth", "test-auth", "test-team", old=old)
 
     def test_new_credentials_have_independent_random_entropy(self):
         first, second = self.token(), self.token()
@@ -28,6 +32,20 @@ class HelperTests(unittest.TestCase):
     def test_reconciliation_retains_a_stored_password(self):
         stored = {"data": {"password": base64.b64encode(b"test-random-password").decode()}}
         self.assertEqual(self.token(stored), "test-random-password")
+
+    def test_pending_secret_keeps_credentials_until_native_secret_is_available(self):
+        pending = {"apiVersion": "v1", "kind": "Secret",
+                   "metadata": {"name": "test-auth", "namespace": "test-team"},
+                   "data": {"password": base64.b64encode(self.token().encode()).decode()}}
+        expected = base64.b64decode(pending["data"]["password"]).decode()
+        self.assertEqual(self.token(pending=[pending]), expected)
+        native = {"data": {"password": base64.b64encode(b"test-replacement-password").decode()}}
+        self.assertEqual(self.token(native, pending=[pending]), "test-replacement-password")
+        self.assertNotEqual(self.token(old=expected, pending=[pending]), expected)
+        for metadata in ({"name": "other-auth", "namespace": "test-team"},
+                         {"name": "test-auth", "namespace": "other-team"}):
+            with self.subTest(metadata=metadata):
+                self.assertNotEqual(self.token(pending=[dict(pending, metadata=metadata)]), expected)
 
     def test_identity_names_preserve_hyphens_and_distinguish_component_boundaries(self):
         name = load_helpers("_identity_name")["_identity_name"]

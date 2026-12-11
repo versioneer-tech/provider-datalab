@@ -292,7 +292,7 @@ spec:
                       storage:
                         type: string
                         pattern: '^\+?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+|[numkMGTPE]|[KMGTPE]i)?$'
-                        description: Data PVC size as a Kubernetes quantity, such as 1Gi.
+                        description: Data browser PVC size as a Kubernetes quantity, such as 1Gi.
                       backups:
                         type: boolean
                         default: false
@@ -378,7 +378,7 @@ spec:
                   properties:
                     endpoint:
                       type: string
-                      description: HTTPS S3 proxy address shared with the Data browser hostname.
+                      description: HTTPS S3 proxy address shared with the data browser hostname.
                     ready:
                       type: boolean
                       description: Whether the S3 runtime, routing, and profile configuration are current and ready. Check identity readiness on each profile.

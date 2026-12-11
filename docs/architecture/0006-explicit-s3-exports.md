@@ -43,7 +43,7 @@ The role identifies the named export, not its physical bucket and prefix.
 With an omitted or empty export map, the provider creates no S3 server,
 Service, route rule, profile configuration, or profile roles and scopes.
 The platform's S3 routing setting remains a prerequisite, but cannot start
-the workload without declared exports. The Data browser has its own setting.
+the workload without declared exports. The data browser has its own setting.
 
 ### Match roles and scope suffixes
 
@@ -89,7 +89,7 @@ restarting the S3 Pod. Removing the last export removes the S3 workload.
 
 `status.s3` publishes the endpoint and declared profiles with their role,
 scope, signing identifier, virtual bucket, and readiness. It contains no
-tokens or backend credentials. Readiness requires current profile
+tokens or backend credentials. A profile is ready only with current profile
 configuration, ready routing and workload resources, and ready Keycloak
 permissions.
 
