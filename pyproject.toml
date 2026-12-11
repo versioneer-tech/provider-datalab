@@ -19,10 +19,10 @@ tools = [
   "pre-commit-hooks==6.0.0",
   "pip-audit>=2.9,<3",
   "ruff>=0.14,<1",
-  "rumdl>=0.3.10,<0.4",
+  "rumdl>=0.4.0,<0.5",
 ]
-test = ["boto3==1.44.13"]
-vcluster = ["psycopg[binary]==3.3.9"]
+test = ["boto3==1.44.20"]
+vcluster = ["psycopg[binary]==3.3.10"]
 
 [tool.uv]
 package = false
