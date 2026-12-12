@@ -1,0 +1,1670 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://provider-datalab.versioneer.at/1.0.0-rc.4/how-to-guides/usage_concepts/">
+      
+      
+        <link rel="prev" href="../create-workspace/">
+      
+      
+        <link rel="next" href="../vcluster/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../imgs/favicon.ico">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Managed services - provider-datalab</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#managed-services" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="provider-datalab" class="md-header__button md-logo" aria-label="provider-datalab" data-md-component="logo">
+      
+  <img src="../../imgs/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            provider-datalab
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Managed services
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="indigo"  aria-hidden="true"  type="radio" name="__palette" id="__palette_0">
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/versioneer-tech/provider-datalab" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    versioneer-tech/provider-datalab
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="provider-datalab" class="md-nav__button md-logo" aria-label="provider-datalab" data-md-component="logo">
+      
+  <img src="../../imgs/logo.png" alt="logo">
+
+    </a>
+    provider-datalab
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/versioneer-tech/provider-datalab" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    versioneer-tech/provider-datalab
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How-to guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    How-to guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../create-workspace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Create a workspace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed services
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed services
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#service-namespace-and-storage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Service namespace and storage
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#volumes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Volumes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#postgresql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PostgreSQL
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PostgreSQL">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#connect-from-a-workload" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connect from a workload
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#valkey" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Valkey
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#backups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backups
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Backups">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#store-removal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Store removal
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#restore-a-managed-store" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Restore a managed store
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#data-and-sharing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data and sharing
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Data and sharing">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sharing-data-with-the-world" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sharing data with the world
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#oci-registry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OCI registry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Examples
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-provisioning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check provisioning
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vcluster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Virtual clusters
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../volumes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volumes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connections
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../authentication/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../additional_services/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Additional services
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../s3-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    S3 client access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference-guides/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/0001-use-the-datalab-crd-as-the-workspace-contract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001 Datalab as the Public Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/0002-provide-managed-database-services/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-002 Managed Database Services
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/0003-token-exchange-for-downscoping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-003 Token Exchange for Downscoping
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/0004-token-lifetime-for-delegated-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-004 Token Lifetime for Delegated Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/0005-vcluster-access-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-005 vCluster Access Profiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/0006-explicit-s3-exports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-006 Explicit S3 Exports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#service-namespace-and-storage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Service namespace and storage
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#volumes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Volumes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#postgresql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PostgreSQL
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PostgreSQL">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#connect-from-a-workload" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connect from a workload
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#valkey" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Valkey
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#backups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backups
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Backups">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#store-removal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Store removal
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#restore-a-managed-store" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Restore a managed store
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#data-and-sharing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data and sharing
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Data and sharing">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sharing-data-with-the-world" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sharing data with the world
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#oci-registry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OCI registry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Examples
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-provisioning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check provisioning
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="managed-services">Managed services<a class="headerlink" href="#managed-services" title="Permanent link">&para;</a></h1>
+<p>A <code>Datalab</code> resource defines the users, persistent volumes, and services for a team.
+The operator supplies the shared storage, identity, and network settings.</p>
+<p>In addition to a <a href="../vcluster/">virtual cluster</a>, you can request:</p>
+<ul>
+<li><a href="#postgresql">PostgreSQL</a> databases.</li>
+<li><a href="#valkey">Valkey</a> for key-value storage and caching.</li>
+<li><a href="../volumes/">Persistent volumes</a> for application data.</li>
+<li><a href="#data-and-sharing">Data and sharing</a> through a file browser.</li>
+<li><a href="#oci-registry">An OCI registry</a> for container images.</li>
+</ul>
+<p>The platform automatically backs up PostgreSQL, Valkey, and named volumes
+when you set <code>backups: true</code> on each entry. See <a href="#backups">Backups</a> for the
+schedule, retention, and recovery limits.</p>
+<p><a href="../create-workspace/">Create a workspace</a> first. Merge the <code>spec</code> blocks below
+into its manifest and apply it again. Keep the entries for existing services.</p>
+<h2 id="service-namespace-and-storage">Service namespace and storage<a class="headerlink" href="#service-namespace-and-storage" title="Permanent link">&para;</a></h2>
+<p>The provider creates a namespace with the Datalab name. The data browser,
+registry, managed stores, and virtual cluster control planes run there. Quotas and
+network policies come from EnvironmentConfig. A host ResourceQuota bounds the
+team's CPU, memory, and storage; one LimitRange supplies missing container
+requests and limits. These controls also apply to virtual cluster workloads.
+Connection Secrets are published in the Datalab claim namespace. The data browser and
+registry use a separate storage-only Secret in the service namespace.</p>
+<h2 id="volumes">Volumes<a class="headerlink" href="#volumes" title="Permanent link">&para;</a></h2>
+<p>Use <code>spec.volumes</code> for named PVCs with optional CSI snapshots in the Datalab
+host namespace. They remain when a virtual cluster stops or is removed.
+Add <code>volumeBindings</code> to a virtual cluster to expose a named volume as a PVC in
+one virtual namespace. Applications use the virtual API to mount it. See
+<a href="../volumes/">Volumes</a> for bindings, status, restore, and deletion.</p>
+<p>Workloads can create their own PVCs through the virtual API. Arrange backups
+for those PVCs separately. Managed databases use the backup settings below.</p>
+<h2 id="postgresql">PostgreSQL<a class="headerlink" href="#postgresql" title="Permanent link">&para;</a></h2>
+<p>Use <code>spec.stores</code> with <code>type: postgres</code> to request a PostgreSQL instance and its logical databases:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">spec</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">stores</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">pg0</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">postgres</span>
+<span class="w">      </span><span class="nt">names</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dev</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">prod</span>
+<span class="w">      </span><span class="nt">storage</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1Gi</span>
+<span class="w">      </span><span class="nt">backups</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</code></pre></div>
+<p>This creates the <code>postgres-pg0</code> cluster with <code>dev</code> and <code>prod</code> databases. The PostgreSQL
+operator manages the database Pods, credentials, and configured backups.
+Stopping an application does not stop the database.
+Find the ready <code>postgres</code> connection named <code>pg0</code> in <code>status.connections</code>.
+Its referenced Secret supplies <code>host</code>, <code>port</code>, <code>user</code>, <code>password</code>, <code>dbname</code>,
+<code>uri</code>, and JSON <code>names</code>. Select <code>dev</code> or <code>prod</code> explicitly in your client;
+<code>dbname</code> and <code>uri</code> can select the administrative <code>postgres</code> database.</p>
+<p>The additional <code>&lt;datalab&gt;-postgres-pg0</code> Secret in the claim namespace supplies
+<code>dev_url</code> and <code>prod_url</code>. When the platform enables an external TLSRoute,
+it also supplies <code>dev_url_external</code> and <code>prod_url_external</code>.
+External connections require a client that supports direct TLS with SNI.</p>
+<h3 id="connect-from-a-workload">Connect from a workload<a class="headerlink" href="#connect-from-a-workload" title="Permanent link">&para;</a></h3>
+<p>Use a <a href="../connections/#bind-a-connection">Secret binding</a> to make the PostgreSQL
+connection available in a virtual namespace. See
+<a href="https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#credential-access">credential access</a>
+before giving applications database credentials.</p>
+<p>See <a href="../additional_services/#postgresql-with-psql">Additional services</a> for a
+psql example.</p>
+<h2 id="valkey">Valkey<a class="headerlink" href="#valkey" title="Permanent link">&para;</a></h2>
+<p>Use the same <code>stores</code> map for Valkey:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">spec</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">stores</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">cache</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">valkey</span>
+<span class="w">      </span><span class="nt">names</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">sessions</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">jobs</span><span class="p p-Indicator">]</span>
+<span class="w">      </span><span class="nt">storage</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1Gi</span>
+<span class="w">      </span><span class="nt">backups</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</code></pre></div>
+<p>Each outer name identifies one service instance and its status connection.
+Use separate entries for independent Valkey instances; adding <code>names</code> only
+adds prefixes within the same instance.
+The service type cannot change for an existing instance.
+The <code>type</code> field uses the same value as <code>status.connections[].type</code>.
+<code>names</code> defaults to <code>[default]</code>. PostgreSQL uses database names.
+Valkey uses key prefixes with a final colon: <code>sessions:</code> and <code>jobs:</code> in this
+example. Clients must add the selected prefix to each key. The names share
+instance credentials; prefixes do not restrict access.</p>
+<p>Valkey runs as one StatefulSet with persistent storage. Its <code>maxmemory</code> is
+256 MiB within a 512 MiB container limit. The <code>noeviction</code> policy rejects new
+writes at that limit. This leaves memory for persistence work. The AOF log is
+flushed every second. A crash can lose recent writes that have not reached durable storage.
+The data PVC is managed separately from the StatefulSet. Increase <code>storage</code>
+when its StorageClass supports volume expansion. Shrinking a PVC is not supported.
+Valkey needs no separate database operator. Read <code>url</code> from
+<code>&lt;datalab&gt;-valkey-cache</code> in the claim namespace;
+its <code>redis://</code> scheme works with Redis-compatible clients.
+The <code>valkey</code> connection named <code>cache</code> in <code>status.connections</code> references a
+Secret with <code>user</code>, <code>password</code>, JSON <code>names</code>, and JSON <code>prefixes</code>. For its
+host, port, and URL, use the additional Secret above.</p>
+<p>Clients must reload connection values after credentials change. See
+<a href="../connections/">connections and Secret bindings</a> for discovery and selected
+credential delivery into virtual namespaces.</p>
+<h2 id="backups">Backups<a class="headerlink" href="#backups" title="Permanent link">&para;</a></h2>
+<p>Set <code>backups: true</code> on a <code>spec.stores</code> or <code>spec.volumes</code> entry to enable CSI
+snapshots. The default is <code>false</code>. No backup PVC or backup size is required.
+The platform must meet the <a href="../installation/#volume-snapshots">snapshot prerequisites</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Resource</th>
+<th>Capture</th>
+<th>Default retention</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PostgreSQL</td>
+<td>Native CloudNativePG cold snapshot. The single instance stops reads and writes during capture.</td>
+<td>Platform cleanup policy; seven days is the recommended example.</td>
+</tr>
+<tr>
+<td>Valkey</td>
+<td>Pause writes, wait for <code>BGSAVE</code>, then snapshot the data PVC. Writes pause for at most 11 minutes, including time to save and capture.</td>
+<td>Four completed snapshots per data PVC UID.</td>
+</tr>
+<tr>
+<td>Named volume</td>
+<td>Snapshot the bound PVC. The application must flush or pause writes when needed.</td>
+<td>Two completed snapshots per PVC UID.</td>
+</tr>
+</tbody>
+</table>
+<p>The default schedule is daily at 01:00 UTC. EnvironmentConfig sets each
+schedule and snapshot class. PostgreSQL uses a native <code>ScheduledBackup</code>;
+the platform manages retention. Valkey and named volumes use a retention count
+and remove older points only after a new capture is ready and passes its
+consistency checks. These backups have no continuous WAL
+archive or point-in-time recovery. A stalled CSI request can keep PostgreSQL
+paused until the storage fault is resolved. Back up Kubernetes metadata and
+credentials separately.</p>
+<p>Set <code>backups: false</code> to remove the schedule and keep completed recovery points.
+Platform retention still applies to PostgreSQL backups.
+Enabling or disabling Valkey backups restarts its Pod to change the backup ACL.
+Namespace deletion can remove snapshots and their stored data. The platform
+must monitor failed backups and snapshot readiness, test restores, and arrange an
+independent recovery copy.</p>
+<h3 id="store-removal">Store removal<a class="headerlink" href="#store-removal" title="Permanent link">&para;</a></h3>
+<p>Removing a store entry removes its managed resources. For Valkey, this also
+deletes the data PVC. Removing only a PostgreSQL database name removes its
+managed declaration; it does not delete
+the SQL database or its tables. Valkey prefixes are client settings, so removing
+a prefix does not delete matching keys. Check that applications no longer use
+an entry before removing it.</p>
+<h3 id="restore-a-managed-store">Restore a managed store<a class="headerlink" href="#restore-a-managed-store" title="Permanent link">&para;</a></h3>
+<p>Restore into a separate service and check its data
+before use. PostgreSQL recovery uses the completed CNPG Backup and its snapshots.
+Keep the required Kubernetes metadata and credentials in a separate backup.</p>
+<p>For Valkey, select a ready snapshot with label
+<code>datalabs.versioneer.at/valkey-snapshot-verified: "true"</code>. The Job sets this label
+after checking that the server stayed unchanged and writes stayed paused.
+An interrupted capture without this label is removed by the next run.
+Create a new PVC from that snapshot. Validate <code>/data/dump.rdb</code>
+with <code>valkey-check-rdb</code>. Start an isolated Valkey process with that PVC mounted at
+<code>/data</code>, <code>--dir /data</code>, and <code>--appendonly no</code> to load the saved RDB. Valkey normally
+prefers AOF files, which can represent a different recovery boundary. On the
+restored PVC, remove the old <code>appendonlydir</code>, then use <code>CONFIG SET appendonly yes</code>
+to build a new AOF. Wait for the rewrite to finish and verify a restart with
+AOF enabled. Never change the source PVC during recovery. See
+<a href="https://valkey.io/topics/persistence/">Valkey persistence</a>.</p>
+<p>For named volumes, see <a href="../volumes/#restore-into-a-new-volume">volume recovery</a>.</p>
+<h2 id="data-and-sharing">Data and sharing<a class="headerlink" href="#data-and-sharing" title="Permanent link">&para;</a></h2>
+<p>The data browser, packageR, provides access to the Datalab's object storage.
+Configure a permanent authenticated browser address through
+<a href="../installation/#service-addresses">Service addresses</a>. Without one,
+the browser accepts trusted callers inside the service namespace.</p>
+<p>The file browser requires sign-in. Share individual files through temporary
+download URLs, or folders through public share links. Recipients do not need
+a Datalab account.</p>
+<p>Set service availability and read-only permissions through
+<a href="../installation/#runtime-and-service-defaults">EnvironmentConfig</a>. Storage
+IAM limits every request. For read-only access with AWS tools, see
+<a href="../s3-access/">S3 client access</a>.</p>
+<h3 id="sharing-data-with-the-world">Sharing data with the world<a class="headerlink" href="#sharing-data-with-the-world" title="Permanent link">&para;</a></h3>
+<p>Put files under <code>public/</code> in the bucket named after your Datalab, then send
+the public share link. For <code>s-joe</code>, browser path <code>/s-joe/public/results.csv</code>
+means bucket <code>s-joe</code> and object key <code>public/results.csv</code>:
+<code>s3://s-joe/public/results.csv</code>. A folder named <code>public</code> elsewhere is not
+shared automatically.</p>
+<p>Public sharing needs a permanent data browser address. Download URLs also use the
+object-storage endpoint, which recipients must be able to reach. Upload files
+through the data browser when write access is allowed, or use your storage tools.
+Anyone with the link can browse and download those files without signing in.</p>
+<h2 id="oci-registry">OCI registry<a class="headerlink" href="#oci-registry" title="Permanent link">&para;</a></h2>
+<p>Enable the registry and its public route through
+<a href="../installation/#runtime-and-service-defaults">EnvironmentConfig</a>. For Datalab
+<code>s-joe</code> with domain <code>lab.acme.com</code>, its address is
+<code>https://s-joe.lab.acme.com/v2/</code>. Use the ready <code>registry</code> connection named
+<code>primary</code> in <code>status.connections</code> to find its endpoint and Secret. Enter that
+Secret's <code>user</code> and <code>password</code> at the Docker login prompt:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>login<span class="w"> </span>s-joe.lab.acme.com
+docker<span class="w"> </span>tag<span class="w"> </span>example:latest<span class="w"> </span>s-joe.lab.acme.com/team/example:latest
+docker<span class="w"> </span>push<span class="w"> </span>s-joe.lab.acme.com/team/example:latest
+</code></pre></div>
+<p>Replace the hostname with your published endpoint and <code>example:latest</code> with
+an image that exists locally.
+Docker login and image references use the hostname without <code>/v2/</code>.
+Images use the Datalab's S3 bucket and remain in storage when the registry is disabled.
+Disable the registry through EnvironmentConfig when it is no longer needed.</p>
+<h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
+<p>The named users must exist in Keycloak and their storage Secrets must exist
+before you apply these manifests in your claim namespace.</p>
+<table>
+<thead>
+<tr>
+<th>Manifest</th>
+<th>Environment</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/001-lab.yaml">Joe</a></td>
+<td><code>datalab</code></td>
+<td>S3 exports, a virtual cluster, a bound host volume, and PostgreSQL.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/002-lab.yaml">Jim, John, and Jane</a></td>
+<td><code>datalab</code></td>
+<td>Shared PostgreSQL and Valkey stores; John has the Datalab admin role.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/003-lab.yaml">Jane</a></td>
+<td><code>datalab-custom</code></td>
+<td>A virtual cluster with service Secret bindings, a bound host volume, PostgreSQL, and the shared registry.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/004-lab.yaml">John</a></td>
+<td><code>datalab-custom</code></td>
+<td>Read-only data browser, custom connections, and namespace policy.</td>
+</tr>
+</tbody>
+</table>
+<p>The <a href="https://github.com/versioneer-tech/provider-datalab/blob/main/tests/environmentconfig.yaml">environment examples</a>
+show the two configurations. <code>datalab-custom</code> demonstrates a read-only data browser,
+custom quotas and StorageClasses, Pod security, named virtual clusters,
+Gateway routing for explicit S3 exports, and
+internal network rules. Adapt these settings to your platform's access policy.
+Use <code>spec.environmentName</code> for a named override. See
+<a href="../installation/#4-set-the-shared-environment">environment setup</a>.</p>
+<h2 id="check-provisioning">Check provisioning<a class="headerlink" href="#check-provisioning" title="Permanent link">&para;</a></h2>
+<p>Check the Datalab conditions after applying a resource:</p>
+<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>datalabs<span class="w"> </span>-n<span class="w"> </span>workspace
+kubectl<span class="w"> </span>describe<span class="w"> </span>datalab<span class="w"> </span>s-joe<span class="w"> </span>-n<span class="w"> </span>workspace
+</code></pre></div>
+<p><code>Synced=True</code> means the composition reconciled. <code>Ready=True</code> means its
+resources report ready. Read the conditions and events if either is false.
+PVC references, phases, and backup counts are in <code>status.volumes</code>.
+Service connections and public virtual API profiles are in <code>status.connections</code>.
+Read each connection through its <code>secretRef</code>.</p>
+<p>For connection fields and readiness, see the
+<a href="../../reference-guides/api/#datalabstatusconnectionsindex">API reference</a>.
+<a href="../authentication/#oauth2-discovery">OAuth2 discovery</a> lists the Datalab client
+separately in <code>status.oauth2</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026, Versioneer
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/versioneer-tech/provider-datalab" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://versioneer.at/" target="_blank" rel="noopener" title="versioneer.at" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M351.9 280H161c2.9 64.5 17.2 123.9 37.5 167.4 11.4 24.5 23.7 41.8 35.1 52.4 11.2 10.5 18.9 12.2 22.9 12.2s11.7-1.7 22.9-12.2c11.4-10.6 23.7-28 35.1-52.4 20.3-43.5 34.6-102.9 37.5-167.4zm-191-48h190.9c-2.8-64.5-17.1-123.9-37.4-167.4-11.4-24.4-23.7-41.8-35.1-52.4C268.1 1.7 260.4 0 256.4 0s-11.7 1.7-22.9 12.2c-11.4 10.6-23.7 28-35.1 52.4-20.3 43.5-34.6 102.9-37.5 167.4m-48 0c3.5-85.6 25.6-165.1 57.9-217.3C78.7 47.3 10.9 131.2 1.5 232zM1.5 280c9.4 100.8 77.2 184.7 169.3 217.3-32.3-52.2-54.4-131.7-57.9-217.3zm398.4 0c-3.5 85.6-25.6 165.1-57.9 217.3 92.1-32.7 159.9-116.5 169.3-217.3zm111.4-48C501.9 131.2 434.1 47.3 342 14.7c32.3 52.2 54.4 131.7 57.9 217.3z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "search.suggest", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

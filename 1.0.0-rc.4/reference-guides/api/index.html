@@ -1,0 +1,2115 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://provider-datalab.versioneer.at/1.0.0-rc.4/reference-guides/api/">
+      
+      
+        <link rel="prev" href="../../how-to-guides/s3-access/">
+      
+      
+        <link rel="next" href="../../architecture/0001-use-the-datalab-crd-as-the-workspace-contract/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../imgs/favicon.ico">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>API - provider-datalab</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#api-reference" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="provider-datalab" class="md-header__button md-logo" aria-label="provider-datalab" data-md-component="logo">
+      
+  <img src="../../imgs/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            provider-datalab
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              API
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="indigo"  aria-hidden="true"  type="radio" name="__palette" id="__palette_0">
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/versioneer-tech/provider-datalab" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    versioneer-tech/provider-datalab
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="provider-datalab" class="md-nav__button md-logo" aria-label="provider-datalab" data-md-component="logo">
+      
+  <img src="../../imgs/logo.png" alt="logo">
+
+    </a>
+    provider-datalab
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/versioneer-tech/provider-datalab" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    versioneer-tech/provider-datalab
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How-to guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    How-to guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to-guides/installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to-guides/create-workspace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Create a workspace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to-guides/usage_concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed services
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to-guides/vcluster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Virtual clusters
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to-guides/volumes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volumes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to-guides/connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connections
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to-guides/authentication/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to-guides/additional_services/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Additional services
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to-guides/s3-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    S3 client access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/0001-use-the-datalab-crd-as-the-workspace-contract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001 Datalab as the Public Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/0002-provide-managed-database-services/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-002 Managed Database Services
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/0003-token-exchange-for-downscoping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-003 Token Exchange for Downscoping
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/0004-token-lifetime-for-delegated-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-004 Token Lifetime for Delegated Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/0005-vcluster-access-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-005 vCluster Access Profiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/0006-explicit-s3-exports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-006 Explicit S3 Exports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<!-- Generated from xrd.yaml with scripts/build-api-docs.py. -->
+
+<h1 id="api-reference">API Reference<a class="headerlink" href="#api-reference" title="Permanent link">&para;</a></h1>
+<p>Packages:</p>
+<ul>
+<li><a href="#versioneeratv1">versioneer.at/v1</a></li>
+</ul>
+<h1 id="versioneeratv1">versioneer.at/v1<a class="headerlink" href="#versioneeratv1" title="Permanent link">&para;</a></h1>
+<p>Resource Types:</p>
+<ul>
+<li><a href="#datalab">Datalab</a></li>
+</ul>
+<h2 id="datalab">Datalab<a class="headerlink" href="#datalab" title="Permanent link">&para;</a></h2>
+<p><sup><sup><a href="#versioneeratv1">↩ Parent</a></sup></sup></p>
+<p>A Datalab is a tenant-facing, namespaced composite resource. It defines membership, data services, and virtual clusters.</p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+      <td><b>apiVersion</b></td>
+      <td>string</td>
+      <td>versioneer.at/v1</td>
+      <td>true</td>
+      </tr>
+      <tr>
+      <td><b>kind</b></td>
+      <td>string</td>
+      <td>Datalab</td>
+      <td>true</td>
+      </tr>
+      <tr>
+      <td><b><a href="https://kubernetes.io/docs/reference/kubernetes-api/definitions/object-meta-v1-meta/">metadata</a></b></td>
+      <td>object</td>
+      <td>Refer to the Kubernetes API documentation for the fields of the `metadata` field.</td>
+      <td>true</td>
+      </tr><tr>
+        <td><b><a href="#datalabspec">spec</a></b></td>
+        <td>object</td>
+        <td>
+          Desired configuration of the datalab.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b><a href="#datalabstatus">status</a></b></td>
+        <td>object</td>
+        <td>
+          Current observed state of the datalab.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabspec">Datalab.spec<a class="headerlink" href="#datalabspec" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalab">↩ Parent</a></sup></sup></p>
+<p>Desired configuration of the datalab.</p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>users</b></td>
+        <td>[]string</td>
+        <td>
+          Existing Keycloak usernames in this Datalab. The first user is an administrator; all listed users receive workspace membership and configured service profiles.<br/>
+          <br/>
+            <i>Default</i>: []<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>environmentName</b></td>
+        <td>string</td>
+        <td>
+          Optional EnvironmentConfig name. Use a lowercase DNS name with 1 to 63 characters. See the installation guide for selection rules. Minimum length: 1. Maximum length: 63. Pattern: <code>^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$</code>.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#datalabspecs3">s3</a></b></td>
+        <td>object</td>
+        <td>
+          Read-only virtual S3 exports. Each export has a separate optional OAuth scope. Without exports, no S3 server is created.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#datalabspecstoreskey">stores</a></b></td>
+        <td>map[string]object</td>
+        <td>
+          Managed service instances keyed by name. Names below each instance select PostgreSQL databases, or Valkey key prefixes. Maximum entries: 100.<br/>
+          <br/>
+            <i>Validations</i>:<li>self.all(k, size(k) <= 63 && k.matches('^[a-z]([a-z0-9-]*[a-z0-9])?$')): Instance names must start with a lowercase letter, contain only lowercase letters, digits, or hyphens, end with a letter or digit, and have at most 63 characters.</li>
+            <i>Default</i>: map[]<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#datalabspecuseroverrideskey">userOverrides</a></b></td>
+        <td>map[string]object</td>
+        <td>
+          Optional per-user override configuration.
+<br/>
+          <br/>
+            <i>Default</i>: map[]<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#datalabspecvclusterskey">vclusters</a></b></td>
+        <td>map[string]object</td>
+        <td>
+          Virtual Kubernetes clusters keyed by instance name. Maximum entries: 20.<br/>
+          <br/>
+            <i>Validations</i>:<li>self.all(k, size(k) <= 63 && k.matches('^[a-z]([a-z0-9-]*[a-z0-9])?$')): Instance names must start with a lowercase letter, contain only lowercase letters, digits, or hyphens, end with a letter or digit, and have at most 63 characters.</li>
+            <i>Default</i>: map[]<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#datalabspecvolumeskey">volumes</a></b></td>
+        <td>map[string]object</td>
+        <td>
+          Named PVCs with optional CSI snapshots in the Datalab host namespace, independent of virtual clusters. Maximum entries: 50.<br/>
+          <br/>
+            <i>Validations</i>:<li>self.all(k, size(k) <= 40 && k.matches("^[a-z]([a-z0-9-]*[a-z0-9])?$")): Volume names must start with a lowercase letter, contain only lowercase letters, digits, or hyphens, end with a letter or digit, and have at most 40 characters.</li>
+            <i>Default</i>: map[]<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabspecs3">Datalab.spec.s3<a class="headerlink" href="#datalabspecs3" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabspec">↩ Parent</a></sup></sup></p>
+<p>Read-only virtual S3 exports. Each export has a separate optional OAuth scope. Without exports, no S3 server is created.</p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#datalabspecs3exportskey">exports</a></b></td>
+        <td>map[string]object</td>
+        <td>
+          Virtual bucket names and their read-only storage sources. Maximum entries: 20.<br/>
+          <br/>
+            <i>Validations</i>:<li>self.all(k, size(k) >= 3 && size(k) <= 40 && k.matches("^[a-z][a-z0-9-]*[a-z0-9]$")): Export names must use 3-40 lowercase letters, digits, or hyphens.</li>
+            <i>Default</i>: map[]<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabspecs3exportskey">Datalab.spec.s3.exports[key]<a class="headerlink" href="#datalabspecs3exportskey" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabspecs3">↩ Parent</a></sup></sup></p>
+<p>One read-only export with a fixed storage source. An export source cannot change. Add a new export name for a different source.</p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#datalabspecs3exportskeysource">source</a></b></td>
+        <td>object</td>
+        <td>
+          Existing backend bucket and optional object-key prefix.<br/>
+        </td>
+        <td>true</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabspecs3exportskeysource">Datalab.spec.s3.exports[key].source<a class="headerlink" href="#datalabspecs3exportskeysource" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabspecs3exportskey">↩ Parent</a></sup></sup></p>
+<p>Existing backend bucket and optional object-key prefix.</p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>bucket</b></td>
+        <td>string</td>
+        <td>
+          Backend S3 bucket readable with the Datalab storage credentials. Minimum length: 3. Maximum length: 63. Pattern: <code>^[a-z0-9][a-z0-9.-]*[a-z0-9]$</code>.<br/>
+          <br/>
+            <i>Validations</i>:<li>!self.contains("..") && !self.matches("^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$"): Select an S3 bucket name, without consecutive dots or an IP address.</li>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>prefix</b></td>
+        <td>string</td>
+        <td>
+          Backend object-key prefix omitted from client-visible keys. An empty value selects the whole bucket. Maximum length: 1024. Pattern: <code>^([^\\\x00-\x1f\x7f]*)$</code>.<br/>
+          <br/>
+            <i>Validations</i>:<li>self == "" || (!self.startsWith("/") && self.endsWith("/") && !self.contains("//") && self.split("/").all(p, p != "." && p != "..")): Use an empty prefix or a relative path ending in /, without empty or dot segments.</li>
+            <i>Default</i>: <br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabspecstoreskey">Datalab.spec.stores[key]<a class="headerlink" href="#datalabspecstoreskey" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabspec">↩ Parent</a></sup></sup></p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>storage</b></td>
+        <td>string</td>
+        <td>
+          Data browser PVC size as a Kubernetes quantity, such as 1Gi. Pattern: <code>^\+?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+|[numkMGTPE]|[KMGTPE]i)?$</code>.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>type</b></td>
+        <td>enum</td>
+        <td>
+          Service type, also used in status.connections.<br/>
+          <br/>
+            <i>Validations</i>:<li>self == oldSelf: Store type cannot change. Use a new instance name for another service type.</li>
+            <i>Enum</i>: postgres, valkey<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>backups</b></td>
+        <td>boolean</td>
+        <td>
+          Enable CSI snapshots. The environment sets the class, schedule, and retention. PostgreSQL pauses the instance; Valkey pauses writes and saves an RDB file. There is no point-in-time recovery.<br/>
+          <br/>
+            <i>Default</i>: false<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>names</b></td>
+        <td>[]string</td>
+        <td>
+          PostgreSQL database names, or Valkey key prefixes without the final colon. Defaults to one name, default. Names share the instance credentials; Valkey prefixes are not an access boundary. Minimum items: 1. Maximum items: 100.<br/>
+          <br/>
+            <i>Default</i>: [default]<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabspecuseroverrideskey">Datalab.spec.userOverrides[key]<a class="headerlink" href="#datalabspecuseroverrideskey" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabspec">↩ Parent</a></sup></sup></p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>grantedAt</b></td>
+        <td>string</td>
+        <td>
+          RFC3339 timestamp indicating when the role became active.
+<br/>
+          <br/>
+            <i>Format</i>: date-time<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>role</b></td>
+        <td>enum</td>
+        <td>
+          Assigned role for the user.<br/>
+          <br/>
+            <i>Enum</i>: admin, user<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabspecvclusterskey">Datalab.spec.vclusters[key]<a class="headerlink" href="#datalabspecvclusterskey" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabspec">↩ Parent</a></sup></sup></p>
+<p>Virtual Kubernetes clusters keyed by instance name.</p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#datalabspecvclusterskeygroupsindex">groups</a></b></td>
+        <td>[]object</td>
+        <td>
+          Additional profiles granted to Datalab users, administrators, and the workspace service account. Each identity also receives the built-in cluster-admin profile. Optional scopes select each profile role in tokens. Maximum items: 20.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>hibernated</b></td>
+        <td>boolean</td>
+        <td>
+          Stop this instance and its synced Pods. Keep its storage. Set false to resume from the host Datalab.<br/>
+          <br/>
+            <i>Default</i>: false<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#datalabspecvclusterskeysecretbindingsindex">secretBindings</a></b></td>
+        <td>[]object</td>
+        <td>
+          Datalab connection Secrets to sync into this virtual cluster. Maximum items: 100.<br/>
+          <br/>
+            <i>Default</i>: []<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>storage</b></td>
+        <td>string</td>
+        <td>
+          Control-plane PVC size. The environment default is used when omitted.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#datalabspecvclusterskeyvolumebindingsindex">volumeBindings</a></b></td>
+        <td>[]object</td>
+        <td>
+          Named host volumes to expose as PVCs in this virtual cluster. Requires host mutating admission policies. Maximum items: 50.<br/>
+          <br/>
+            <i>Default</i>: []<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabspecvclusterskeygroupsindex">Datalab.spec.vclusters[key].groups[index]<a class="headerlink" href="#datalabspecvclusterskeygroupsindex" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabspecvclusterskey">↩ Parent</a></sup></sup></p>
+<p>cluster-admin requires namespace '*'; other roles require a namespace. The built-in cluster-admin profile cannot be changed.</p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Profile name used for its Keycloak role and connection set. Maximum length: 40. Pattern: <code>^[a-z]([a-z0-9-]*[a-z0-9])?$</code>.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>namespace</b></td>
+        <td>string</td>
+        <td>
+          Virtual namespace to create, or '*' for virtual cluster administration. Maximum length: 63. Pattern: <code>^(\*|[a-z]([a-z0-9-]*[a-z0-9])?)$</code>.<br/>
+          <br/>
+            <i>Validations</i>:<li>self != "default" && !self.startsWith("kube-"): Select a workload namespace, not a Kubernetes system namespace.</li>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>role</b></td>
+        <td>enum</td>
+        <td>
+          Kubernetes ClusterRole granted to this profile.<br/>
+          <br/>
+            <i>Enum</i>: view, edit, admin, cluster-admin<br/>
+        </td>
+        <td>true</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabspecvclusterskeysecretbindingsindex">Datalab.spec.vclusters[key].secretBindings[index]<a class="headerlink" href="#datalabspecvclusterskeysecretbindingsindex" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabspecvclusterskey">↩ Parent</a></sup></sup></p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Service instance, primary for storage, or a predefined custom Secret name. Maximum length: 253. Pattern: <code>^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$</code>.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b><a href="#datalabspecvclusterskeysecretbindingsindextarget">target</a></b></td>
+        <td>object</td>
+        <td>
+          Destination Secret in this virtual cluster.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>type</b></td>
+        <td>enum</td>
+        <td>
+          Datalab connection type.<br/>
+          <br/>
+            <i>Enum</i>: s3, postgres, valkey, registry, custom<br/>
+        </td>
+        <td>true</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabspecvclusterskeysecretbindingsindextarget">Datalab.spec.vclusters[key].secretBindings[index].target<a class="headerlink" href="#datalabspecvclusterskeysecretbindingsindextarget" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabspecvclusterskeysecretbindingsindex">↩ Parent</a></sup></sup></p>
+<p>Destination Secret in this virtual cluster.</p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Secret name in the virtual namespace. The copy keeps the source data keys. Maximum length: 253. Pattern: <code>^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$</code>.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>namespace</b></td>
+        <td>string</td>
+        <td>
+          Virtual namespace to create for the Secret. Maximum length: 63. Pattern: <code>^[a-z]([a-z0-9-]*[a-z0-9])?$</code>.<br/>
+        </td>
+        <td>true</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabspecvclusterskeyvolumebindingsindex">Datalab.spec.vclusters[key].volumeBindings[index]<a class="headerlink" href="#datalabspecvclusterskeyvolumebindingsindex" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabspecvclusterskey">↩ Parent</a></sup></sup></p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          A name declared in spec.volumes. Maximum length: 40. Pattern: <code>^[a-z]([a-z0-9-]*[a-z0-9])?$</code>.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b><a href="#datalabspecvclusterskeyvolumebindingsindextarget">target</a></b></td>
+        <td>object</td>
+        <td>
+          Virtual PVC backed by the named host volume, without a second storage allocation.<br/>
+        </td>
+        <td>true</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabspecvclusterskeyvolumebindingsindextarget">Datalab.spec.vclusters[key].volumeBindings[index].target<a class="headerlink" href="#datalabspecvclusterskeyvolumebindingsindextarget" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabspecvclusterskeyvolumebindingsindex">↩ Parent</a></sup></sup></p>
+<p>Virtual PVC backed by the named host volume, without a second storage allocation.</p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          PVC name in the virtual namespace. Maximum length: 63. Pattern: <code>^[a-z]([a-z0-9-]*[a-z0-9])?$</code>.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>namespace</b></td>
+        <td>string</td>
+        <td>
+          Virtual workload namespace to create for the PVC. Maximum length: 63. Pattern: <code>^[a-z]([a-z0-9-]*[a-z0-9])?$</code>.<br/>
+          <br/>
+            <i>Validations</i>:<li>!self.startsWith("kube-"): A volume binding must use a workload namespace.</li>
+        </td>
+        <td>true</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabspecvolumeskey">Datalab.spec.volumes[key]<a class="headerlink" href="#datalabspecvolumeskey" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabspec">↩ Parent</a></sup></sup></p>
+<p>A volume restore source cannot change after creation.</p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>backups</b></td>
+        <td>boolean</td>
+        <td>
+          Enable scheduled CSI snapshots. The environment sets the class, schedule, and retention.<br/>
+          <br/>
+            <i>Default</i>: false<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>restoreFrom</b></td>
+        <td>string</td>
+        <td>
+          Existing VolumeSnapshot in the Datalab host namespace to restore into this new volume. Maximum length: 253. Pattern: <code>^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$</code>.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>storage</b></td>
+        <td>string</td>
+        <td>
+          Volume size. Defaults to the platform volume size, or 1Gi. Pattern: <code>^([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+|[EPTGMK]i|[EPTGMkmun])?$</code>.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabstatus">Datalab.status<a class="headerlink" href="#datalabstatus" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalab">↩ Parent</a></sup></sup></p>
+<p>Current observed state of the datalab.</p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#datalabstatusconnectionsindex">connections</a></b></td>
+        <td>[]object</td>
+        <td>
+          Service and virtual API connection metadata. Managed service and custom connections are ready when their published Secret in the Datalab namespace matches the available source. Readiness does not confirm delivery into a virtual cluster or caller authorization.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#datalabstatusoauth2index">oauth2</a></b></td>
+        <td>[]object</td>
+        <td>
+          OAuth2 discovery by client ID. Contains metadata and Secret references only.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#datalabstatuss3">s3</a></b></td>
+        <td>object</td>
+        <td>
+          Proxy endpoint and token profiles. Readiness does not grant caller access.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#datalabstatusvclustersindex">vclusters</a></b></td>
+        <td>[]object</td>
+        <td>
+          Instance lifecycle state. Hibernated means the control plane and synced host Pods are gone.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#datalabstatusvolumesindex">volumes</a></b></td>
+        <td>[]object</td>
+        <td>
+          Host PVC state and completed snapshot backups for each named volume.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabstatusconnectionsindex">Datalab.status.connections[index]<a class="headerlink" href="#datalabstatusconnectionsindex" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabstatus">↩ Parent</a></sup></sup></p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Service instance name, primary for storage or registry, a custom Secret name, or vclusters.<instance>.<group> for a virtual API profile.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>ready</b></td>
+        <td>boolean</td>
+        <td>
+          Whether this connection's source and required resources are current and ready. This does not confirm caller authorization or delivery into a virtual cluster.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b><a href="#datalabstatusconnectionsindexsecretref">secretRef</a></b></td>
+        <td>object</td>
+        <td>
+          Secret with service credentials or public virtual API settings. Read its name and namespace from this reference.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>type</b></td>
+        <td>enum</td>
+        <td>
+          Connection service or profile type. Select it together with name.<br/>
+          <br/>
+            <i>Enum</i>: s3, postgres, valkey, registry, custom, vcluster<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>endpoint</b></td>
+        <td>string</td>
+        <td>
+          Service or virtual API address. Managed stores can use separate host and port values in their connection Secrets.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>group</b></td>
+        <td>string</td>
+        <td>
+          Virtual API profile name; present for vcluster connections.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>instance</b></td>
+        <td>string</td>
+        <td>
+          Virtual cluster instance name; present for vcluster connections.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>names</b></td>
+        <td>[]string</td>
+        <td>
+          Logical database names or Valkey key prefixes for a managed store instance.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>region</b></td>
+        <td>string</td>
+        <td>
+          S3 region, when configured.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>role</b></td>
+        <td>string</td>
+        <td>
+          Kubernetes ClusterRole granted to the virtual API profile.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>targetNamespace</b></td>
+        <td>string</td>
+        <td>
+          Default virtual namespace for the profile, or '*' for cluster administration.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabstatusconnectionsindexsecretref">Datalab.status.connections[index].secretRef<a class="headerlink" href="#datalabstatusconnectionsindexsecretref" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabstatusconnectionsindex">↩ Parent</a></sup></sup></p>
+<p>Secret with service credentials or public virtual API settings. Read its name and namespace from this reference.</p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Connection Secret name; long generated names can be shortened with a hash.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>namespace</b></td>
+        <td>string</td>
+        <td>
+          Namespace that contains the referenced Secret. Storage can refer directly to the configured source namespace.<br/>
+        </td>
+        <td>true</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabstatusoauth2index">Datalab.status.oauth2[index]<a class="headerlink" href="#datalabstatusoauth2index" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabstatus">↩ Parent</a></sup></sup></p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>issuerUrl</b></td>
+        <td>string</td>
+        <td>
+          Public OIDC issuer for this Datalab client.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          OAuth2 client ID.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>ready</b></td>
+        <td>boolean</td>
+        <td>
+          Whether the observed client and source Secret are ready and their credentials match.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b><a href="#datalabstatusoauth2indexsecretref">secretRef</a></b></td>
+        <td>object</td>
+        <td>
+          Source Secret with the Datalab OAuth client credentials. Read permission is required separately.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>type</b></td>
+        <td>enum</td>
+        <td>
+          OAuth credential source type; always client.<br/>
+          <br/>
+            <i>Enum</i>: client<br/>
+        </td>
+        <td>true</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabstatusoauth2indexsecretref">Datalab.status.oauth2[index].secretRef<a class="headerlink" href="#datalabstatusoauth2indexsecretref" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabstatusoauth2index">↩ Parent</a></sup></sup></p>
+<p>Source Secret with the Datalab OAuth client credentials. Read permission is required separately.</p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          OAuth client credential Secret name.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>namespace</b></td>
+        <td>string</td>
+        <td>
+          Claim namespace that contains the OAuth client credential Secret.<br/>
+        </td>
+        <td>true</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabstatuss3">Datalab.status.s3<a class="headerlink" href="#datalabstatuss3" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabstatus">↩ Parent</a></sup></sup></p>
+<p>Proxy endpoint and token profiles. Readiness does not grant caller access.</p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#datalabstatuss3profilesindex">profiles</a></b></td>
+        <td>[]object</td>
+        <td>
+          Declared read-only exports and their public client settings. Access tokens remain with the caller.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>ready</b></td>
+        <td>boolean</td>
+        <td>
+          Whether the S3 runtime, routing, and profile configuration are current and ready. Check identity readiness on each profile.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>endpoint</b></td>
+        <td>string</td>
+        <td>
+          HTTPS S3 proxy address shared with the data browser hostname.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabstatuss3profilesindex">Datalab.status.s3.profiles[index]<a class="headerlink" href="#datalabstatuss3profilesindex" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabstatuss3">↩ Parent</a></sup></sup></p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>accessKeyId</b></td>
+        <td>string</td>
+        <td>
+          Public signing identifier used as both the S3 access key ID and secret access key. A valid access token is also required.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Export name from spec.s3.exports.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>ready</b></td>
+        <td>boolean</td>
+        <td>
+          Whether this export's configuration, routing, runtime, and identity resources are ready. This does not grant caller access.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>role</b></td>
+        <td>string</td>
+        <td>
+          Required Keycloak client role, such as s3_vienna.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>scope</b></td>
+        <td>string</td>
+        <td>
+          Optional OAuth scope for this export when using the Datalab client.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>bucket</b></td>
+        <td>string</td>
+        <td>
+          Virtual bucket name presented to S3 clients, without the backend bucket or prefix.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabstatusvclustersindex">Datalab.status.vclusters[index]<a class="headerlink" href="#datalabstatusvclustersindex" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabstatus">↩ Parent</a></sup></sup></p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>message</b></td>
+        <td>string</td>
+        <td>
+          Explanation of the current lifecycle phase or cleanup failure.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Instance name from spec.vclusters.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>phase</b></td>
+        <td>enum</td>
+        <td>
+          Observed lifecycle phase. Running confirms the control plane; connection readiness also checks routes and access.<br/>
+          <br/>
+            <i>Enum</i>: Starting, Running, Hibernating, Hibernated, Resuming, Failed<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>cleanupGeneration</b></td>
+        <td>integer</td>
+        <td>
+          Datalab generation associated with the retained cleanup Job.<br/>
+          <br/>
+            <i>Format</i>: int64<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>cleanupJob</b></td>
+        <td>string</td>
+        <td>
+          Host Job that removes this instance's synced Pods during hibernation.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>observedGeneration</b></td>
+        <td>integer</td>
+        <td>
+          Datalab generation evaluated for this lifecycle state. Compare it with metadata.generation before using the status.<br/>
+          <br/>
+            <i>Format</i>: int64<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabstatusvolumesindex">Datalab.status.volumes[index]<a class="headerlink" href="#datalabstatusvolumesindex" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabstatus">↩ Parent</a></sup></sup></p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Volume name from spec.volumes.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>phase</b></td>
+        <td>enum</td>
+        <td>
+          Observed host PVC phase. WaitForFirstConsumer storage can remain Pending until a workload mounts it.<br/>
+          <br/>
+            <i>Enum</i>: Pending, Bound, Lost<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b><a href="#datalabstatusvolumesindexpvcref">pvcRef</a></b></td>
+        <td>object</td>
+        <td>
+          Named host PVC, independent of virtual cluster state.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b><a href="#datalabstatusvolumesindexbackup">backup</a></b></td>
+        <td>object</td>
+        <td>
+          Completed CSI snapshots for the current host PVC. Check failed backup Jobs separately.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabstatusvolumesindexpvcref">Datalab.status.volumes[index].pvcRef<a class="headerlink" href="#datalabstatusvolumesindexpvcref" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabstatusvolumesindex">↩ Parent</a></sup></sup></p>
+<p>Named host PVC, independent of virtual cluster state.</p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Host PVC name.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>namespace</b></td>
+        <td>string</td>
+        <td>
+          Datalab service namespace that contains the PVC.<br/>
+        </td>
+        <td>true</td>
+      </tr></tbody>
+</table>
+
+<h3 id="datalabstatusvolumesindexbackup">Datalab.status.volumes[index].backup<a class="headerlink" href="#datalabstatusvolumesindexbackup" title="Permanent link">&para;</a></h3>
+<p><sup><sup><a href="#datalabstatusvolumesindex">↩ Parent</a></sup></sup></p>
+<p>Completed CSI snapshots for the current host PVC. Check failed backup Jobs separately.</p>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>readySnapshots</b></td>
+        <td>integer</td>
+        <td>
+          Ready snapshots for the current PVC UID, excluding snapshots being deleted.<br/>
+          <br/>
+            <i>Minimum</i>: 0<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>lastSuccessfulTime</b></td>
+        <td>string</td>
+        <td>
+          Creation time of the latest ready snapshot. Absent until a snapshot is ready.<br/>
+          <br/>
+            <i>Format</i>: date-time<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026, Versioneer
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/versioneer-tech/provider-datalab" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://versioneer.at/" target="_blank" rel="noopener" title="versioneer.at" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M351.9 280H161c2.9 64.5 17.2 123.9 37.5 167.4 11.4 24.5 23.7 41.8 35.1 52.4 11.2 10.5 18.9 12.2 22.9 12.2s11.7-1.7 22.9-12.2c11.4-10.6 23.7-28 35.1-52.4 20.3-43.5 34.6-102.9 37.5-167.4zm-191-48h190.9c-2.8-64.5-17.1-123.9-37.4-167.4-11.4-24.4-23.7-41.8-35.1-52.4C268.1 1.7 260.4 0 256.4 0s-11.7 1.7-22.9 12.2c-11.4 10.6-23.7 28-35.1 52.4-20.3 43.5-34.6 102.9-37.5 167.4m-48 0c3.5-85.6 25.6-165.1 57.9-217.3C78.7 47.3 10.9 131.2 1.5 232zM1.5 280c9.4 100.8 77.2 184.7 169.3 217.3-32.3-52.2-54.4-131.7-57.9-217.3zm398.4 0c-3.5 85.6-25.6 165.1-57.9 217.3 92.1-32.7 159.9-116.5 169.3-217.3zm111.4-48C501.9 131.2 434.1 47.3 342 14.7c32.3 52.2 54.4 131.7 57.9 217.3z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "search.suggest", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
