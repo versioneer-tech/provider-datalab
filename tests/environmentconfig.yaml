@@ -11,7 +11,7 @@ data:
   images:
     packageR: ghcr.io/versioneer-tech/package-r:vnext.1.2.4@sha256:4d7b0b9bfa389c0afa51341e2f48425abf28532eb22ebf3a2768ade572c952c2
     registry: registry:3.1.2
-    rclone: rclone/rclone:1.76.0
+    rclone: rclone/rclone:1.76.1
     valkey: valkey/valkey:9.2.0-alpine
     oauth2Proxy: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
   iam:
@@ -98,7 +98,7 @@ data:
   images:
     packageR: ghcr.io/versioneer-tech/package-r:vnext.1.2.4@sha256:4d7b0b9bfa389c0afa51341e2f48425abf28532eb22ebf3a2768ade572c952c2
     registry: registry:3.1.2
-    rclone: rclone/rclone:1.76.0
+    rclone: rclone/rclone:1.76.1
     valkey: valkey/valkey:9.2.0-alpine
     oauth2Proxy: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
   customSecrets:

@@ -38,9 +38,13 @@ class HelperTests(unittest.TestCase):
                    "metadata": {"name": "test-auth", "namespace": "test-team"},
                    "data": {"password": base64.b64encode(self.token().encode()).decode()}}
         expected = base64.b64decode(pending["data"]["password"]).decode()
-        self.assertEqual(self.token(pending=[pending]), expected)
+        observer = {key: value for key, value in pending.items() if key != "data"}
+        for order, observed in (("pending only", [pending]), ("observer first", [observer, pending]),
+                                ("observer last", [pending, observer])):
+            with self.subTest(order=order):
+                self.assertEqual(self.token(pending=observed), expected)
         native = {"data": {"password": base64.b64encode(b"test-replacement-password").decode()}}
-        self.assertEqual(self.token(native, pending=[pending]), "test-replacement-password")
+        self.assertEqual(self.token(native, pending=[observer, pending]), "test-replacement-password")
         self.assertNotEqual(self.token(old=expected, pending=[pending]), expected)
         for metadata in ({"name": "other-auth", "namespace": "test-team"},
                          {"name": "test-auth", "namespace": "other-team"}):

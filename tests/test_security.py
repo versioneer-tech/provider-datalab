@@ -275,6 +275,15 @@ class VulnerabilityExceptionTests(unittest.TestCase):
         self.assertEqual(len(expired["blocking"]), 2)
         self.assertEqual(len(expired["expired_exceptions"]), 1)
 
+    def test_scoped_exception_accepts_only_the_reviewed_ghsa(self):
+        finding = {**self.finding, "VulnerabilityID": "GHSA-6v7p-g79w-8964"}
+        self.entry["cves"] = [finding["VulnerabilityID"]]
+        assessment = SECURITY["assess"](report(finding, self.finding), image=True)
+        result = SECURITY["apply_vulnerability_exceptions"](
+            assessment, self.reference, self.load(), date(2026, 11, 26))
+        self.assertEqual([item["VulnerabilityID"] for item in result["accepted"]], [finding["VulnerabilityID"]])
+        self.assertEqual([item["VulnerabilityID"] for item in result["blocking"]], [self.finding["VulnerabilityID"]])
+
     def test_invalid_scopes_and_entry_assessments_fail_closed(self):
         for cves in (None, [], "CVE-2026-1000", ["invalid"], [None], ["CVE-2026-1000"] * 2):
             with self.subTest(cves=cves), self.assertRaises(ValueError):

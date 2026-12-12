@@ -350,9 +350,10 @@ def load_vulnerability_exceptions(path=None):
         if "cves" in entry:
             cves = entry["cves"]
             if (not isinstance(cves, list) or not cves or
-                    any(not isinstance(cve, str) or not re.fullmatch(r"CVE-[0-9]{4}-[0-9]{4,}", cve) for cve in cves) or
+                    any(not isinstance(cve, str) or not re.fullmatch(
+                        r"(?:CVE-[0-9]{4}-[0-9]{4,}|GHSA(?:-[a-z0-9]{4}){3})", cve) for cve in cves) or
                     len(set(cves)) != len(cves)):
-                raise ValueError("Image exception needs a non-empty list of unique CVE identifiers")
+                raise ValueError("Image exception needs a non-empty list of unique CVE or GHSA identifiers")
             exception["cves"] = cves
         exceptions[reference] = exception
     return exceptions

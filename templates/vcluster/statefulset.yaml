@@ -47,7 +47,7 @@ spec:
           claimName: ${data_pvc}
       initContainers:
       - name: kubernetes
-        image: ghcr.io/loft-sh/kubernetes:v1.36.7@sha256:a08d2d9557508479ed9c8e21752c5fc5ae8f2545d2db72d248bbeafcd039ffdc
+        image: ghcr.io/loft-sh/kubernetes:v1.36.8@sha256:d225f4838c54f1ae021599a76b332e9ca3f15d39faf5653b0f2d4829dfbe60ce
         volumeMounts:
         - mountPath: /binaries
           name: binaries

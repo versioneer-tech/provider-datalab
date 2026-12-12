@@ -4021,7 +4021,7 @@ spec:
                 image:
                   registry: ghcr.io
                   repository: loft-sh/kubernetes
-                  tag: v1.36.7@sha256:a08d2d9557508479ed9c8e21752c5fc5ae8f2545d2db72d248bbeafcd039ffdc
+                  tag: v1.36.8@sha256:d225f4838c54f1ae021599a76b332e9ca3f15d39faf5653b0f2d4829dfbe60ce
                 imagePullPolicy: ''
                 resources:
                   limits:
@@ -5004,7 +5004,7 @@ spec:
                     claimName: ${data_pvc}
                 initContainers:
                 - name: kubernetes
-                  image: ghcr.io/loft-sh/kubernetes:v1.36.7@sha256:a08d2d9557508479ed9c8e21752c5fc5ae8f2545d2db72d248bbeafcd039ffdc
+                  image: ghcr.io/loft-sh/kubernetes:v1.36.8@sha256:d225f4838c54f1ae021599a76b332e9ca3f15d39faf5653b0f2d4829dfbe60ce
                   volumeMounts:
                   - mountPath: /binaries
                     name: binaries
@@ -6444,7 +6444,7 @@ spec:
             environment = context.get("apiextensions.crossplane.io/environment", {}) or {}
             images = environment.get("images") or {}
             package_r_image = _safe_str(images.get("packageR")) or "ghcr.io/versioneer-tech/package-r:vnext.1.2.4@sha256:4d7b0b9bfa389c0afa51341e2f48425abf28532eb22ebf3a2768ade572c952c2"
-            rclone_image = _safe_str(images.get("rclone")) or "rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466"
+            rclone_image = _safe_str(images.get("rclone")) or "rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134"
             oauth2_proxy_image = _safe_str(images.get("oauth2Proxy")) or "quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"
             data_config = environment.get("packageR") or {}
             data_enabled = data_config.get("enabled")
@@ -7808,7 +7808,8 @@ spec:
                     manifest = (resource.get("spec") or {}).get("forProvider", {}).get("manifest") or {}
                     metadata = manifest.get("metadata") or {}
                     if (manifest.get("apiVersion") == "v1" and manifest.get("kind") == "Secret"
-                            and metadata.get("name") == name and metadata.get("namespace") == namespace):
+                            and metadata.get("name") == name and metadata.get("namespace") == namespace
+                            and (manifest.get("data") or {}).get(field)):
                         stored = manifest
                         break
             value = _b64get_any(stored.get("data") or {}, [field])
@@ -8604,7 +8605,8 @@ spec:
                     manifest = (resource.get("spec") or {}).get("forProvider", {}).get("manifest") or {}
                     metadata = manifest.get("metadata") or {}
                     if (manifest.get("apiVersion") == "v1" and manifest.get("kind") == "Secret"
-                            and metadata.get("name") == name and metadata.get("namespace") == namespace):
+                            and metadata.get("name") == name and metadata.get("namespace") == namespace
+                            and (manifest.get("data") or {}).get(field)):
                         stored = manifest
                         break
             value = _b64get_any(stored.get("data") or {}, [field])

@@ -207,7 +207,8 @@ def _service_token(req, rsp, key, name, namespace, field="password", old=None):
             manifest = (resource.get("spec") or {}).get("forProvider", {}).get("manifest") or {}
             metadata = manifest.get("metadata") or {}
             if (manifest.get("apiVersion") == "v1" and manifest.get("kind") == "Secret"
-                    and metadata.get("name") == name and metadata.get("namespace") == namespace):
+                    and metadata.get("name") == name and metadata.get("namespace") == namespace
+                    and (manifest.get("data") or {}).get(field)):
                 stored = manifest
                 break
     value = _b64get_any(stored.get("data") or {}, [field])
