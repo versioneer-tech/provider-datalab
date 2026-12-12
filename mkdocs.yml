@@ -7,19 +7,27 @@ repo_url: https://github.com/versioneer-tech/provider-datalab
 repo_name: versioneer-tech/provider-datalab
 copyright: "Copyright &copy; 2026, Versioneer"
 nav:
-  - Home: index.md
-  - How-to guides:
+  - Start here:
+    - Home: index.md
+    - How a Datalab fits together: overview.md
+    - Run your first workload: tutorials/first-workload.md
+  - Platform setup:
     - Installation: how-to-guides/installation.md
+    - Configure virtual clusters: how-to-guides/vcluster.md
+  - Workspace tasks:
     - Create a workspace: how-to-guides/create-workspace.md
     - Managed services: how-to-guides/usage_concepts.md
-    - Virtual clusters: how-to-guides/vcluster.md
     - Volumes: how-to-guides/volumes.md
     - Connections: how-to-guides/connections.md
-    - Authentication: how-to-guides/authentication.md
-    - Additional services: how-to-guides/additional_services.md
+  - Access and applications:
+    - Access a virtual cluster: how-to-guides/vcluster-access.md
     - S3 client access: how-to-guides/s3-access.md
+    - Connect applications to services: how-to-guides/additional_services.md
   - Reference guides:
     - API: reference-guides/api.md
+    - EnvironmentConfig: reference-guides/environmentconfig.md
+    - Authentication and tokens: how-to-guides/authentication.md
+    - Managed-store recovery: how-to-guides/store-recovery.md
     - Architecture:
       - ADR-001 Datalab as the Public Contract: architecture/0001-use-the-datalab-crd-as-the-workspace-contract.md
       - ADR-002 Managed Database Services: architecture/0002-provide-managed-database-services.md
@@ -27,7 +35,7 @@ nav:
       - ADR-004 Token Lifetime for Delegated Access: architecture/0004-token-lifetime-for-delegated-access.md
       - ADR-005 vCluster Access Profiles: architecture/0005-vcluster-access-profiles.md
       - ADR-006 Explicit S3 Exports: architecture/0006-explicit-s3-exports.md
-  - Security: https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md
+  - Security policy (current): https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md
 plugins:
   - search
   - mike

@@ -1,4 +1,11 @@
-# Additional services
+# Connect applications to workspace services
+
+<a id="additional-services"></a>
+
+These examples show how applications use the virtual API, connection Secrets,
+and storage. Dask and MLflow use their own deployment instructions; their
+sections below are integration notes. The PostgreSQL section includes a
+diagnostic Pod manifest.
 
 Install applications through a [virtual cluster profile](vcluster.md). Use a
 namespace profile for ordinary workloads and an administrator profile for
@@ -59,8 +66,9 @@ for the scheduler, workers, or Dask Gateway. Keep the Python client, scheduler,
 and worker environments compatible. Installing Dask Operator or Dask Gateway
 needs virtual cluster administrator access.
 
-Use a ClusterIP Service and port forwarding for local access. For a scheduler
-Service named `dask-scheduler` in `demo`, forward its client and dashboard ports:
+The commands below assume Dask is already running with a ClusterIP Service
+named `dask-scheduler` in `demo`, exposing client port 8786 and dashboard port
+8787. Use your deployment's Service name if it differs:
 
 ```bash
 kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo \
@@ -100,8 +108,11 @@ If the input Secret omits `AWS_ENDPOINT_URL`, set `MLFLOW_S3_ENDPOINT_URL`
 from the connection's `endpoint`. Set `AWS_DEFAULT_REGION` from its `region`
 when your object store requires it.
 
-For a small single-instance service, mount a PVC at `/mlflow` and use these
-server arguments, with your bucket name:
+Deploy an MLflow server with the image, Secret values, and persistent mount
+described here. For a small single-instance service, mount a PVC at `/mlflow`
+and use these process arguments with your bucket name. They are not a
+Kubernetes Deployment manifest. The later port forward assumes a Service
+named `mlflow` in `demo` on port 5000:
 
 ```bash
 mlflow server \

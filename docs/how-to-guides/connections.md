@@ -95,7 +95,7 @@ It applies source updates and deletion to the copy. Only ready, unambiguous
 connections generate mappings; reconciliation removes mappings that are no
 longer ready. Check that the target Secret exists before starting the application.
 
-Use the [downloaded virtual profile](vcluster.md#download-a-profile) to check
+Use the [downloaded virtual profile](vcluster-access.md#download-a-profile) to check
 the target, with your own kubeconfig filename:
 
 ```bash
@@ -119,7 +119,7 @@ data:
     namespace: platform-secrets
 ```
 
-Without `namespace`, the provider checks the Datalab's runtime namespace.
+Without `namespace`, the provider checks the Datalab's service namespace.
 Names must be unique. It observes the source without changing it. Missing
 optional sources are omitted from status and do not block Datalab readiness.
 An available source is listed with `ready: false` until its published copy is

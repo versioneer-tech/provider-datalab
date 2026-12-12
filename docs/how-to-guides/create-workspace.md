@@ -1,5 +1,9 @@
 # Create a workspace
 
+This task is for a platform operator with host API access. The provider,
+Keycloak realm, object storage, and any public service route must already
+be configured.
+
 Use the claim namespace and Keycloak realm configured during
 [installation](installation.md). Select an existing username in that realm.
 Choose a Datalab name that is unique across the host cluster and differs from
@@ -32,6 +36,10 @@ spec:
   users: [joe]
 ```
 
+This example uses the platform's default service settings. It requests no
+virtual cluster, database, or named volume. Add those resources in the
+following guides, or follow [Run your first workload](../tutorials/first-workload.md).
+
 Apply it and check readiness:
 
 ```bash
@@ -52,4 +60,4 @@ Then add [virtual clusters](vcluster.md) or [managed services](usage_concepts.md
 The other guides show partial `spec` blocks. Merge them into this Datalab's
 manifest, keep the existing stores, volumes, and virtual clusters, then run
 `kubectl apply -f s-joe.yaml` again. Use the host cluster for Datalab changes
-and a [virtual cluster profile](vcluster.md#download-a-profile) for application commands.
+and a [virtual cluster profile](vcluster-access.md#download-a-profile) for application commands.

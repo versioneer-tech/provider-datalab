@@ -4,6 +4,7 @@
 """Check local destinations and the strict documentation build."""
 
 from pathlib import Path
+from html.parser import HTMLParser
 import runpy
 import subprocess
 import sys
@@ -11,6 +12,7 @@ import tempfile
 import unittest
 
 import yaml
+import markdown
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,6 +69,19 @@ class StrictBuildTests(unittest.TestCase):
                                         capture_output=True, text=True)
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn(link, result.stdout + result.stderr)
+
+
+class GeneratedReferenceTests(unittest.TestCase):
+    def test_virtual_profile_placeholders_remain_visible_in_html(self):
+        api = runpy.run_path(str(ROOT / 'scripts/build-api-docs.py'))
+        text = []
+
+        class VisibleText(HTMLParser):
+            def handle_data(self, data):
+                text.append(data)
+
+        VisibleText().feed(markdown.markdown(api['render']()))
+        self.assertIn('vclusters.<instance>.<group>', ''.join(text))
 
 
 if __name__ == '__main__':

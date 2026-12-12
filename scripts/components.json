@@ -43,7 +43,7 @@
     "ghcr.io/loft-sh/kubernetes:v1.36.8@sha256:d225f4838c54f1ae021599a76b332e9ca3f15d39faf5653b0f2d4829dfbe60ce": "ghcr.io/loft-sh/kubernetes:v1.36.8@sha256:d225f4838c54f1ae021599a76b332e9ca3f15d39faf5653b0f2d4829dfbe60ce",
     "ghcr.io/loft-sh/vcluster-oss:0.38.0": "ghcr.io/loft-sh/vcluster-oss:0.38.0@sha256:d8214360f7c1c62eabce0f15ca39d5a701b95bfb82b4a4bc0e9233f591e7f3d4",
     "ghcr.io/projectcontour/contour:v1.33.8": "ghcr.io/projectcontour/contour:v1.33.8@sha256:119110d9dc69bf8780795db3ef533be6c712793926382079101b8c9646933d96",
-    "ghcr.io/versioneer-tech/package-r:vnext.1.2.4@sha256:4d7b0b9bfa389c0afa51341e2f48425abf28532eb22ebf3a2768ade572c952c2": "ghcr.io/versioneer-tech/package-r:vnext.1.2.4@sha256:4d7b0b9bfa389c0afa51341e2f48425abf28532eb22ebf3a2768ade572c952c2",
+    "ghcr.io/versioneer-tech/package-r:vnext.1.3.0@sha256:edc1de415da1377e90adbd3b30bda343221746cbb4e18fe9263662618ad2c9cb": "ghcr.io/versioneer-tech/package-r:vnext.1.3.0@sha256:edc1de415da1377e90adbd3b30bda343221746cbb4e18fe9263662618ad2c9cb",
     "httpd:2.4.71-alpine": "httpd:2.4.71-alpine@sha256:32bd0639bcc4917ef1fd9363a1d9dd2dd9c498565118b062a10d51e43a5c3a24",
     "kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5": "kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5",
     "nginx/nginx-unprivileged:1.30.8-alpine-slim": "nginx/nginx-unprivileged:1.30.8-alpine-slim@sha256:bb9e3d088ffe714630d4b7bc8f76dd27dd905b24c4436819069555db5fd81e00",

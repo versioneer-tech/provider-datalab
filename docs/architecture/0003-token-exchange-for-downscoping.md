@@ -1,6 +1,6 @@
 # ADR-003: Token Exchange for Downscoping
 
-> Written: 04.11.2026. Revised: 01.12.2026.
+> Written: 04.11.2026. Revised: 12.12.2026.
 
 ## Status
 
@@ -9,6 +9,11 @@ Accepted.
 The provider implements the selector configuration below.
 
 ## Context
+
+Here, downscoping means issuing a token with fewer selected roles for a task.
+Selection uses the subject's current assignments; it is not limited to roles
+in the input token. A service performing exchange must enforce which profiles
+the caller may request through that service.
 
 The simple pattern is to use a service account with `ws_api`. Each Datalab has
 a Keycloak client with the same name and its own service account. This is enough

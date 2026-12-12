@@ -1,9 +1,13 @@
 # S3 client access
 
-Joe owns the workspace `s-joe`. John is not a member, but needs to
-read Joe's shared imagery. Joe exposes it as `vienna`, a read-only
-S3 export. John can read this export with a Keycloak token, without receiving
-storage credentials or gaining access to Joe's private data.
+John needs to read imagery from Joe's workspace without receiving its storage
+credentials. Joe declares a read-only export named `vienna`, backed by a selected
+bucket and prefix. John uses an S3 client with a token containing that export's role.
+
+The platform operator configures the endpoint and grants John's role. John
+obtains a token through the platform's login application or a service performing
+user-token exchange. The service-account examples at the end are for workspace
+automation; they are not John's login procedure.
 
 Start with an existing [workspace](create-workspace.md). Check that its storage
 credentials can read the source bucket, then configure the endpoint and role
@@ -20,10 +24,12 @@ A bucket grant can be read-only, read-write, or write-only. A read-only grant
 does not permit writes. These storage permissions are separate from John's
 export role.
 
-## Enable the endpoint
+## Configure an export
+
+### Enable the endpoint
 
 Set `httpRoute.enableS3: true` in the selected
-[EnvironmentConfig](installation.md#identity-and-endpoints), with Gateway
+[EnvironmentConfig](../reference-guides/environmentconfig.md#identity-and-endpoints), with Gateway
 browser exposure configured under [Service addresses](installation.md#service-addresses).
 The Datalab must declare at least one export, as shown below. With omitted
 or empty exports, the provider creates no S3 server or endpoint.
@@ -37,7 +43,7 @@ must permit access from the Gateway and access to object storage and IAM.
 The S3 endpoint shares the data browser's hostname. With S3 disabled, requests
 use the browser service.
 
-## Virtual exports
+### Virtual exports
 
 An export maps a virtual S3 bucket to a storage bucket and prefix. In Joe's
 workspace, expose the `s2-l2a/2026/vienna/` prefix from `s-joe-bucket`:
@@ -81,12 +87,25 @@ An export source cannot change in place. Use a new export name for another
 bucket or prefix. Do not reuse deleted names while old tokens or cached
 views can remain.
 
-## Read an export
+### Grant John access
 
 In Keycloak, assign John the role `s3_vienna` under the client
 `s-joe`. This gives him read access to that export. It does not
 make him a member of Joe's workspace. See [Authentication](authentication.md)
 for login and scope configuration.
+
+<a id="read-an-export"></a>
+
+## Read a shared export as John
+
+The platform must provide a login application that can issue an access token
+for this export, or a service that exchanges John's user token. John needs
+that application's address and instructions for obtaining its access token.
+This guide does not install a login application.
+
+This endpoint authorizes reads with the access token. The access key ID and
+secret access key are public signing identifiers, not backend credentials.
+Both are `s-joe.s3.vienna`; the session token carries John's access token.
 
 Use these settings in an S3 client:
 
@@ -146,6 +165,12 @@ aws s3 ls s3://vienna/
 
 Obtain a new token from the same application or service after expiry. The
 service-account helpers below are for Joe's workspace credentials.
+
+## Automate workspace access with a service account
+
+These commands authenticate the Datalab service account with its client secret.
+They do not represent John. The helper selects an export scope and returns
+credentials for the AWS CLI.
 
 ### Manual token retrieval
 

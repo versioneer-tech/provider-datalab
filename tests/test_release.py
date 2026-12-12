@@ -169,6 +169,33 @@ class RequiredChecksTests(unittest.TestCase):
 
 
 class ReleaseWorkflowTests(unittest.TestCase):
+    def test_release_docs_use_matching_checkout_package_and_source_links(self):
+        workflow = yaml.safe_load((ROOT / ".github/workflows/tag.yaml").read_text())
+        step = next(step for step in workflow["jobs"]["build_docs"]["steps"]
+                    if step.get("name") == "Set documentation version and source links")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "docs").mkdir()
+            guide = root / "docs/install.md"
+            guide.write_text(
+                "git clone --branch <!version!> --depth 1 https://github.com/versioneer-tech/provider-datalab.git\n"
+                "package: ghcr.io/versioneer-tech/provider-datalab:<!version!>\n"
+                "https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#identity-prerequisites\n"
+                "https://github.com/versioneer-tech/provider-datalab/tree/main/dependencies\n"
+                "https://raw.githubusercontent.com/versioneer-tech/provider-datalab/main/examples/volume-pod.yaml\n"
+                "https://example.com/main/keep\n"
+            )
+            subprocess.run(["bash", "-c", step["run"]], cwd=root, check=True,
+                           env={"PATH": "/usr/bin:/bin", "GITHUB_REF_NAME": "1.0.0-rc.5"})
+            content = guide.read_text()
+            self.assertIn("--branch 1.0.0-rc.5", content)
+            self.assertIn("provider-datalab:1.0.0-rc.5", content)
+            self.assertIn("/blob/1.0.0-rc.5/SECURITY.md#identity-prerequisites", content)
+            self.assertIn("/tree/1.0.0-rc.5/dependencies", content)
+            self.assertIn("/provider-datalab/1.0.0-rc.5/examples/volume-pod.yaml", content)
+            self.assertIn("https://example.com/main/keep", content)
+            self.assertNotIn("<!version!>", content)
+
     def test_only_complete_publication_passes(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/tag.yaml").read_text())
         gate = workflow["jobs"]["required_publication"]

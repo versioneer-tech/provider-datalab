@@ -3,8 +3,9 @@
 Each Datalab has one confidential Keycloak client with the same name. For
 example, the Datalab `s-joe` has a client named `s-joe` and its own service account.
 Use that client for browser login, CLI device login, machine access, and
-restricted user-token exchange. The same client credentials and Secret
-references serve these flows.
+user-token exchange. A user login represents the person who signs in.
+Client credentials represent the Datalab service account. Token exchange
+keeps the user's identity and selects from that user's assigned roles.
 
 Configure the
 [identity prerequisites](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#identity-prerequisites).
@@ -14,9 +15,9 @@ Choose the flow for your task:
 | Task | Instructions |
 | --- | --- |
 | Sign in to the data browser | Open the published data browser address and follow its sign-in page. |
-| Use kubectl as yourself | [Virtual cluster device login](vcluster.md#human-access) |
-| Give another caller a limited user token | [User-token exchange](#user-token-exchange), then [delegated access](vcluster.md#delegated-access) |
-| Connect an automated workload | [Machine access](vcluster.md#machine-access) |
+| Use kubectl as yourself | [Virtual cluster device login](vcluster-access.md#human-access) |
+| Give another caller a limited user token | [User-token exchange](#user-token-exchange), then [delegated access](vcluster-access.md#delegated-access) |
+| Connect an automated workload | [Machine access](vcluster-access.md#machine-access) |
 | Read an S3 export | [S3 client access](s3-access.md) |
 
 ## Groups and roles
@@ -27,8 +28,13 @@ All listed users belong to the Datalab users group.
 
 `ws_access` identifies workspace membership; `ws_admin` identifies workspace
 administration. `ws_api` permits service credential access through the
-[Workspace API](https://github.com/versioneer-tech/workspace-r/). Virtual API
-and S3 access use their own profile roles.
+[Workspace API in workspace-r](https://github.com/versioneer-tech/workspace-r/).
+That API is a separate platform component; Provider Datalab does not install it.
+Configure its audience only when integrating it into your platform.
+
+Virtual API and S3 access use their own profile roles. `ws_admin` alone does
+not authorize a virtual API. Ordinary Datalab members also hold its configured
+virtual cluster profiles. `ws_api` grants neither virtual API nor S3 export access.
 
 | Managed group or account | Assigned Datalab client roles |
 | --- | --- |
@@ -46,9 +52,11 @@ is empty. Virtual cluster roles use `vclusters_<instance>_<group>`.
 
 ## OAuth scopes and direct login
 
-Each workspace permission role assigned to a user or account has its own
-optional OAuth scope. Request that scope to include the role in the access
-token. The `aud` claim identifies the intended services.
+A role assignment says which permission an identity may request. An optional
+OAuth scope selects which assigned permission appears in a token. Requesting
+a scope does not grant a role the identity does not hold. A request without
+permission scopes produces no workspace permission roles.
+The `aud` claim identifies the intended services.
 The provider writes the selected roles under
 `resource_access.<datalab>.roles`. Default identity
 scopes are `basic`, `profile`, and `email`; see the
@@ -137,7 +145,7 @@ assigned roles can appear. The helper does not use `grant_type=client_credential
 represents the service account, which holds every configured vcluster profile.
 Anyone who holds the client secret can request those service-account roles.
 
-See [human access](vcluster.md#human-access) for login commands, credential
+See [human access](vcluster-access.md#human-access) for login commands, credential
 files, and token cache behavior. Additional profiles use a caller-supplied
 access token and do not start login.
 
@@ -152,7 +160,7 @@ Keycloak sets these lifetimes; the helper uses the issued expiry values.
 | CLI offline session validity | Offline Session Idle/Max and Client Offline Session Idle/Max |
 
 The device helper can refresh tokens for up to 30 days, subject to realm
-limits. See [human login lifetime](vcluster.md#human-login-lifetime) for cache
+limits. See [human login lifetime](vcluster-access.md#human-login-lifetime) for cache
 and revocation details. Exchanged tokens have no refresh token. From Keycloak
 26.8.2, their expiry is also capped at the source token's expiry unless the
 requesting client permits a longer lifetime. See
@@ -167,6 +175,11 @@ Token exchange uses the Datalab client credentials and the caller's access
 token. The result is limited by the caller's roles. Exchange rejects the
 `<datalab>:ws_access` and `<datalab>:ws_admin` scopes, including requests that
 combine either with profile scopes. Direct human login can still use them.
+
+Exchange selects roles from the subject's current assignments. It does not
+require those roles in the input token. A service performing exchange must
+check which profiles the caller may request through that service, then check
+the returned token for the requested roles and absence of unexpected permissions.
 
 Read `token_endpoint` from `<issuerURL>/.well-known/openid-configuration`.
 Post this URL-encoded form to that endpoint, using the client secret supplied
@@ -273,14 +286,14 @@ permissions. To delegate fewer roles, request a new token with fewer scopes.
 
 ## Credential Secrets and machine access
 
-Workload clients use the [virtual API and Kubernetes RBAC](vcluster.md#api-access).
+Workload clients use the [virtual API and Kubernetes RBAC](vcluster-access.md#api-access).
 They do not need the runtime OAuth Secret below. See
 [Workload access](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#workload-access) for the network boundary.
 
 | Secret | Namespace | Use |
 | --- | --- | --- |
 | `<datalab>-oauth-client` | Claim namespace | Source credentials for the existing Datalab client |
-| `<datalab>-oauth2-client` | Runtime namespace | Created only for public data browser/S3 OAuth2 proxies; contains `client_id`, `client_secret`, and `cookie_secret` |
+| `<datalab>-oauth2-client` | Service namespace | Created only for public data browser/S3 OAuth2 proxies; contains `client_id`, `client_secret`, and `cookie_secret` |
 
 The runtime copy is needed only when the data browser is enabled and exposed through an
 Ingress or HTTPRoute. It uses the Datalab service namespace and is removed
@@ -294,7 +307,7 @@ roles. Request each required profile or API scope explicitly. This flow always
 uses the service account, regardless of which human supplied the client secret.
 
 Virtual API profile Secrets contain public settings and no credentials. See
-[virtual API access](vcluster.md#api-access) for credential files. Permission to
+[virtual API access](vcluster-access.md#api-access) for credential files. Permission to
 download a profile is separate from permission to read service credentials.
 
 Before integrating exchange into a service, apply the

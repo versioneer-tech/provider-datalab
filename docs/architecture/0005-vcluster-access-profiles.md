@@ -86,5 +86,5 @@ hibernated or resuming cluster does not report a ready connection.
 - Validation must inspect issued tokens and test the virtual API. Rendered
   mapper configuration alone does not prove restricted access.
 
-The [vCluster guide](../how-to-guides/vcluster.md) describes client use and
-workload setup.
+The [configuration guide](../how-to-guides/vcluster.md) describes workspace setup;
+the [access guide](../how-to-guides/vcluster-access.md) describes client use.

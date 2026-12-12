@@ -243,7 +243,7 @@ Existing backend bucket and optional object-key prefix.
         <td><b>storage</b></td>
         <td>string</td>
         <td>
-          Data browser PVC size as a Kubernetes quantity, such as 1Gi. Pattern: <code>^\+?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+|[numkMGTPE]|[KMGTPE]i)?$</code>.<br/>
+          Data volume size for this managed store, as a Kubernetes quantity such as 1Gi. Pattern: <code>^\+?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+|[numkMGTPE]|[KMGTPE]i)?$</code>.<br/>
         </td>
         <td>true</td>
       </tr><tr>
@@ -650,7 +650,7 @@ Current observed state of the datalab.
         <td><b>name</b></td>
         <td>string</td>
         <td>
-          Service instance name, primary for storage or registry, a custom Secret name, or vclusters.<instance>.<group> for a virtual API profile.<br/>
+          Service instance name, primary for storage or registry, a custom Secret name, or vclusters.&lt;instance&gt;.&lt;group&gt; for a virtual API profile.<br/>
         </td>
         <td>true</td>
       </tr><tr>

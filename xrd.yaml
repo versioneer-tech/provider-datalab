@@ -292,7 +292,7 @@ spec:
                       storage:
                         type: string
                         pattern: '^\+?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+|[numkMGTPE]|[KMGTPE]i)?$'
-                        description: Data browser PVC size as a Kubernetes quantity, such as 1Gi.
+                        description: Data volume size for this managed store, as a Kubernetes quantity such as 1Gi.
                       backups:
                         type: boolean
                         default: false

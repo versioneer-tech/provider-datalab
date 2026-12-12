@@ -1,8 +1,18 @@
 # Install Provider Datalab
 
-Run these commands from a repository checkout with access to the target
-cluster. For a shared installation, manage manifests and Secrets through your
-platform's GitOps and Secret tools.
+Install from a checkout of the release you intend to run. The commands use
+files from that checkout and install the matching Configuration package:
+
+```bash
+git clone --branch <!version!> --depth 1 \
+  https://github.com/versioneer-tech/provider-datalab.git
+cd provider-datalab
+```
+
+For an unversioned source preview, select a release tag in the examples before
+running them. Published release guides supply the matching checkout and package tags.
+For a shared installation, manage manifests and Secrets through your platform's
+GitOps and Secret tools.
 
 Select the host kubeconfig and context for both kubectl and Helm. These
 commands need permission to install cluster resources and create namespaces.
@@ -17,7 +27,7 @@ and Keycloak 26.8.1 or later. The CNI must enforce Kubernetes NetworkPolicy.
 The data browser and optional registry need an S3-compatible object store.
 
 PostgreSQL requires CloudNativePG. Valkey uses a native StatefulSet and needs
-no store operator. Install the [PostgreSQL controller](#postgresql-controller) before requesting a store;
+no store operator. Install the [PostgreSQL controller](#postgresql-controller) before requesting PostgreSQL;
 enabled backups also need the [snapshot prerequisites](#volume-snapshots).
 
 Use Kubernetes `1.36` for the complete Datalab feature set and the supported
@@ -38,6 +48,15 @@ need the `admissionregistration.k8s.io/v1` MutatingAdmissionPolicy APIs. See
 [virtual cluster setup](vcluster.md#platform-settings).
 Application owners install their controllers and workloads through the virtual
 API. Use [Volumes](volumes.md) to check persistent volumes after setup.
+
+| Capability | Additional setup |
+| --- | --- |
+| Public data browser or registry | [Ingress or Gateway routing](#service-addresses) and TLS. |
+| Virtual clusters | [Host APIs, RBAC, HTTPS issuer, allowed StorageClasses, and Gateway](vcluster.md#platform-settings). |
+| Named volume bindings | Host mutating admission APIs, plus volume and virtual cluster setup. |
+| PostgreSQL | [CloudNativePG](#postgresql-controller) and provider RBAC. |
+| CSI backups or recovery | [Snapshot APIs, controller, CSI driver, and snapshot class](#volume-snapshots). |
+| Read-only S3 exports | Gateway exposure, identity, and [explicit exports](s3-access.md#configure-an-export). |
 
 ### Dependency baseline
 
@@ -72,7 +91,8 @@ Add both providers' selector labels to shared EnvironmentConfigs.
 
 ### PostgreSQL controller
 
-PostgreSQL uses [CloudNativePG](https://cloudnative-pg.io/). Install the pinned
+Install CloudNativePG before requesting a PostgreSQL store. Skip this step if
+the platform will not offer PostgreSQL. Install the pinned
 controller in `cnpg-system`, or set
 `EnvironmentConfig.data.database.operatorNamespace` to its namespace. The
 supplied provider RBAC must permit the `postgresql.cnpg.io` resources.
@@ -154,10 +174,13 @@ Then configure both providers in the claim namespace:
 kubectl apply -n workspace -f dependencies/03-providerConfigs.yaml
 ```
 
-Configure identity scopes, client policies, and browser sign-in as described
-in [Authentication](authentication.md).
+Prepare the managed Keycloak realm before users sign in. The provider creates
+Datalab clients, roles, and scopes; the realm supplies the required identity
+scopes, mappers, and client-policy providers. Complete the
+[identity prerequisites](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#identity-prerequisites),
+then use [Authentication](authentication.md) to choose each login flow.
 The realm must permit the built-in `offline_access` scope and user role for
-[CLI device login](vcluster.md#human-access).
+[CLI device login](vcluster-access.md#human-access).
 For export tokens through separate login clients, configure the optional
 [shared S3 export scope](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#shared-s3-export-scope).
 
@@ -173,8 +196,8 @@ pipeline requests.
 
 ## 3. Install the configuration package
 
-Save this resource as `configuration.yaml`. Replace `<!version!>` with the
-release tag you want to install.
+Save this resource as `configuration.yaml`. Its package tag must match your
+checkout.
 
 ```yaml
 apiVersion: pkg.crossplane.io/v1
@@ -206,23 +229,11 @@ without rebuilding a package.
 
 ## 4. Set the shared environment
 
-The `environmentConfigs` pipeline step uses `function-environment-configs`.
-It merges the data from these EnvironmentConfigs in this order:
-
-1. `default`, fetched directly by name. It needs no label.
-2. The name in `spec.crossplane.compositionRef.name`.
-3. `spec.environmentName`, when set.
-4. The Datalab's `metadata.name`.
-
-Later values override earlier values. Nested maps retain fields that later
-configs do not set. Missing configs and an omitted `spec.environmentName`
-are skipped.
-
-Each config selected by the last three lookups must have the label
-`datalabs.versioneer.at/name` equal to its own `metadata.name`. Add the
-Provider Storage label separately when a config serves both providers.
-Keep names and labels unique. Each lookup uses at most one match. If several
-configs match, the function sorts by `metadata.name` and uses the first.
+EnvironmentConfig values merge from `default`, the composition-specific
+config, an explicit `spec.environmentName`, then a config named after the
+Datalab. Later values override earlier ones and retain other nested fields.
+The last three lookups require matching `datalabs.versioneer.at/name` labels.
+See [lookup rules](../reference-guides/environmentconfig.md#lookup-order).
 
 Use `default` for shared cluster values and `datalab` for settings
 specific to this Composition. This example defines shared identity, storage,
@@ -312,31 +323,10 @@ credentials out of Git.
 
 ## 6. Create a Datalab
 
-Save this resource as `datalab.yaml`. The user `joe` must already exist in
-Keycloak. This minimal resource enables the platform's default services. The
-[Joe example](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/001-lab.yaml)
-also declares S3 exports, a virtual cluster, a named volume, and PostgreSQL.
-
-```yaml
-apiVersion: versioneer.at/v1
-kind: Datalab
-metadata:
-  name: s-joe
-  namespace: workspace
-spec:
-  users:
-  - joe
-```
-
-Apply it and check its conditions:
-
-```bash
-kubectl apply -f datalab.yaml
-kubectl get datalabs -n workspace
-kubectl describe datalab s-joe -n workspace
-```
-
-See [Managed services](usage_concepts.md) for volumes, databases, and sharing.
+Follow [Create a workspace](create-workspace.md) to apply the input storage
+Secret when needed, create the Datalab, and check its readiness. If step 5
+already supplied the Secret, omit it from that guide's manifest. Return here
+to check the provider installation.
 
 ## 7. Check the installation
 
@@ -371,39 +361,6 @@ installation, and [volume persistence](volumes.md).
 
 The following settings extend the shared environment from [step 4](#4-set-the-shared-environment). Configure service routes before giving users access.
 
-### Named environment override
-
-For a named override, set the optional `spec.environmentName`. It has no
-default and accepts lowercase DNS names of 1–63 characters: letters, digits,
-hyphens, and dot-separated labels, with a letter or digit at each label end.
-For example:
-
-```yaml
-apiVersion: apiextensions.crossplane.io/v1beta1
-kind: EnvironmentConfig
-metadata:
-  name: team-datalab
-  labels:
-    datalabs.versioneer.at/name: team-datalab
-data:
-  datalab:
-    responseTTL: 5m
-  overallQuota:
-    storage: 50Gi
----
-apiVersion: versioneer.at/v1
-kind: Datalab
-metadata:
-  name: s-jane
-  namespace: workspace
-spec:
-  environmentName: team-datalab
-  users: []
-```
-
-This override retains the other shared quota settings. A labeled config named
-`s-jane` takes precedence.
-
 ### Service addresses
 
 Enable either `ingress.enabled` or `httpRoute.enabled` for public service
@@ -437,7 +394,7 @@ data:
 ```
 
 The Gateway needs HTTP and TLS-terminating HTTPS listeners and must accept
-routes from runtime namespaces. It manages the service certificate.
+routes from service namespaces. It manages the service certificate.
 For the optional read-only S3 endpoint, see [S3 client access](s3-access.md).
 
 #### Large file transfers
@@ -468,160 +425,26 @@ wildcard. Cookie-based cross-origin access needs a separate policy.
 
 ### EnvironmentConfig values and defaults
 
-All paths below are relative to `EnvironmentConfig.data`. Defaults apply
-when a setting is omitted; example values such as cluster CIDRs, endpoints,
-and StorageClass names are not built-in defaults.
+The [EnvironmentConfig reference](../reference-guides/environmentconfig.md)
+contains lookup rules, named overrides, defaults, and field tables.
 
-Set runtime options in EnvironmentConfig. Extra fields in the Datalab spec do
-not override these settings.
+<a id="named-environment-override"></a>
+<a id="runtime-and-service-defaults"></a>
+<a id="service-images"></a>
+<a id="resource-quotas-and-container-defaults"></a>
+<a id="identity-and-endpoints"></a>
+<a id="storage-and-managed-stores"></a>
+<a id="network-rules"></a>
+<a id="secret-exports"></a>
+<a id="network-access"></a>
 
-#### Runtime and service defaults
-
-| Setting | Default | Use |
-| --- | --- | --- |
-| `registry.enabled` | `false` | Shared OCI registry backed by the Datalab S3 bucket. |
-| `packageR.enabled` | `true` | Shared packageR service and its configured endpoint. |
-| `packageR.readOnlyMount` | `false` | Read-only application permissions when enabled; storage IAM still applies. |
-| `overallQuota.storage` | `100Gi` | Aggregate PVC request limit in the Datalab service namespace. |
-| `overallQuota.hard.requests.cpu` | `4` | Aggregate CPU requests in the host service namespace. |
-| `overallQuota.hard.requests.memory` | `8Gi` | Aggregate memory requests in the host service namespace. |
-| `overallQuota.hard.limits.cpu` | `16` | Aggregate CPU limits in the host service namespace. |
-| `overallQuota.hard.limits.memory` | `32Gi` | Aggregate memory limits in the host service namespace. |
-| `security.policy` | `baseline` | Pod security level: `restricted`, `baseline`, or `privileged`. |
-| `security.externalEgress` | `true` | Broad egress to the configured external CIDRs. |
-
-#### Service images
-
-Set image overrides under `data.images` in the EnvironmentConfig. Use a full
-image reference with a version tag and digest. Omitted settings use the
-[source defaults](https://github.com/versioneer-tech/provider-datalab/tree/main/composition/steps).
-
-| Setting | Use |
-| --- | --- |
-| `images.packageR` | Data browser server and its init containers. |
-| `images.registry` | OCI registry. |
-| `images.rclone` | Read-only S3 service. |
-| `images.postgres` | CloudNativePG-compatible PostgreSQL image with PostGIS. |
-| `images.valkey` | Valkey server. |
-| `images.oauth2Proxy` | OAuth2 Proxy for the data browser and S3. |
-| `images.volumeSnapshot` | Host CSI snapshot Job. |
-| `images.vclusterCleanup` | Host Pod cleanup during hibernation. |
-
-#### Resource quotas and container defaults
-
-The composition creates one ResourceQuota and one LimitRange in each Datalab's
-host service namespace. All its services, virtual control planes, and synced
-workload Pods share this quota, across all virtual namespaces and clusters.
-Host admission rejects new Pods that exceed it. Quotas do not reserve capacity;
-size them for the host cluster and the number of teams. Include control planes,
-service sidecars, and temporary Pod overlap during rolling updates.
-
-Override individual quota entries under `overallQuota.hard`. Unset
-entries keep their defaults. Additional native ResourceQuota entries are also
-accepted. `overallQuota.storage` sets the PVC request limit; an explicit
-`hard.requests.storage` takes priority.
-
-Use `limitRange.default` for missing container limits and
-`limitRange.defaultRequest` for missing requests. Default limits are
-CPU `1`, memory `512Mi`, and ephemeral storage `8Gi`. Default requests are
-CPU `100m`, memory `128Mi`, and ephemeral storage `3Gi`. These defaults apply
-to containers without the corresponding resource settings.
-
-#### Identity and endpoints
-
-| Setting | Default | Use |
-| --- | --- | --- |
-| `iam.realm` | `default` | Keycloak realm; users must already exist here. |
-| `iam.s3ExportsScopeRef` | Not set | Shared `s3_exports` scope: resource `name` and optional `namespace`. |
-| `iam.namespace` | `keycloak` | Namespace selected by IAM egress rules. |
-| `iam.issuerURL` | Not set | Public OIDC issuer for browser and virtual cluster access. |
-| `iam.internalURL` | Not set | Token and signing-key URL; required for permanent browser exposure. |
-| `iam.redirectURIs` | `[]` | Additional OAuth redirect URIs. The browser's `/oauth2/callback` URI is always included. Add a localhost callback only when needed. |
-| `iam.webOrigins` | `[]` | Additional browser origins. The Datalab HTTPS origin is always included. |
-| `iam.extraAudiences` | `[]` | Additional audiences for tokens issued by the Datalab client. The Datalab audience is always included. |
-| `ingress.enabled` | `false` | Public browser and registry Ingress. |
-| `ingress.class` | Empty | Ingress class for public services. |
-| `ingress.domain` | `default` | Public host suffix for services. |
-| `ingress.secret` | Empty | TLS Secret; must be set for browser Ingress. |
-| `ingress.annotations` | `{}` | Annotations on service Ingress objects. |
-| `httpRoute.enabled` | `false` | Public browser and registry Gateway routes. |
-| `httpRoute.enableS3` | `false` | Permit the read-only S3 endpoint; requires `httpRoute.enabled`, the data browser, and explicit `spec.s3.exports`. |
-| `httpRoute.parentName` | Not set | Gateway name; required when Gateway exposure is enabled. |
-| `httpRoute.parentNamespace` | Not set | Gateway namespace; required when Gateway exposure is enabled. |
-| `httpRoute.sectionName` | Not set | HTTPS listener; required when Gateway exposure is enabled. |
-| `httpRoute.httpSectionName` | Not set | HTTP redirect listener; required when the browser uses Gateway exposure. |
-| `httpRoute.timeouts.request` | `3600s` | Request deadline for browser, S3, and registry routes; `0s` disables it. |
-| `httpRoute.timeouts.backendRequest` | Request timeout | Deadline for each backend request, including its response body. |
-| `oauth2Proxy.upstreamTimeout` | `3600s` | Wait for packageR response headers after sending the request body. |
-
-#### Storage and managed stores
-
-| Setting | Default | Use |
-| --- | --- | --- |
-| `storage.endpoint` | Empty | Endpoint reachable by runtime Pods; the input Secret's `AWS_ENDPOINT_URL` takes priority. |
-| `storage.region` | Empty | Object-store region; the input Secret's `AWS_REGION` takes priority. |
-| `storage.provider` | `Other` | Object-store provider for the S3 proxy. |
-| `storage.forcePathStyle` | `true` | Path-style S3 requests. |
-| `storage.secretNamespace` | Datalab namespace, or `default` | Input storage Secret namespace. |
-| `vcluster.resources.requests` | CPU `200m`, memory `1Gi`, ephemeral storage `1Gi` | Control-plane requests; supplied fields override these defaults. |
-| `vcluster.resources.limits` | CPU `4`, memory `4Gi`, ephemeral storage `10Gi` | Control-plane limits; supplied fields override these defaults. |
-| `vcluster.scheduling` | `{}` | Control-plane and workload selectors and tolerations; see [placement and hibernation](vcluster.md#placement-and-hibernation). |
-| `vcluster.backingStore.database.embedded` | `enabled: false`, `extraArgs: []` | Native embedded database options, including `enabled`, `dataSource`, and `extraArgs`. |
-| `volumes.storage` | `1Gi` | Default size of named host PVCs. |
-| `volumes.snapshotClassName` | Required for volume backups or recovery | Snapshot class for volume backups. Must use deletion policy `Delete`. |
-| `volumes.schedule` | `0 1 * * *` | Backup schedule in UTC. |
-| `volumes.maxSnapshots` | `2` | Completed snapshots retained per PVC UID, from 1 to 100. |
-| `vcluster.storage` | `5Gi` | Default control-plane PVC size for named virtual clusters. |
-| `volumes.storageClasses.allowed` | Required for volumes or virtual clusters | Allowed classes for named host volumes and virtual workloads. |
-| `volumes.storageClasses.default` | First allowed class | Default class for named host volumes and virtual workloads. |
-| `vcluster.storageClassName` | `volumes.storageClasses.default` | Control-plane StorageClass; must be allowed. |
-| `vcluster.issuerCA` | System trust | PEM CA for the HTTPS issuer. |
-| `vcluster.discoveryURL` | Issuer discovery | Optional HTTPS discovery address. |
-| `vcluster.backendTLS.apiVersion` | `gateway.networking.k8s.io/v1` | BackendTLSPolicy API served by the Gateway. |
-| `ingress.certificateAuthority` | System trust | PEM Gateway CA embedded in profile kubeconfigs. |
-| `database.storageClassName` | Cluster default | PostgreSQL data StorageClass. |
-| `database.snapshotClassName` | `volumes.snapshotClassName` | PostgreSQL snapshot class. Requires the [snapshot prerequisites](#volume-snapshots). |
-| `database.schedule` | `0 0 1 * * *` | Native CNPG cold snapshot schedule. Includes seconds before minutes. |
-| `database.operatorNamespace` | `cnpg-system` | CloudNativePG controller namespace for service access. |
-| `database.tlsRoute.parentName` | Not set | PostgreSQL Gateway name. |
-| `database.tlsRoute.parentNamespace` | Not set | PostgreSQL Gateway namespace. |
-| `database.tlsRoute.sectionName` | Not set | PostgreSQL TLS listener. |
-| `cacheStore.storageClassName` | Cluster default | Valkey data StorageClass. |
-| `cacheStore.snapshotClassName` | `volumes.snapshotClassName` | Valkey CSI snapshot class with deletion policy `Delete`. |
-| `cacheStore.schedule` | `0 1 * * *` | Valkey backup schedule in UTC. |
-| `cacheStore.maxSnapshots` | `4` | Completed snapshots per data PVC UID, from 1 to 100. |
-
-PostgreSQL TLSRoutes are created only when all three
-`database.tlsRoute` settings are present.
-
-#### Network rules
-
-| Setting | Default | Use |
-| --- | --- | --- |
-| `network.externalEgressCIDRs` | `[]` | External destination ranges; empty means no broad external allow rule. |
-| `network.blacklistIPs` | `[]` | CIDRs excluded from external egress. |
-| `network.podCIDRs` | `[]` | Host Pod ranges excluded from external egress. |
-| `network.serviceCIDR` | Not set | Host Service range excluded from external egress. |
-| `network.excludePolicies` | `[]` | Generated policies to omit. |
-| `network.internalEgress` | `[]` | Explicit cross-namespace destinations. |
-| `network.internalIngress` | `[]` | Explicit cross-namespace sources. |
-| `network.internalEgress[].namespace`, `network.internalIngress[].namespace` | Required for each entry | Peer namespace. |
-| `network.internalEgress[].podSelector`, `network.internalIngress[].podSelector` | `{}` | Peer Pod selector; omitted means all Pods in the peer namespace. |
-| `network.internalEgress[].ports`, `network.internalIngress[].ports` | `[]` | Ports; omitted means all ports. |
-| `network.internalEgress[].ports[].port`, `network.internalIngress[].ports[].port` | Required for each port entry | Named or numbered port. |
-| `network.internalEgress[].ports[].protocol`, `network.internalIngress[].ports[].protocol` | Kubernetes default (`TCP`) | Port protocol. |
-| `network.internalEgress[].ports[].endPort`, `network.internalIngress[].ports[].endPort` | Not set | End of a numeric port range. |
-| `network.internalIngress[].targetPodSelector` | `{}` | Runtime Pods selected by the ingress policy; omitted means all runtime Pods. |
-
-### Secret exports
-
-`customSecrets` lists optional sources for native virtual Secret bindings.
-See [connection bindings](connections.md#bind-a-connection).
-
-### Network access
-
-See [Network access in SECURITY.md](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#network-access)
-for host network ranges, cross-namespace rules, and policy checks.
+Use the reference for [service defaults](../reference-guides/environmentconfig.md#runtime-and-service-defaults),
+[quotas](../reference-guides/environmentconfig.md#resource-quotas-and-container-defaults),
+[identity and routing](../reference-guides/environmentconfig.md#identity-and-endpoints),
+[storage](../reference-guides/environmentconfig.md#storage-and-managed-stores), and
+[network rules](../reference-guides/environmentconfig.md#network-rules).
+Detailed network access controls remain in
+[SECURITY.md](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#network-access).
 
 ## Volume snapshots
 

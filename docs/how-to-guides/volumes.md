@@ -5,7 +5,7 @@ settings below into its Datalab manifest and apply it through the host API.
 The examples use Datalab `s-joe`; replace it with your workspace name.
 
 Declare persistent volumes under `spec.volumes`. Each volume has a PVC and an optional CSI
-backup schedule in the Datalab host namespace. Virtual cluster removal does
+backup schedule in the Datalab service namespace. Virtual cluster removal does
 not remove these volumes.
 
 Configure a non-empty StorageClass allowlist in
@@ -95,7 +95,7 @@ virtual cluster. The host needs Kubernetes 1.36 or later with
 
 Save the [mount Pod example](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/volume-pod.yaml)
 as `volume-pod.yaml`. Apply the updated Datalab and
-[download the virtual profile](vcluster.md#human-access) before running these commands:
+[download the virtual profile](vcluster-access.md#human-access) before running these commands:
 
 ```bash
 kubectl --kubeconfig ./s-joe-vc0.kubeconfig apply -f volume-pod.yaml
@@ -171,7 +171,7 @@ before relying on the recovery policy.
 
 ## Restore into a new volume
 
-Select a ready snapshot in the Datalab host namespace. Add a new entry alongside
+Select a ready snapshot in the Datalab service namespace. Add a new entry alongside
 the existing volume. Set `storage` to at least the snapshot's `status.restoreSize`:
 
 ```yaml

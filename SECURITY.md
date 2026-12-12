@@ -102,6 +102,10 @@ Release assets include source, inventories, CycloneDX SBOMs, scan results,
 and checksums. Documentation follows artifacts. Alpha, beta, and RC releases
 are prereleases; only stable releases advance `latest`.
 
+Published documentation uses the release tag for its checkout, package, and
+repository file links. Local previews link to `main`. The navigation's current
+security-policy link remains current reporting guidance.
+
 The final `required_publication` job rejects incomplete publication, including
 unexpected skips. Only valid CI reuse permits skipped full Tests. Candidate
 success includes its required scan.
@@ -157,7 +161,7 @@ Checksums identify content, not trusted build origin.
 ## Deployment boundary
 
 The platform operator supplies identity, storage, and network settings through
-[EnvironmentConfig](docs/how-to-guides/installation.md#environmentconfig-values-and-defaults).
+[EnvironmentConfig](docs/reference-guides/environmentconfig.md#environmentconfig-values-and-defaults).
 The host cluster must enforce NetworkPolicy, admission, Pod security, and RBAC.
 Virtual clusters share host nodes and the kernel. Virtual workloads can use
 the credentials, volumes, permissions, and network access available to their Pods.
@@ -170,7 +174,7 @@ Check these controls together before granting access.
 | Access | Guidance |
 | --- | --- |
 | Browser and machine identity | [Authentication](docs/how-to-guides/authentication.md) |
-| Virtual APIs and profiles | [Virtual API access](docs/how-to-guides/vcluster.md#api-access) |
+| Virtual APIs and profiles | [Virtual API access](docs/how-to-guides/vcluster-access.md#api-access) |
 | Credentials and workloads | [Credential access](#credential-access), [Workload access](#workload-access) |
 | Traffic | [Network policies](#network-policies) |
 | Files available without sign-in | [Public sharing](docs/how-to-guides/usage_concepts.md#sharing-data-with-the-world) |
@@ -401,7 +405,7 @@ platform controls when needed.
 | `deny-ingress` | By default | No ingress by itself; service and explicit internal rules can allow traffic. |
 | `allow-namespace-ingress` | By default | Traffic from Pods in the same host service namespace. |
 | `deny-egress` | By default | No egress by itself; other policies can allow traffic. |
-| `allow-namespace-egress` | By default | Traffic to Pods in the same runtime namespace. |
+| `allow-namespace-egress` | By default | Traffic to Pods in the same service namespace. |
 | `allow-dns-egress` | External egress, data browser, registry, or vCluster is enabled | DNS to `kube-system` on TCP and UDP port 53. |
 | `allow-external-egress` | External egress is enabled | The configured external CIDRs, minus excluded ranges. |
 | `allow-internal-egress` | Internal targets are configured | The selected backend Pods and ports in other namespaces. |
@@ -415,7 +419,7 @@ to the Datalab's virtual API.
 
 Exclude host Pod and Service CIDRs from external egress to protect other teams.
 Use explicit internal rules for backends in other namespaces; see
-[Network access](#network-access) and the [network reference](docs/how-to-guides/installation.md#network-rules).
+[Network access](#network-access) and the [network reference](docs/reference-guides/environmentconfig.md#network-rules).
 With external egress disabled, same-namespace traffic, required service DNS,
 and the Datalab's virtual API remain allowed. Standard NetworkPolicy cannot
 express ordered deny rules or DNS-name rules.

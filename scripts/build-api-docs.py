@@ -18,6 +18,9 @@ OUTPUT = ROOT / "docs/reference-guides/api.md"
 
 
 def describe_constraints(schema, item=False):
+    if "description" in schema:
+        # crdoc inserts descriptions into HTML tables; preserve literal placeholders.
+        schema["description"] = escape(schema["description"], quote=False)
     details = []
     for key, label in (("minProperties", "Minimum entries"), ("maxProperties", "Maximum entries"),
                        ("minItems", "Minimum items"), ("maxItems", "Maximum items"),

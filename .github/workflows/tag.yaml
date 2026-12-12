@@ -201,10 +201,14 @@ jobs:
       - name: Generate API docs
         run: uv run --locked python scripts/build-api-docs.py
 
-      - name: Replace Crossplane Configuration version with tag
+      - name: Set documentation version and source links
         run: |
           TAG="${GITHUB_REF_NAME##*/}"
-          find docs -type f -name "*.md" -exec sed -i "s/<!version!>/${TAG}/g" {} +
+          find docs -type f -name "*.md" -exec sed -i \
+            -e "s/<!version!>/${TAG}/g" \
+            -e "s|https://github.com/versioneer-tech/provider-datalab/blob/main/|https://github.com/versioneer-tech/provider-datalab/blob/${TAG}/|g" \
+            -e "s|https://github.com/versioneer-tech/provider-datalab/tree/main/|https://github.com/versioneer-tech/provider-datalab/tree/${TAG}/|g" \
+            -e "s|https://raw.githubusercontent.com/versioneer-tech/provider-datalab/main/|https://raw.githubusercontent.com/versioneer-tech/provider-datalab/${TAG}/|g" {} +
 
       - name: Set up Git identity
         run: |

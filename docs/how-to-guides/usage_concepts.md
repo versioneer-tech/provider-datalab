@@ -1,9 +1,12 @@
 # Managed services
 
-A `Datalab` resource defines the users, persistent volumes, and services for a team.
-The operator supplies the shared storage, identity, and network settings.
+Add managed services to an existing Datalab by updating its `spec` through
+the host API. PostgreSQL, Valkey, named volumes, and virtual clusters are
+requested separately. A database or cache needs no virtual cluster.
 
-In addition to a [virtual cluster](vcluster.md), you can request:
+The data browser and optional registry use the Datalab's object storage.
+Their availability comes from the platform's EnvironmentConfig settings.
+You can use:
 
 - [PostgreSQL](#postgresql) databases.
 - [Valkey](#valkey) for key-value storage and caching.
@@ -31,7 +34,7 @@ registry use a separate storage-only Secret in the service namespace.
 ## Volumes
 
 Use `spec.volumes` for named PVCs with optional CSI snapshots in the Datalab
-host namespace. They remain when a virtual cluster stops or is removed.
+service namespace. They remain when a virtual cluster stops or is removed.
 Add `volumeBindings` to a virtual cluster to expose a named volume as a PVC in
 one virtual namespace. Applications use the virtual API to mount it. See
 [Volumes](volumes.md) for bindings, status, restore, and deletion.
@@ -70,8 +73,11 @@ External connections require a client that supports direct TLS with SNI.
 
 ### Connect from a workload
 
-Use a [Secret binding](connections.md#bind-a-connection) to make the PostgreSQL
-connection available in a virtual namespace. See
+First wait for the `pg0` connection to report `ready: true` in
+`status.connections`. Then add a [Secret binding](connections.md#bind-a-connection)
+to deliver its credentials into the application's virtual namespace. The
+connection uses the administrative `postgres` account. Create an application
+account and suitable grants for a persistent workload. See
 [credential access](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#credential-access)
 before giving applications database credentials.
 
@@ -158,24 +164,10 @@ an entry before removing it.
 
 ### Restore a managed store
 
-Restore into a separate service and check its data
-before use. PostgreSQL recovery uses the completed CNPG Backup and its snapshots.
-Keep the required Kubernetes metadata and credentials in a separate backup.
-
-For Valkey, select a ready snapshot with label
-`datalabs.versioneer.at/valkey-snapshot-verified: "true"`. The Job sets this label
-after checking that the server stayed unchanged and writes stayed paused.
-An interrupted capture without this label is removed by the next run.
-Create a new PVC from that snapshot. Validate `/data/dump.rdb`
-with `valkey-check-rdb`. Start an isolated Valkey process with that PVC mounted at
-`/data`, `--dir /data`, and `--appendonly no` to load the saved RDB. Valkey normally
-prefers AOF files, which can represent a different recovery boundary. On the
-restored PVC, remove the old `appendonlydir`, then use `CONFIG SET appendonly yes`
-to build a new AOF. Wait for the rewrite to finish and verify a restart with
-AOF enabled. Never change the source PVC during recovery. See
-[Valkey persistence](https://valkey.io/topics/persistence/).
-
-For named volumes, see [volume recovery](volumes.md#restore-into-a-new-volume).
+Restore into a separate instance and check its data before directing
+applications to it. Recovery is an operator task and depends on the store
+type. Follow [managed-store recovery](store-recovery.md) for PostgreSQL and
+Valkey, or [volume recovery](volumes.md#restore-into-a-new-volume).
 
 ## Data and sharing
 
@@ -189,7 +181,7 @@ download URLs, or folders through public share links. Recipients do not need
 a Datalab account.
 
 Set service availability and read-only permissions through
-[EnvironmentConfig](installation.md#runtime-and-service-defaults). Storage
+[EnvironmentConfig](../reference-guides/environmentconfig.md#runtime-and-service-defaults). Storage
 IAM limits every request. For read-only access with AWS tools, see
 [S3 client access](s3-access.md).
 
@@ -209,7 +201,7 @@ Anyone with the link can browse and download those files without signing in.
 ## OCI registry
 
 Enable the registry and its public route through
-[EnvironmentConfig](installation.md#runtime-and-service-defaults). For Datalab
+[EnvironmentConfig](../reference-guides/environmentconfig.md#runtime-and-service-defaults). For Datalab
 `s-joe` with domain `lab.acme.com`, its address is
 `https://s-joe.lab.acme.com/v2/`. Use the ready `registry` connection named
 `primary` in `status.connections` to find its endpoint and Secret. Enter that

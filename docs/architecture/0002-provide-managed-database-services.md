@@ -50,7 +50,7 @@ Users own their application data, schemas, queries, and requested capacity.
 The platform operator owns service deployment, supported configurations,
 upgrades, storage classes, access controls, and operational support. Operator
 settings come from the platform's
-[EnvironmentConfig](../how-to-guides/installation.md#runtime-and-service-defaults).
+[EnvironmentConfig](../reference-guides/environmentconfig.md#runtime-and-service-defaults).
 
 For enabled backups, the operator must monitor failures and available space,
 test restores, and provide a recovery procedure. Users do not need to manage
