@@ -19,6 +19,7 @@ A platform operator supplies the host cluster and shared services.
 Use the [documentation site](https://provider-datalab.versioneer.at/),
 [installation guide](docs/how-to-guides/installation.md), and
 [API reference](docs/reference-guides/api.md).
+Select your installed package version in the documentation site's version menu.
 The [overview](docs/overview.md) explains the host and virtual APIs.
 For application access, use [Access a virtual cluster](docs/how-to-guides/vcluster-access.md)
 and [Run your first workload](docs/tutorials/first-workload.md).

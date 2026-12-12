@@ -22,7 +22,8 @@ For writes, use storage credentials:
 
 A bucket grant can be read-only, read-write, or write-only. A read-only grant
 does not permit writes. These storage permissions are separate from John's
-export role.
+export role. Manage them through the storage backend or
+[Provider Storage](https://provider-storage.versioneer.at/).
 
 ## Configure an export
 
@@ -116,7 +117,7 @@ Use these settings in an S3 client:
 | Secret access key | `s-joe.s3.vienna` |
 | Session token | Keycloak access token with the export role |
 
-The two signing values are public identifiers. The access token must contain
+The access token must contain
 the Datalab in `aud` and `s3_vienna` under
 `resource_access.s-joe.roles`. Choose the scope for the token's login flow:
 
@@ -162,6 +163,18 @@ AWS_SESSION_TOKEN="$(python3 -c 'import getpass; print(getpass.getpass("Access t
 export AWS_SESSION_TOKEN
 aws s3 ls s3://vienna/
 ```
+
+Read a known object, such as `scene.tif`, to check the data path:
+
+```bash
+aws s3 cp s3://vienna/scene.tif ./scene.tif
+```
+
+Use an object that exists under the declared source prefix. The downloaded
+file must match the source. A plain HTTPS asset link does not supply the S3
+signature or access token; a catalogue or processing service must arrange
+those when it reads a protected export. Use a
+[public share](usage_concepts.md#sharing-data-with-the-world) for anonymous downloads.
 
 Obtain a new token from the same application or service after expiry. The
 service-account helpers below are for Joe's workspace credentials.

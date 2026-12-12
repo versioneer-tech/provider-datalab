@@ -106,6 +106,9 @@ It signs in as your Keycloak user; the token must contain the selected role.
 Additional downloaded profiles accept a supplied token file and cannot start
 device login. Step 4 selects an assigned namespace role through device login.
 
+Your Keycloak user needs the realm `offline_access` role, and the realm must
+permit [offline sessions](#human-login-lifetime). Check this before signing in.
+
 ### 1. Download the profile with device login
 
 Select the built-in `cluster-admin` profile. Its helper supports device login

@@ -479,8 +479,13 @@ for the required roles, API network access, and backup identity.
 Test restore with the deployed CSI driver before relying on it. See
 [Volumes](volumes.md) for status, recovery, and deletion.
 
-For a virtual cluster, the platform must expose these APIs and classes and
-permit snapshot and restore operations through the virtual API. For shared-node vCluster, enable `sync.toHost.volumeSnapshots`,
+If the platform runs Provider Datalab inside a virtual cluster, that cluster
+must expose these APIs and classes and permit snapshot and restore operations.
+For shared-node vCluster, enable `sync.toHost.volumeSnapshots`,
 `sync.toHost.volumeSnapshotContents`, and `sync.fromHost.volumeSnapshotClasses`,
 with the required syncer RBAC. CRDs and classes alone do not forward snapshot
 requests. See [vCluster volume snapshots](https://www.vcluster.com/docs/vcluster/configure/sync/to-host/storage/volume-snapshots).
+
+This is separate from the virtual clusters declared in `spec.vclusters`.
+Named Datalab volume backups run on their host; the generated virtual clusters
+do not enable snapshot synchronization.

@@ -7,7 +7,7 @@ and storage. Dask and MLflow use their own deployment instructions; their
 sections below are integration notes. The PostgreSQL section includes a
 diagnostic Pod manifest.
 
-Install applications through a [virtual cluster profile](vcluster.md). Use a
+Install applications through a [virtual cluster profile](vcluster-access.md). Use a
 namespace profile for ordinary workloads and an administrator profile for
 controllers or CRDs. The commands below use the downloaded profile explicitly:
 
@@ -89,7 +89,7 @@ The result must be `6`. Open `http://127.0.0.1:8787` to check the workers and ta
 
 ## MLflow
 
-Use the [MLflow tracking server guide](https://mlflow.org/docs/latest/tracking/server/)
+Use the [MLflow tracking server guide](https://mlflow.org/docs/latest/self-hosting/architecture/tracking-server/)
 for application deployment. Supply an image with MLflow and its S3 dependencies
 already installed. Map these environment variables from `mlflow-storage`:
 

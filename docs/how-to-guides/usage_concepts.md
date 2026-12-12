@@ -196,7 +196,10 @@ shared automatically.
 Public sharing needs a permanent data browser address. Download URLs also use the
 object-storage endpoint, which recipients must be able to reach. Upload files
 through the data browser when write access is allowed, or use your storage tools.
-Anyone with the link can browse and download those files without signing in.
+For the example domain, open `https://s-joe.lab.acme.com/share/public/` in a
+browser where you are not signed in. The folder must list `results.csv`, and
+its download must contain the file you uploaded. Anyone with this link can
+browse and download the shared files. The backend bucket can remain private.
 
 ## OCI registry
 
