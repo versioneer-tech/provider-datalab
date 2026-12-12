@@ -102,7 +102,7 @@ Release assets include source, inventories, CycloneDX SBOMs, scan results,
 and checksums. Documentation follows artifacts. Alpha, beta, and RC releases
 are prereleases; only stable releases advance `latest`.
 
-Published documentation uses the release tag for its checkout, package, and
+Published documentation uses the release tag for its downloads, package, and
 repository file links. Local previews link to `main`. The navigation's current
 security-policy link remains current reporting guidance.
 

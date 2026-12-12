@@ -1,25 +1,63 @@
 # Install Provider Datalab
 
-Install from a checkout of the release you intend to run. The commands use
-files from that checkout and install the matching Configuration package:
+Install Provider Datalab as a Crossplane Configuration package. On a prepared
+platform, apply the package below. For a new platform, complete the
+[platform setup](#prepare-the-platform) first.
 
-```bash
-git clone --branch <!version!> --depth 1 \
-  https://github.com/versioneer-tech/provider-datalab.git
-cd provider-datalab
+## Quick install
+
+Use this path when the platform already provides:
+
+- A [supported Kubernetes cluster](#prerequisites) with a CNI that enforces
+  NetworkPolicy.
+- Crossplane with healthy Kubernetes and Keycloak providers and composition
+  functions, using the required [runtime settings and RBAC](#2-install-provider-dependencies).
+- Namespaced ProviderConfigs, Keycloak credentials, and the
+  [prepared identity realm](#2-install-provider-dependencies).
+- [EnvironmentConfigs](#4-set-the-shared-environment) for identity, network,
+  and storage settings, plus the [routing and controllers](#optional-configuration)
+  required by the services you enable.
+
+Select the host kubeconfig and context for kubectl. Save this resource as
+`configuration.yaml`:
+
+```yaml
+apiVersion: pkg.crossplane.io/v1
+kind: Configuration
+metadata:
+  name: datalab
+spec:
+  package: ghcr.io/versioneer-tech/provider-datalab:<!version!>
+  skipDependencyResolution: true
 ```
 
-For an unversioned source preview, select a release tag in the examples before
-running them. Published release guides supply the matching checkout and package tags.
-For a shared installation, manage manifests and Secrets through your platform's
-GitOps and Secret tools.
+In an unversioned source preview, set the package tag to the release you intend
+to run. Published release guides supply the matching package tag.
+
+```bash
+kubectl apply -f configuration.yaml
+kubectl wait --for=condition=Installed --timeout=10m -f configuration.yaml
+kubectl wait --for=condition=Healthy --timeout=10m -f configuration.yaml
+```
+
+The package installs the Datalab resource definition and composition. Providers,
+functions, RBAC, and EnvironmentConfigs remain under platform management.
+After installation, supply any required [storage credentials](#5-supply-storage-credentials)
+and [create a Datalab](create-workspace.md).
+
+## Prepare the platform
+
+Complete the missing prerequisites and setup steps below. For a shared
+installation, manage manifests and Secrets through your platform's GitOps
+and Secret tools.
 
 Select the host kubeconfig and context for both kubectl and Helm. These
 commands need permission to install cluster resources and create namespaces.
 
-## Prerequisites
+### Prerequisites
 
-The installation commands need kubectl, Helm, and Python with PyYAML.
+Platform setup uses kubectl, Helm, and Python with PyYAML. The release download
+also uses curl, tar, and sha256sum. The quick install needs only kubectl.
 
 Use Crossplane 2.4.3 or later in the v2 series, as required by the
 [package metadata](https://github.com/versioneer-tech/provider-datalab/blob/main/crossplane.yaml),
@@ -49,14 +87,30 @@ need the `admissionregistration.k8s.io/v1` MutatingAdmissionPolicy APIs. See
 Application owners install their controllers and workloads through the virtual
 API. Use [Volumes](volumes.md) to check persistent volumes after setup.
 
-| Capability | Additional setup |
-| --- | --- |
-| Public data browser or registry | [Ingress or Gateway routing](#service-addresses) and TLS. |
-| Virtual clusters | [Host APIs, RBAC, HTTPS issuer, allowed StorageClasses, and Gateway](vcluster.md#platform-settings). |
-| Named volume bindings | Host mutating admission APIs, plus volume and virtual cluster setup. |
-| PostgreSQL | [CloudNativePG](#postgresql-controller) and provider RBAC. |
-| CSI backups or recovery | [Snapshot APIs, controller, CSI driver, and snapshot class](#volume-snapshots). |
-| Read-only S3 exports | Gateway exposure, identity, and [explicit exports](s3-access.md#configure-an-export). |
+### Get release files
+
+Download the release's `source.tar.gz` asset for the dependency manifests,
+Helm values, and helper scripts used below. Use the same release tag as the
+Configuration package. If you already have a checkout of that release, skip
+the download and run the remaining commands from its root.
+
+```bash
+mkdir datalab-install
+cd datalab-install
+release_url='https://github.com/versioneer-tech/provider-datalab/releases/download/<!version!>'
+curl --fail --location --remote-name "${release_url}/source.tar.gz"
+curl --fail --location --remote-name "${release_url}/release-checksums.txt"
+grep '  source.tar.gz$' release-checksums.txt | sha256sum --check
+```
+
+Continue only if the checksum check reports `source.tar.gz: OK`:
+
+```bash
+tar -xzf source.tar.gz
+```
+
+Run the following file-based commands from this directory. Review the manifests
+and scripts before applying them to your platform.
 
 ### Dependency baseline
 
@@ -65,7 +119,7 @@ and [function manifests](https://github.com/versioneer-tech/provider-datalab/blo
 contain the package versions and immutable image references. Use those files
 when reviewing or changing a dependency.
 
-Install Crossplane with the supplied Helm values from this checkout:
+If Crossplane is not installed, install it with the supplied Helm values:
 
 ```bash
 chart="$(python3 scripts/components.py crossplane-chart)"
@@ -89,25 +143,7 @@ When Provider Storage shares the cluster, manage shared packages, runtimes,
 and RBAC in one place. Both providers use the same environment function.
 Add both providers' selector labels to shared EnvironmentConfigs.
 
-### PostgreSQL controller
-
-Install CloudNativePG before requesting a PostgreSQL store. Skip this step if
-the platform will not offer PostgreSQL. Install the pinned
-controller in `cnpg-system`, or set
-`EnvironmentConfig.data.database.operatorNamespace` to its namespace. The
-supplied provider RBAC must permit the `postgresql.cnpg.io` resources.
-Use the intended platform kubeconfig and context in the install command.
-
-```bash
-chart="$(python3 scripts/components.py cnpg-chart)"
-helm upgrade --install cnpg "${chart}" \
-  --kubeconfig /path/to/platform.kubeconfig --kube-context platform \
-  --namespace cnpg-system --create-namespace \
-  --post-renderer scripts/components.py \
-  --set fullnameOverride=cnpg --wait
-```
-
-## 1. Choose the claim namespace
+### 1. Choose the claim namespace
 
 This guide uses `workspace` for Datalab resources and their namespaced
 ProviderConfigs:
@@ -128,7 +164,7 @@ Each service publishes a [separate connection Secret](connections.md) in the
 claim namespace. The data browser and registry use a storage-only Secret in the
 service namespace; their OAuth2 proxy credentials remain separate.
 
-## 2. Install provider dependencies
+### 2. Install provider dependencies
 
 Apply the files in
 [`dependencies/`](https://github.com/versioneer-tech/provider-datalab/tree/main/dependencies)
@@ -194,40 +230,15 @@ Keep the supplied 64 MiB function message limits when you manage functions
 separately. Desired and observed virtual cluster configuration is included in
 pipeline requests.
 
-## 3. Install the configuration package
+### 3. Install the configuration package
 
-Save this resource as `configuration.yaml`. Its package tag must match your
-checkout.
+Apply the Configuration from [Quick install](#quick-install) and wait for its
+package conditions. Its tag must match the release files used for platform
+setup. Then configure the shared environment below before creating a Datalab.
 
-```yaml
-apiVersion: pkg.crossplane.io/v1
-kind: Configuration
-metadata:
-  name: datalab
-spec:
-  package: ghcr.io/versioneer-tech/provider-datalab:<!version!>
-  skipDependencyResolution: true
-```
+## Configure and use Datalab
 
-Apply it and check the package conditions:
-
-```bash
-kubectl apply -f configuration.yaml
-kubectl get configurations.pkg.crossplane.io
-kubectl get configurationrevisions.pkg.crossplane.io
-```
-
-The package installs the Datalab resource definition and composition. Its
-providers and functions are managed separately by the platform.
-The package does not contain `dependencies/rbac.yaml` or EnvironmentConfigs.
-Manage them separately and apply the supplied RBAC before the configuration.
-
-For source builds, use the
-[development instructions](https://github.com/versioneer-tech/provider-datalab/blob/main/README.md#development).
-Set `datalab.responseTTL` in the environment to change the Python response TTL
-without rebuilding a package.
-
-## 4. Set the shared environment
+### 4. Set the shared environment
 
 EnvironmentConfig values merge from `default`, the composition-specific
 config, an explicit `spec.environmentName`, then a config named after the
@@ -288,7 +299,7 @@ kubectl apply -f datalab-environment.yaml
 Configure the [identity prerequisites](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#identity-prerequisites)
 before users access the services.
 
-## 5. Supply storage credentials
+### 5. Supply storage credentials
 
 Create the object-storage bucket and credentials through your platform's
 storage process or [Provider Storage](https://provider-storage.versioneer.at/).
@@ -321,14 +332,14 @@ kubectl -n datalab create secret generic s-joe \
 Use the platform's Secret tools for shared installations. Keep live
 credentials out of Git.
 
-## 6. Create a Datalab
+### 6. Create a Datalab
 
 Follow [Create a workspace](create-workspace.md) to apply the input storage
 Secret when needed, create the Datalab, and check its readiness. If step 5
 already supplied the Secret, omit it from that guide's manifest. Return here
 to check the provider installation.
 
-## 7. Check the installation
+### 7. Check the installation
 
 Check that provider and function revisions are healthy and that the
 Datalab reports `Synced=True` and `Ready=True`:
@@ -360,6 +371,16 @@ installation, and [volume persistence](volumes.md).
 ## Optional configuration
 
 The following settings extend the shared environment from [step 4](#4-set-the-shared-environment). Configure service routes before giving users access.
+
+| Capability | Additional setup |
+| --- | --- |
+| Public data browser or registry | [Ingress or Gateway routing](#service-addresses) and TLS. |
+| Virtual clusters | [Host APIs, RBAC, HTTPS issuer, allowed StorageClasses, and Gateway](vcluster.md#platform-settings). |
+| Named volume bindings | Host mutating admission APIs, plus volume and virtual cluster setup. |
+| PostgreSQL | [CloudNativePG](#postgresql-controller) and provider RBAC. |
+| CSI backups or recovery | [Snapshot APIs, controller, CSI driver, and snapshot class](#volume-snapshots). |
+| PostgreSQL snapshot retention | A platform retention policy; the [supplied example uses Kyverno](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#postgresql-retention-with-kyverno). Kyverno is optional for other setups. |
+| Read-only S3 exports | Gateway exposure, identity, and [explicit exports](s3-access.md#configure-an-export). |
 
 ### Service addresses
 
@@ -427,6 +448,8 @@ wildcard. Cookie-based cross-origin access needs a separate policy.
 
 The [EnvironmentConfig reference](../reference-guides/environmentconfig.md)
 contains lookup rules, named overrides, defaults, and field tables.
+Set `datalab.responseTTL` in the environment to change the Python response TTL
+without rebuilding a package.
 
 <a id="named-environment-override"></a>
 <a id="runtime-and-service-defaults"></a>
@@ -446,7 +469,26 @@ Use the reference for [service defaults](../reference-guides/environmentconfig.m
 Detailed network access controls remain in
 [SECURITY.md](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#network-access).
 
-## Volume snapshots
+### PostgreSQL controller
+
+Install CloudNativePG before requesting a PostgreSQL store. Skip this step if
+the platform will not offer PostgreSQL. Install the pinned
+controller in `cnpg-system`, or set
+`EnvironmentConfig.data.database.operatorNamespace` to its namespace. The
+supplied provider RBAC must permit the `postgresql.cnpg.io` resources.
+Use the intended platform kubeconfig and context in the install command.
+Run it from the [release files](#get-release-files) directory.
+
+```bash
+chart="$(python3 scripts/components.py cnpg-chart)"
+helm upgrade --install cnpg "${chart}" \
+  --kubeconfig /path/to/platform.kubeconfig --kube-context platform \
+  --namespace cnpg-system --create-namespace \
+  --post-renderer scripts/components.py \
+  --set fullnameOverride=cnpg --wait
+```
+
+### Volume snapshots
 
 Volume backups run on the host and need a snapshot-capable CSI driver, its
 snapshotter sidecar, the common snapshot controller, and the v1

@@ -10,7 +10,7 @@ the two contexts separate.
 
 ## Before you start
 
-Use the [matching release checkout](../how-to-guides/installation.md) on an
+Use the [matching release files](../how-to-guides/installation.md#get-release-files) on an
 installed platform. The operator must supply:
 
 - Keycloak user `joe` and the input storage Secret from

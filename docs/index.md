@@ -1,23 +1,31 @@
 # Provider Datalab
 
-Provider Datalab creates team workspaces on Kubernetes. A workspace can include
-virtual Kubernetes clusters, persistent volumes, PostgreSQL, Valkey, a data
-browser, and an OCI registry.
+Provider Datalab gives teams a Kubernetes workspace with identity, networking,
+and storage configured by the platform. Application owners can deploy their
+own software and controllers through a virtual Kubernetes API.
+
+A virtual machine provides an operating system to work with; a hosted
+JupyterLab session provides a prepared application environment. Provider
+Datalab exposes Kubernetes as the application interface, while the platform
+operator manages the shared infrastructure.
+
+A workspace can include virtual Kubernetes clusters, persistent volumes,
+PostgreSQL, Valkey, a data browser, and an OCI registry.
 
 The platform operator declares the workspace with a `Datalab` resource and
-supplies shared identity, storage, and network settings through EnvironmentConfig.
-Application owners deploy software through a virtual cluster's Kubernetes API.
-Named volumes and managed services belong to the workspace and can remain when
-an application stops or a virtual cluster is removed. Their guides explain
-deletion and backup rules.
+supplies shared settings through `EnvironmentConfig`. Named volumes and
+managed databases live outside the application's virtual cluster and can
+remain when that cluster is removed. See [Volumes](how-to-guides/volumes.md)
+and [Managed services](how-to-guides/usage_concepts.md) for deletion and
+backup behavior.
 
 **Set up the platform:** Read [How a Datalab fits together](overview.md), then
 follow Installation and Create a workspace. These tasks need host API access.
 
 **Use an existing workspace:** Start with
 [virtual cluster access](how-to-guides/vcluster-access.md). The platform operator
-supplies the profile and credentials for your access method. For a first
-workload, follow [the volume tutorial](tutorials/first-workload.md).
+supplies the profile and credentials for your access method. Continue with
+[the first-workload tutorial](tutorials/first-workload.md).
 
 | What you want to do | Start here |
 | --- | --- |
@@ -36,4 +44,4 @@ workload, follow [the volume tutorial](tutorials/first-workload.md).
 Platform operators should also read the
 [security boundaries](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#deployment-boundary).
 For source changes, use the repository's
-[development instructions](https://github.com/versioneer-tech/provider-datalab/blob/main/README.md#development).
+[development instructions](https://github.com/versioneer-tech/provider-datalab#development).
