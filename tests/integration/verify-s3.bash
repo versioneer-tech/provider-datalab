@@ -140,8 +140,13 @@ verify_s3() {
   kube apply -f "${MANIFEST_DIR}/s3/datalab.yaml"
   kube wait deployment/data-s3 --namespace "${runtime_namespace}" --for=create --timeout=5m
   kube rollout status deployment/data-s3 --namespace "${runtime_namespace}" --timeout=5m
+  kube rollout status deployment/package-r --namespace "${runtime_namespace}" --timeout=5m
   kube wait datalabs.versioneer.at/verify-s3 --namespace workspace --for=condition=Ready --timeout=5m
 
+  verify_disabled_s3
+}
+
+verify_disabled_s3() {
   log 'Disabling environment S3 and checking browser-only Gateway exposure'
   kube patch environmentconfig datalab-custom --type=merge \
     --patch '{"data":{"httpRoute":{"enableS3":false}}}'
@@ -155,6 +160,8 @@ verify_s3() {
     ((SECONDS < deadline)) || return 1
     sleep 2
   done
+  # The previous Datalab Ready condition can stay true during this rollout.
+  kube rollout status deployment/package-r --namespace "${runtime_namespace}" --timeout=5m
   kube wait datalabs.versioneer.at/verify-s3 --namespace workspace --for=condition=Ready --timeout=5m
   [[ "$(kube get ingresses --namespace "${runtime_namespace}" -o json | jq '.items | length')" == 0 ]]
   kube exec verify-s3-client --namespace "${runtime_namespace}" -- python -u /test/e2e.py --browser-only

@@ -17,6 +17,34 @@ from helpers import ROOT
 
 
 class HarnessTests(unittest.TestCase):
+    def test_browser_only_requests_wait_for_the_browser_rollout(self):
+        source = (ROOT / 'tests/integration/verify-s3.bash').read_text()
+        body = source.split('verify_disabled_s3() {\n', 1)[1].split('\n}\n', 1)[0]
+        script = '''
+set -euo pipefail
+runtime_namespace=verify-s3
+ready=0
+log() { :; }
+jq() { cat >/dev/null; printf '0\\n'; }
+kube() {
+  case "$*" in
+    'rollout status deployment/package-r '*)
+      [[ "$fault" != blocked ]] || return 1
+      ready=1 ;;
+    'exec '*)
+      printf 'browser HTTP request\\n'
+      [[ "$ready" == 1 ]] || return 1 ;;
+  esac
+}
+'''
+        script += '\nverify_disabled_s3() {\n' + body + '\n}\nfault="$1"\nverify_disabled_s3\n'
+        for fault in ('ready', 'blocked'):
+            with self.subTest(fault=fault):
+                result = subprocess.run(['bash', '-c', script, 'test', fault],
+                                        capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 0 if fault == 'ready' else 1, result.stderr)
+                self.assertEqual('browser HTTP request' in result.stdout, fault == 'ready')
+
     def test_focused_units_run_only_the_selected_fixture_and_related_suites(self):
         with TemporaryDirectory(prefix="test-focused-units-") as directory:
             root = Path(directory)
