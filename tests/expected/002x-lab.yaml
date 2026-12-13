@@ -34,7 +34,7 @@ status:
   - endpoint: https://s3.acme.com
     name: primary
     ready: true
-    region: acme
+    region: eu-central-1
     secretRef:
       name: s-jim
       namespace: datalab
@@ -106,7 +106,7 @@ metadata:
 stringData:
   AWS_ACCESS_KEY_ID: jim-access-key
   AWS_ENDPOINT_URL: https://s3.acme.com
-  AWS_REGION: acme
+  AWS_REGION: eu-central-1
   AWS_S3_FORCE_PATH_STYLE: 'true'
   AWS_SECRET_ACCESS_KEY: jim-secret-key
   AWS_SESSION_TOKEN: integration-session-token
@@ -2289,7 +2289,7 @@ spec:
       data:
         AWS_ACCESS_KEY_ID: amltLWFjY2Vzcy1rZXk=
         AWS_ENDPOINT_URL: aHR0cHM6Ly9zMy5hY21lLmNvbQ==
-        AWS_REGION: YWNtZQ==
+        AWS_REGION: ZXUtY2VudHJhbC0x
         AWS_S3_FORCE_PATH_STYLE: dHJ1ZQ==
         AWS_SECRET_ACCESS_KEY: amltLXNlY3JldC1rZXk=
         AWS_SESSION_TOKEN: aW50ZWdyYXRpb24tc2Vzc2lvbi10b2tlbg==

@@ -18,7 +18,7 @@ def main():
     args = arguments()
     env = environment()
     env["data"].update({"packageR": {"enabled": False}, "registry": {"enabled": True}, "security": {"externalEgress": False}})
-    env["data"]["storage"] = {"region": "us-east-1", "forcePathStyle": True}
+    env["data"]["storage"] = {"region": "eu-central-1", "forcePathStyle": True}
     source = {"apiVersion": "versioneer.at/v1", "kind": "Datalab",
               "metadata": {"name": "s-joe", "namespace": "teams"}, "spec": {}}
 
@@ -32,7 +32,7 @@ def main():
     storage = observer("observe-runtime-storage-secret-s-joe", {
         "apiVersion": "v1", "kind": "Secret", "metadata": {"name": "s-joe-storage", "namespace": "s-joe"},
         "data": encoded({"aws-credentials": "[default]\naws_access_key_id = test-access\naws_secret_access_key = test-secret\n",
-                         "AWS_REGION": "us-east-1", "AWS_ENDPOINT_URL": "http://minio.storage:9000"}),
+                         "AWS_REGION": "eu-central-1", "AWS_ENDPOINT_URL": "http://minio.storage:9000"}),
     })
 
     def run(config=env, observed=None):
@@ -101,12 +101,12 @@ def main():
     rotated = deepcopy(storage)
     rotated["status"]["atProvider"]["manifest"]["data"].update(encoded({
         "aws-credentials": "[default]\naws_access_key_id = rotated\naws_secret_access_key = rotated-secret\n",
-        "AWS_ENDPOINT_URL": "https://s3.example", "AWS_REGION": "eu-west-1",
+        "AWS_ENDPOINT_URL": "https://s3.example", "AWS_REGION": "eu-central-1",
     }))
     changed = run(observed=[rotated])
     assert manifest(changed, "registry-deployment-s-joe")["spec"]["template"]["metadata"]["annotations"] != pod["metadata"]["annotations"]
     changed_config = json.loads(manifest(changed, "registry-config-s-joe")["data"]["config.yml"])
-    assert changed_config["storage"]["s3"]["secure"] and changed_config["storage"]["s3"]["region"] == "eu-west-1"
+    assert changed_config["storage"]["s3"]["secure"] and changed_config["storage"]["s3"]["region"] == "eu-central-1"
     assert manifest(changed, "registry-auth-secret-s-joe") == manifest(resources, "registry-auth-secret-s-joe")
     print("PASS storage rotation restarts the registry and preserves its client credentials")
 

@@ -1,25 +1,32 @@
 # Run your first workload
 
-Create a workspace with one virtual cluster and a named volume, then write and
-read a file through the virtual API. Replace the Pod and check that the file
-remains. This checks persistence; it does not test backup recovery.
+Assume Joe has registered on your platform with the Keycloak username `joe`.
+You are the platform operator and want to give him a Datalab with one virtual
+cluster and a persistent volume. Joe can also create it himself if the platform
+grants him self-service access to manage Datalabs.
 
-The platform operator performs steps 1 and 2 through the host API. The application
-owner performs steps 3–5 through the virtual API. If you have both roles, keep
-the two contexts separate.
+Create the workspace and download its connection files through the host API.
+Then sign in as Joe and write a file through the virtual API. Replace the Pod
+and check that the file remains. If you perform both parts, keep the host and
+virtual contexts separate. This checks persistence, not backup recovery.
 
 ## Before you start
 
-Use the [matching release files](../how-to-guides/installation.md#get-release-files) on an
-installed platform. The operator must supply:
+Complete [installation](../how-to-guides/installation.md) and use the
+[matching release files](../how-to-guides/installation.md#get-release-files).
+Before creating Joe's Datalab:
 
-- Keycloak user `joe` and the input storage Secret from
-  [Create a workspace](../how-to-guides/create-workspace.md).
-- The [virtual cluster prerequisites](../how-to-guides/vcluster.md#platform-settings),
-  including the HTTPS Gateway, identity configuration, allowed StorageClasses,
-  and host mutating admission APIs.
-- A device-login profile and the Datalab client secret through the platform's
-  credential process, as described in step 3.
+- Confirm that `joe` exists in the configured Keycloak realm and has its
+  `offline_access` role for [CLI device login](../how-to-guides/vcluster-access.md#human-access).
+- Create the input storage Secret `datalab/s-joe`, or use an existing matching
+  Secret. Follow [Create a workspace](../how-to-guides/create-workspace.md)
+  for its fields and namespace.
+- Configure the [virtual cluster platform settings](../how-to-guides/vcluster.md#platform-settings):
+  HTTPS Gateway, identity, allowed StorageClasses, and host mutating admission APIs.
+
+Use host credentials that permit Datalab changes and reads of its connection
+Secrets. The provider creates the connection profile and OAuth client secret
+during provisioning; download them in step 3 after the workspace is ready.
 
 Use a new Datalab name if `s-joe` already belongs to another workspace. Replace
 that name consistently below. The example uses no snapshot APIs because backups
@@ -84,8 +91,8 @@ Pending before a consumer exists. If provisioning fails, use
 ## 3. Sign in through the virtual API
 
 Follow the [human access steps](../how-to-guides/vcluster-access.md#human-access)
-to obtain `s-joe-vc0.kubeconfig` and the client secret, approve device login,
-and check authorization. Then use that guide's
+to download `s-joe-vc0.kubeconfig` and the client secret through the host API.
+Sign in as Joe, approve device login, and check authorization. Then use that guide's
 [scope-changing step](../how-to-guides/vcluster-access.md#4-select-another-assigned-user-role)
 to create `s-joe-vc0-human.kubeconfig` with the `namespace-demo` permission scope.
 
@@ -139,8 +146,8 @@ kubectl --kubeconfig ./s-joe-vc0-human.kubeconfig -n demo delete pod volume-demo
 ```
 
 This retains the workspace, virtual cluster, and volume. To remove the binding,
-the operator first removes `volumeBindings` through the host Datalab manifest
-and waits for the virtual PVC and PV records to disappear. Keep `spec.volumes.demo`
+remove `volumeBindings` from the Datalab manifest through the host API and wait
+for the virtual PVC and PV records to disappear. Keep `spec.volumes.demo`
 to retain the host data. Removing that volume entry deletes its host PVC.
 See [Remove storage](../how-to-guides/volumes.md#remove-storage) before deleting
 the volume or Datalab. Named volumes, application-created PVCs, and control-plane

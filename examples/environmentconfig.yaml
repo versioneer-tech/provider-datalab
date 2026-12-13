@@ -32,7 +32,7 @@ data:
     endpoint: https://s3.acme.com
     forcePathStyle: 'true'
     provider: Other
-    region: us-east-1
+    region: eu-central-1
     secretNamespace: datalab
   network:
     externalEgressCIDRs:

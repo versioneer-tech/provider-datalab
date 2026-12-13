@@ -55,7 +55,7 @@ def token(scope):
 
 def reader(access_token, profile=None):
     key = f"{TENANT}.s3.{profile or 'all'}"
-    return boto3.client("s3", endpoint_url=f"https://{TENANT}.lab.acme.com", region_name="us-east-1",
+    return boto3.client("s3", endpoint_url=f"https://{TENANT}.lab.acme.com", region_name="eu-central-1",
                         aws_access_key_id=key, aws_secret_access_key=key,
                         aws_session_token=access_token, verify="/certs/tls.crt", config=CONFIG)
 
@@ -120,7 +120,7 @@ def verify_permission_requests(admin, root, key):
 
 
 def main():
-    storage = boto3.client("s3", endpoint_url="http://default-hl.minio:9000", region_name="us-east-1",
+    storage = boto3.client("s3", endpoint_url="http://default-hl.minio:9000", region_name="eu-central-1",
                            aws_access_key_id="minioadmin", aws_secret_access_key="minioadmin", config=CONFIG)
     bucket = "verify-s3-exports"
     created = False

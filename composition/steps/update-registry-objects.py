@@ -55,7 +55,7 @@ def compose(req, rsp):
         "version": 0.1,
         "log": {"level": "info"},
         "storage": {
-            "s3": {"bucket": name, "region": _b64get_any(storage_data, ["AWS_REGION"]) or storage.get("region") or "us-east-1",
+            "s3": {"bucket": name, "region": _b64get_any(storage_data, ["AWS_REGION"]) or storage.get("region") or "eu-central-1",
                    "forcepathstyle": _boolish(
                        _b64get_any(storage_data, ["AWS_S3_FORCE_PATH_STYLE"]) or storage.get("forcePathStyle", True)),
                    "secure": not endpoint.startswith("http://")},

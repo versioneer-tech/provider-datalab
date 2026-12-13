@@ -162,6 +162,9 @@ Checksums identify content, not trusted build origin.
 
 The platform operator supplies identity, storage, and network settings through
 [EnvironmentConfig](docs/reference-guides/environmentconfig.md#environmentconfig-values-and-defaults).
+Self-service access to create or change Datalabs requires host RBAC permissions
+or an authorized platform workflow. Workspace membership and virtual cluster
+roles do not automatically grant host API or Keycloak administration permissions.
 The host cluster must enforce NetworkPolicy, admission, Pod security, and RBAC.
 Virtual clusters share host nodes and the kernel. Virtual workloads can use
 the credentials, volumes, permissions, and network access available to their Pods.

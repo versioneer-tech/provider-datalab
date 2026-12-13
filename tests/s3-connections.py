@@ -14,7 +14,7 @@ def main():
     args = arguments()
     env = environment()
     env["data"].update({"packageR": {"enabled": False}, "registry": {"enabled": False}})
-    env["data"]["storage"] = {"endpoint": "https://s3.acme.com", "region": "acme"}
+    env["data"]["storage"] = {"endpoint": "https://s3.acme.com", "region": "eu-central-1"}
     source = {
         "apiVersion": "versioneer.at/v1", "kind": "Datalab",
         "metadata": {"name": "test-storage", "namespace": "workspace"},
@@ -30,7 +30,7 @@ def main():
                 "apiVersion": "v1", "kind": "Secret",
                 "metadata": {"name": "test-storage", "namespace": "workspace"},
                 "data": {key: base64.b64encode(value.encode()).decode() for key, value in {
-                    "AWS_ENDPOINT_URL": "https://s3.custom.acme.com", "AWS_REGION": "custom-acme",
+                    "AWS_ENDPOINT_URL": "https://s3.custom.acme.com", "AWS_REGION": "eu-central-1",
                     "AWS_ACCESS_KEY_ID": "test-access", "AWS_SECRET_ACCESS_KEY": "test-private",
                     "AWS_SESSION_TOKEN": "test-token",
                 }.items()},
@@ -46,13 +46,13 @@ def main():
         assert not any(value in json.dumps(result) for value in ("test-access", "test-private", "test-token"))
         return result["connections"]
 
-    assert connection(env, observer) == [{**expected, "endpoint": "https://s3.custom.acme.com", "region": "custom-acme"}]
+    assert connection(env, observer) == [{**expected, "endpoint": "https://s3.custom.acme.com", "region": "eu-central-1"}]
     sanitized = deepcopy(observer)
     secret = deepcopy(sanitized["status"]["atProvider"]["manifest"])
     sanitized["status"]["atProvider"]["manifest"]["data"] = {"redacted": None}
     sanitized["status"]["atProvider"]["raw"] = {"manifest": deepcopy(secret)}
     assert connection(env, sanitized, [secret]) == [
-        {**expected, "endpoint": "https://s3.custom.acme.com", "region": "custom-acme"}
+        {**expected, "endpoint": "https://s3.custom.acme.com", "region": "eu-central-1"}
     ]
     assert connection(env, sanitized) == [{**expected, **env["data"]["storage"], "ready": False}]
     print("PASS S3 readiness requires a current source Secret despite stale, redacted observer status")

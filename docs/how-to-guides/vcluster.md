@@ -2,10 +2,11 @@
 
 <a id="use-a-datalab-virtual-cluster"></a>
 
-This task is for a platform operator with host API access. Start with an
-existing [workspace](create-workspace.md). Complete the
-[platform settings](#platform-settings), including Gateway and
-storage setup. The examples use Datalab `s-joe`, instance `vc0`, and domain
+Add a virtual cluster by updating an existing [workspace](create-workspace.md)
+through the host API. You can do this as its owner with permission to update
+the Datalab, or as the platform operator. Check that the host's
+[platform settings](#platform-settings), including Gateway and storage, are
+configured. The examples use Datalab `s-joe`, instance `vc0`, and domain
 `lab.acme.com`; replace them with your platform's values. A working data
 browser route alone does not establish virtual API access.
 

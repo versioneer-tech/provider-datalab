@@ -4,10 +4,11 @@
 [![Package version](https://img.shields.io/github/v/tag/versioneer-tech/provider-datalab?include_prereleases&sort=semver&label=package)](https://github.com/versioneer-tech/provider-datalab/pkgs/container/provider-datalab)
 [![License](https://img.shields.io/github/license/versioneer-tech/provider-datalab)](LICENSE)
 
-Provider Datalab creates team workspaces on Kubernetes. A `Datalab` resource
+Provider Datalab supports self-service team workspaces on Kubernetes. A `Datalab` resource
 declares users, virtual clusters, persistent volumes, and data services.
 Crossplane creates them with the platform's identity, network, and storage settings.
-A platform operator supplies the host cluster and shared services.
+Workspace owners can manage this resource when the platform grants them access.
+The platform operator manages the host cluster and shared services.
 
 > [!NOTE]
 > The `main` branch uses `versioneer.at/v1`.
@@ -40,8 +41,9 @@ spec:
   users: [joe]
 ```
 
-Use existing Keycloak usernames. The operator must supply their storage
-credentials. Follow [Managed services](docs/how-to-guides/usage_concepts.md) for
+Use existing Keycloak usernames. For object-storage services, create the
+Datalab's [input storage Secret](docs/how-to-guides/installation.md#5-supply-storage-credentials).
+Follow [Managed services](docs/how-to-guides/usage_concepts.md) for
 services and backups, or [Virtual clusters](docs/how-to-guides/vcluster.md)
 for Kubernetes workloads. Complete examples are in [examples/base](examples/base).
 

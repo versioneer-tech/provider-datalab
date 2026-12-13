@@ -49,7 +49,7 @@ status:
   - endpoint: https://s3.custom.acme.com
     name: primary
     ready: false
-    region: custom-acme
+    region: eu-central-1
     secretRef:
       name: s-joe
       namespace: datalab
@@ -135,7 +135,7 @@ metadata:
 stringData:
   AWS_ACCESS_KEY_ID: joe-access-key
   AWS_ENDPOINT_URL: https://s3.custom.acme.com
-  AWS_REGION: custom-acme
+  AWS_REGION: eu-central-1
   AWS_S3_FORCE_PATH_STYLE: 'true'
   AWS_SECRET_ACCESS_KEY: joe-secret-key
   AWS_SESSION_TOKEN: fallback-session-token
@@ -4206,7 +4206,7 @@ spec:
       data:
         AWS_ACCESS_KEY_ID: am9lLWFjY2Vzcy1rZXk=
         AWS_ENDPOINT_URL: aHR0cHM6Ly9zMy5jdXN0b20uYWNtZS5jb20=
-        AWS_REGION: Y3VzdG9tLWFjbWU=
+        AWS_REGION: ZXUtY2VudHJhbC0x
         AWS_S3_FORCE_PATH_STYLE: dHJ1ZQ==
         AWS_SECRET_ACCESS_KEY: am9lLXNlY3JldC1rZXk=
         AWS_SESSION_TOKEN: ZmFsbGJhY2stc2Vzc2lvbi10b2tlbg==

@@ -1,8 +1,10 @@
 # Restore a managed store
 
-This is an operator procedure using the host API. Restore into a separate
-service and check its data before directing applications to it. The platform
-must provide [snapshot infrastructure](installation.md#volume-snapshots).
+Use the host API to restore into a separate service, then check its data before
+directing applications to it. Check that the host has the required
+[snapshot infrastructure](installation.md#volume-snapshots).
+This procedure changes store resources directly in the Datalab service namespace;
+it needs host permissions beyond updating the Datalab resource.
 
 ## PostgreSQL
 

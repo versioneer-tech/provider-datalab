@@ -58,8 +58,8 @@ spec:
       backups: true
 ```
 
-This creates the `postgres-pg0` cluster with `dev` and `prod` databases. The PostgreSQL
-operator manages the database Pods, credentials, and configured backups.
+This creates the `postgres-pg0` cluster with `dev` and `prod` databases. The
+CloudNativePG controller manages the database Pods, credentials, and configured backups.
 Stopping an application does not stop the database.
 Find the ready `postgres` connection named `pg0` in `status.connections`.
 Its referenced Secret supplies `host`, `port`, `user`, `password`, `dbname`,
@@ -129,7 +129,8 @@ credential delivery into virtual namespaces.
 
 Set `backups: true` on a `spec.stores` or `spec.volumes` entry to enable CSI
 snapshots. The default is `false`. No backup PVC or backup size is required.
-The platform must meet the [snapshot prerequisites](installation.md#volume-snapshots).
+Before enabling backups, check that the host
+[snapshot setup](installation.md#volume-snapshots) is complete.
 
 | Resource | Capture | Default retention |
 | --- | --- | --- |
@@ -149,9 +150,9 @@ credentials separately.
 Set `backups: false` to remove the schedule and keep completed recovery points.
 Platform retention still applies to PostgreSQL backups.
 Enabling or disabling Valkey backups restarts its Pod to change the backup ACL.
-Namespace deletion can remove snapshots and their stored data. The platform
-must monitor failed backups and snapshot readiness, test restores, and arrange an
-independent recovery copy.
+Namespace deletion can remove snapshots and their stored data. As the platform
+operator, monitor failed backups and snapshot readiness through the host API,
+test restores, and arrange an independent recovery copy.
 
 ### Store removal
 
@@ -165,7 +166,7 @@ an entry before removing it.
 ### Restore a managed store
 
 Restore into a separate instance and check its data before directing
-applications to it. Recovery is an operator task and depends on the store
+applications to it. Recovery needs host API access and depends on the store
 type. Follow [managed-store recovery](store-recovery.md) for PostgreSQL and
 Valkey, or [volume recovery](volumes.md#restore-into-a-new-volume).
 

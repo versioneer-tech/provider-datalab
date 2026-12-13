@@ -58,7 +58,7 @@ spec:
             # Object-storage buckets are a prerequisite supplied outside Datalab.
             status="$(curl --silent --show-error --output /tmp/data-bucket-response \
               --write-out '%{http_code}' --request PUT --data '' \
-              --aws-sigv4 'aws:amz:us-east-1:s3' \
+              --aws-sigv4 'aws:amz:eu-central-1:s3' \
               --user "${AWS_ACCESS_KEY_ID}:${AWS_SECRET_ACCESS_KEY}" \
               "${AWS_ENDPOINT_URL}/${bucket}")"
             case "${status}" in
@@ -66,7 +66,7 @@ spec:
               *) cat /tmp/data-bucket-response; exit 1 ;;
             esac
             curl --fail --silent --show-error --head \
-              --aws-sigv4 'aws:amz:us-east-1:s3' \
+              --aws-sigv4 'aws:amz:eu-central-1:s3' \
               --user "${AWS_ACCESS_KEY_ID}:${AWS_SECRET_ACCESS_KEY}" \
               "${AWS_ENDPOINT_URL}/${bucket}" >/dev/null
             curl --fail --silent --show-error --request POST \

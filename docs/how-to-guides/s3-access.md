@@ -4,10 +4,13 @@ John needs to read imagery from Joe's workspace without receiving its storage
 credentials. Joe declares a read-only export named `vienna`, backed by a selected
 bucket and prefix. John uses an S3 client with a token containing that export's role.
 
-The platform operator configures the endpoint and grants John's role. John
-obtains a token through the platform's login application or a service performing
-user-token exchange. The service-account examples at the end are for workspace
-automation; they are not John's login procedure.
+Joe can declare the export himself with self-service access to update his
+Datalab. Shared Gateway and login settings are platform setup. Granting John's
+role also requires Keycloak role-mapping permission: Joe can do this if that
+permission is delegated to him, or the platform operator can do it for him.
+John obtains a token through the configured login application or a service
+performing user-token exchange. The service-account examples at the end are
+for workspace automation; they are not John's login procedure.
 
 Start with an existing [workspace](create-workspace.md). Check that its storage
 credentials can read the source bucket, then configure the endpoint and role
@@ -90,19 +93,23 @@ views can remain.
 
 ### Grant John access
 
-In Keycloak, assign John the role `s3_vienna` under the client
-`s-joe`. This gives him read access to that export. It does not
+With Keycloak role-mapping permission, assign John the role `s3_vienna` under
+the client `s-joe`. This gives him read access to that export. It does not
 make him a member of Joe's workspace. See [Authentication](authentication.md)
 for login and scope configuration.
+
+Before John starts, configure a login application for the
+[shared export scope](authentication.md#s3-exports-through-another-login-client),
+or a service that performs [user-token exchange](authentication.md#user-token-exchange).
+These components run separately from Provider Datalab. Give John the application's
+address and instructions for obtaining his access token.
 
 <a id="read-an-export"></a>
 
 ## Read a shared export as John
 
-The platform must provide a login application that can issue an access token
-for this export, or a service that exchanges John's user token. John needs
-that application's address and instructions for obtaining its access token.
-This guide does not install a login application.
+Use the login application or exchange service configured under
+[Grant John access](#grant-john-access) to obtain John's token.
 
 This endpoint authorizes reads with the access token. The access key ID and
 secret access key are public signing identifiers, not backend credentials.
@@ -142,7 +149,7 @@ and endpoint:
 export AWS_ACCESS_KEY_ID=s-joe.s3.vienna
 export AWS_SECRET_ACCESS_KEY=s-joe.s3.vienna
 export AWS_ENDPOINT_URL=https://s-joe.lab.acme.com
-export AWS_DEFAULT_REGION=us-east-1
+export AWS_DEFAULT_REGION=eu-central-1
 export AWS_PROFILE=s-joe
 aws configure set s3.addressing_style path --profile s-joe
 ```
@@ -221,7 +228,7 @@ unset AWS_PROFILE AWS_ENDPOINT_URL
 unset AWS_DEFAULT_REGION AWS_REGION
 
 export AWS_PROFILE=s-joe
-aws configure set region us-east-1 --profile s-joe
+aws configure set region eu-central-1 --profile s-joe
 aws configure set endpoint_url https://s-joe.lab.acme.com --profile s-joe
 aws configure set s3.addressing_style path --profile s-joe
 aws configure set credential_process \

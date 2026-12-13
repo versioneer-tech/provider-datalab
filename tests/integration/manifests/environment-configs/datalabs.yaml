@@ -29,7 +29,7 @@ data:
     endpoint: http://default-hl.minio:9000
     forcePathStyle: "true"
     provider: Minio
-    region: us-east-1
+    region: eu-central-1
     secretNamespace: workspace
   network:
     externalEgressCIDRs:
@@ -96,7 +96,7 @@ data:
     endpoint: http://default-hl.minio:9000
     forcePathStyle: "true"
     provider: Minio
-    region: us-east-1
+    region: eu-central-1
     secretNamespace: workspace
   network:
     externalEgressCIDRs:

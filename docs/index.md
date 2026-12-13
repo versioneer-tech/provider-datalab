@@ -12,19 +12,20 @@ operator manages the shared infrastructure.
 A workspace can include virtual Kubernetes clusters, persistent volumes,
 PostgreSQL, Valkey, a data browser, and an OCI registry.
 
-The platform operator declares the workspace with a `Datalab` resource and
-supplies shared settings through `EnvironmentConfig`. Named volumes and
-managed databases live outside the application's virtual cluster and can
-remain when that cluster is removed. See [Volumes](how-to-guides/volumes.md)
+For self-service, workspace owners request these resources through a `Datalab`
+resource, using host API access or a GitOps workflow authorized by the platform.
+The platform operator manages shared settings through `EnvironmentConfig`.
+Named volumes and managed databases live outside the application's virtual
+cluster and can remain when that cluster is removed. See [Volumes](how-to-guides/volumes.md)
 and [Managed services](how-to-guides/usage_concepts.md) for deletion and
 backup behavior.
 
 **Set up the platform:** Read [How a Datalab fits together](overview.md), then
-follow Installation and Create a workspace. These tasks need host API access.
+follow [Installation](how-to-guides/installation.md).
 
-**Use an existing workspace:** Start with
-[virtual cluster access](how-to-guides/vcluster-access.md). The platform operator
-supplies the profile and credentials for your access method. Continue with
+**Use an existing workspace:** Follow
+[virtual cluster access](how-to-guides/vcluster-access.md) for profile downloads
+and authentication. Continue with
 [the first-workload tutorial](tutorials/first-workload.md).
 
 | What you want to do | Start here |

@@ -3,8 +3,9 @@
 You need a connection profile and a supported authentication method. The
 profile supplies the API endpoint, CA settings, and credential helper. Your
 token supplies the identity and roles used for authorization. Choose one
-method below and follow its steps. The platform operator must first
-[configure the virtual cluster](vcluster.md).
+method below and follow its steps. Start with a ready
+[virtual cluster](vcluster.md); this guide downloads its generated connection
+files and uses them to connect.
 
 <a id="api-access"></a>
 
@@ -87,10 +88,15 @@ umask 077
 host_context=your-host-context
 ```
 
-Replace `your-host-context` with the platform context. Download commands use
+Replace `your-host-context` with a host context that permits reading the
+Datalab and the Secrets needed by your selected method. Download commands use
 that context explicitly. Commands with `--kubeconfig` connect to the virtual
-cluster. If you cannot read the host Datalab or its Secrets, obtain the files
-from the platform operator and continue with the local steps.
+cluster.
+
+If you are preparing access for Joe and he has no host access, run the download
+steps yourself. Transfer the files listed below through your platform's
+credential process. Joe then runs the local steps with those files and his
+own login or delegated token; he needs no host credentials.
 
 | Case | Local kubeconfig file | Credential supplied by the caller |
 | --- | --- | --- |
@@ -251,9 +257,9 @@ kubectl --context "${host_context}" -n "${profile_namespace}" \
   base64 --decode > s-joe-vc0-namespace-demo.kubeconfig
 ```
 
-The platform operator can supply this file if the recipient has no host
-access. The profile uses `--token-only`: it cannot start device login or make
-refresh requests.
+When preparing delegated access, give the recipient this generated profile
+with the exchanged token. The profile uses `--token-only`: it cannot start
+device login or make refresh requests.
 
 ### 3. Set the token file and run kubectl
 

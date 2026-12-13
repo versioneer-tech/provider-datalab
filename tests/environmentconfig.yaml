@@ -38,7 +38,7 @@ data:
     endpoint: https://s3.acme.com
     forcePathStyle: "true"
     provider: Other
-    region: acme
+    region: eu-central-1
     secretNamespace: datalab
   network:
     externalEgressCIDRs:
@@ -141,7 +141,7 @@ data:
     endpoint: https://s3.acme.com
     forcePathStyle: 'true'
     provider: Other
-    region: acme
+    region: eu-central-1
     secretNamespace: datalab
   network:
     internalIngress:

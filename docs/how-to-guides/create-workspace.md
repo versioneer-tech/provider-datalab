@@ -1,8 +1,12 @@
 # Create a workspace
 
-This task is for a platform operator with host API access. The provider,
-Keycloak realm, object storage, and any public service route must already
-be configured.
+Assume Joe has registered on your platform with the Keycloak username `joe`.
+Create his workspace, `s-joe`, through the host API. You can do this for Joe as
+the platform operator, or Joe can do it himself with permission to create
+Datalabs in the claim namespace.
+
+Complete [installation](installation.md) first, including object storage and
+any public service route used below.
 
 Use the claim namespace and Keycloak realm configured during
 [installation](installation.md). Select an existing username in that realm.
@@ -14,7 +18,8 @@ in this example. Its namespace is `storage.secretNamespace` (`datalab` here),
 or the claim namespace if that setting is absent.
 
 Save this as `s-joe.yaml`. Replace the names and credential placeholders.
-Omit the Secret if your platform already supplies it.
+If `datalab/s-joe` already contains the required storage credentials, omit the
+Secret document. Creating or changing that Secret needs separate host permissions.
 
 ```yaml
 apiVersion: v1

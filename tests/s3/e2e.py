@@ -79,7 +79,7 @@ def main():
                     connect_timeout=5, read_timeout=15, user_agent='verify-s3-client')
     profile = configparser.RawConfigParser()
     profile['profile datalab'] = {
-        'region': 'us-east-1',
+        'region': 'eu-central-1',
         'credential_process': f'python /test/s3-credentials.py --tenant {args.tenant} --issuer {args.issuer}',
     }
     with (work / 'config').open('w') as stream:
@@ -87,7 +87,7 @@ def main():
     client = boto3.Session(profile_name='datalab').client('s3', endpoint_url=endpoint, verify=certificate, config=config)
 
     # Seed the disposable backend. Public S3 access must remain read only.
-    storage = boto3.client('s3', endpoint_url='http://default-hl.minio:9000', region_name='us-east-1',
+    storage = boto3.client('s3', endpoint_url='http://default-hl.minio:9000', region_name='eu-central-1',
                            aws_access_key_id='minioadmin', aws_secret_access_key='minioadmin', config=config)
     bucket = 'verify-s3-data'
     try:

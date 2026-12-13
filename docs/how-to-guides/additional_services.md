@@ -19,9 +19,10 @@ Use your own profile filename and ensure that it permits access to `demo`.
 All application commands below use this virtual API. Apply Datalab changes
 through the host API as described in [Create a workspace](create-workspace.md).
 
-The platform supplies [managed stores](usage_concepts.md#postgresql),
-[connection bindings](connections.md), and [persistent volumes](volumes.md).
-Application owners supply the application image, configuration, and lifecycle.
+Request the needed [managed stores](usage_concepts.md#postgresql),
+[connection bindings](connections.md), and [persistent volumes](volumes.md)
+through the Datalab resource. Then deploy your application image and
+configuration through the virtual API.
 
 ## Connect to storage and PostgreSQL
 

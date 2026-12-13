@@ -3,7 +3,7 @@
 A Datalab represents a team's workspace. The team can use it for applications,
 persistent files, databases, and shared data access.
 
-The platform operator creates a `Datalab` resource in the host Kubernetes
+Declare a workspace with a `Datalab` resource in the host Kubernetes
 cluster. Its `spec` lists members and requests virtual clusters, named volumes,
 and managed stores. Shared settings come from operator-managed EnvironmentConfigs.
 These capabilities are optional; a minimal Datalab requests no virtual cluster.
@@ -28,11 +28,20 @@ service copies can be in different host namespaces.
 
 ## Who owns each part
 
+Self-service means workspace owners can create or change their Datalab through
+host API access or a GitOps workflow authorized by the platform. A platform
+operator can also do this on their behalf. One person can have both roles and
+also be the application owner.
+
 | Owner | Responsibilities |
 | --- | --- |
 | Platform operator | Provider installation, shared settings, host security, identity, storage classes, service operations, and recovery arrangements. |
-| Datalab declaration | Requested membership, virtual clusters, stores, named volumes, and bindings. |
+| Workspace owner | Declare membership, virtual clusters, stores, named volumes, and bindings through the Datalab resource. |
 | Application owner | Application images, deployment configuration, controllers, schemas, accounts, and application lifecycle. |
+
+Workspace membership and virtual cluster roles do not automatically grant host API or
+Keycloak administration permissions. The platform grants those separately;
+see the [deployment boundary](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#deployment-boundary).
 
 Crossplane reconciles the resources generated from the Datalab declaration.
 Change that declaration or its platform settings to change managed resources.

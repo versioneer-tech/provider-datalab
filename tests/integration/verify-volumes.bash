@@ -29,7 +29,7 @@ kube rollout status deployment/keycloak --namespace keycloak --timeout=15m
 apply_environment_config "${MANIFEST_DIR}/environment-configs/datalabs.yaml"
 kube create secret generic verify-volumes --namespace workspace \
   --from-literal=AWS_ACCESS_KEY_ID=minioadmin --from-literal=AWS_SECRET_ACCESS_KEY=minioadmin \
-  --from-literal=AWS_ENDPOINT_URL=http://default-hl.minio:9000 --from-literal=AWS_REGION=us-east-1 \
+  --from-literal=AWS_ENDPOINT_URL=http://default-hl.minio:9000 --from-literal=AWS_REGION=eu-central-1 \
   --from-literal=AWS_S3_FORCE_PATH_STYLE=true --dry-run=client -o yaml | kube apply -f -
 apply_environment_config "${MANIFEST_DIR}/volumes/environmentconfig.yaml"
 kube apply -f "${MANIFEST_DIR}/volumes/datalab.yaml"

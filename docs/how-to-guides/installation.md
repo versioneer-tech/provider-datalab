@@ -271,7 +271,7 @@ data:
   storage:
     endpoint: https://s3.acme.com
     provider: Other
-    region: us-east-1
+    region: eu-central-1
     forcePathStyle: "true"
     secretNamespace: datalab
   network:
@@ -496,7 +496,7 @@ snapshotter sidecar, the common snapshot controller, and the v1
 so retention can remove old snapshots. The host must also serve
 `ValidatingAdmissionPolicy` for the source PVC guards.
 
-Configure the operator policy in EnvironmentConfig:
+Configure the backup policy in EnvironmentConfig:
 
 ```yaml
 data:
