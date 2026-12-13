@@ -103,7 +103,7 @@ already installed. Map these environment variables from `mlflow-storage`:
 
 The source Secret must supply the endpoint and credentials for a bucket that
 the application can write to. Use the backend S3 connection from
-`status.connections`; the proxy in `status.s3` permits reads only. See
+`status.connections`; the proxy in `status.exports[].s3` permits reads only. See
 [MLflow's S3 artifact settings](https://mlflow.org/docs/latest/self-hosting/architecture/artifact-store/).
 If the input Secret omits `AWS_ENDPOINT_URL`, set `MLFLOW_S3_ENDPOINT_URL`
 from the connection's `endpoint`. Set `AWS_DEFAULT_REGION` from its `region`

@@ -169,8 +169,7 @@ uv sync --locked
 File checks reject a stale lock or export. Requirements files serve container
 builds and scoped security inventories; do not edit them directly.
 
-Review the resolved packages and install behavior, then repeat the locked
-sync above and run the relevant checks. See the
+Review the resolved packages and install behavior, then run the relevant checks. See the
 [dependency policy](SECURITY.md#dependency-updates-and-tool-installation).
 
 Dependabot checks the root Python lock, Actions, and hooks monthly, and template

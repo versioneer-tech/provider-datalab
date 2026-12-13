@@ -94,7 +94,7 @@ Desired configuration of the datalab.
         <td><b><a href="#datalabspecs3">s3</a></b></td>
         <td>object</td>
         <td>
-          Read-only virtual S3 exports. Each export has a separate optional OAuth scope. Without exports, no S3 server is created.<br/>
+          Read-only exports over HTTP and optional S3. Private exports have separate optional OAuth scopes. Without exports, no S3 server is created.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -143,7 +143,7 @@ Desired configuration of the datalab.
 ### Datalab.spec.s3
 <sup><sup>[↩ Parent](#datalabspec)</sup></sup>
 
-Read-only virtual S3 exports. Each export has a separate optional OAuth scope. Without exports, no S3 server is created.
+Read-only exports over HTTP and optional S3. Private exports have separate optional OAuth scopes. Without exports, no S3 server is created.
 
 <table>
     <thead>
@@ -158,9 +158,9 @@ Read-only virtual S3 exports. Each export has a separate optional OAuth scope. W
         <td><b><a href="#datalabspecs3exportskey">exports</a></b></td>
         <td>map[string]object</td>
         <td>
-          Virtual bucket names and their read-only storage sources. Maximum entries: 20.<br/>
+          Export names and their read-only storage sources. Each name identifies an HTTP share and a virtual S3 bucket when the corresponding endpoint is enabled. Maximum entries: 20.<br/>
           <br/>
-            <i>Validations</i>:<li>self.all(k, size(k) >= 3 && size(k) <= 40 && k.matches("^[a-z][a-z0-9-]*[a-z0-9]$")): Export names must use 3-40 lowercase letters, digits, or hyphens.</li>
+            <i>Validations</i>:<li>self.all(k, size(k) >= 3 && size(k) <= 40 && k.matches("^[a-z][a-z0-9-]*[a-z0-9]$")): Export names must use 3-40 lowercase letters, digits, or hyphens.</li><li>self.all(k, !(k in ["api", "oauth2", "static", "health", "metrics", "ping", "ready", "login", "share", "shares", "files", "settings"])): Export names must not use a reserved application route name.</li>
             <i>Default</i>: map[]<br/>
         </td>
         <td>false</td>
@@ -188,6 +188,15 @@ One read-only export with a fixed storage source. An export source cannot change
           Existing backend bucket and optional object-key prefix.<br/>
         </td>
         <td>true</td>
+      </tr><tr>
+        <td><b>public</b></td>
+        <td>boolean</td>
+        <td>
+          Permit anonymous HTTP and unsigned S3 reads. Private exports require the export role in a valid token.<br/>
+          <br/>
+            <i>Default</i>: false<br/>
+        </td>
+        <td>false</td>
       </tr></tbody>
 </table>
 
@@ -604,17 +613,17 @@ Current observed state of the datalab.
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b><a href="#datalabstatusexportsindex">exports</a></b></td>
+        <td>[]object</td>
+        <td>
+          Declared exports and their addresses, visibility, and readiness. Readiness checks current resources, not source data, catalog contents, or caller permission.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b><a href="#datalabstatusoauth2index">oauth2</a></b></td>
         <td>[]object</td>
         <td>
           OAuth2 discovery by client ID. Contains metadata and Secret references only.<br/>
-        </td>
-        <td>false</td>
-      </tr><tr>
-        <td><b><a href="#datalabstatuss3">s3</a></b></td>
-        <td>object</td>
-        <td>
-          Proxy endpoint and token profiles. Readiness does not grant caller access.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -759,6 +768,148 @@ Secret with service credentials or public virtual API settings. Read its name an
       </tr></tbody>
 </table>
 
+### Datalab.status.exports[index]
+<sup><sup>[↩ Parent](#datalabstatus)</sup></sup>
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Export name from spec.s3.exports.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>public</b></td>
+        <td>boolean</td>
+        <td>
+          Whether the export permits anonymous HTTP and unsigned S3 reads.<br/>
+          <br/>
+            <i>Default</i>: false<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>ready</b></td>
+        <td>boolean</td>
+        <td>
+          Whether HTTP is ready and, when enabled, S3 is also ready. False when HTTP exposure is disabled.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b><a href="#datalabstatusexportsindexhttp">http</a></b></td>
+        <td>object</td>
+        <td>
+          HTTP share settings. Present only when packageR and permanent HTTP routing are enabled.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#datalabstatusexportsindexs3">s3</a></b></td>
+        <td>object</td>
+        <td>
+          Read-only S3 settings. Present only with packageR and external S3 Gateway routing enabled.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+### Datalab.status.exports[index].http
+<sup><sup>[↩ Parent](#datalabstatusexportsindex)</sup></sup>
+
+HTTP share settings. Present only when packageR and permanent HTTP routing are enabled.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>ready</b></td>
+        <td>boolean</td>
+        <td>
+          Whether current HTTP configuration, routing, workload, and required identity resources are ready.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>catalogUrl</b></td>
+        <td>string</td>
+        <td>
+          STAC Collection address. Requires a valid catalog.parquet at the export source root.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>shareUrl</b></td>
+        <td>string</td>
+        <td>
+          HTTPS file browser address for this export.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+### Datalab.status.exports[index].s3
+<sup><sup>[↩ Parent](#datalabstatusexportsindex)</sup></sup>
+
+Read-only S3 settings. Present only with packageR and external S3 Gateway routing enabled.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>bucket</b></td>
+        <td>string</td>
+        <td>
+          Virtual bucket name. Object keys exclude the backend source prefix.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>endpointUrl</b></td>
+        <td>string</td>
+        <td>
+          HTTPS S3 endpoint shared with the data browser hostname.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>ready</b></td>
+        <td>boolean</td>
+        <td>
+          Whether current S3 configuration, routing, workload, and required identity resources are ready.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>region</b></td>
+        <td>string</td>
+        <td>
+          Storage region, when configured.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>signingId</b></td>
+        <td>string</td>
+        <td>
+          Public value used as both the S3 access key ID and secret access key. Private exports only; the caller must also supply an access token as the session token.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
 ### Datalab.status.oauth2[index]
 <sup><sup>[↩ Parent](#datalabstatus)</sup></sup>
 
@@ -839,101 +990,6 @@ Source Secret with the Datalab OAuth client credentials. Read permission is requ
           Claim namespace that contains the OAuth client credential Secret.<br/>
         </td>
         <td>true</td>
-      </tr></tbody>
-</table>
-
-### Datalab.status.s3
-<sup><sup>[↩ Parent](#datalabstatus)</sup></sup>
-
-Proxy endpoint and token profiles. Readiness does not grant caller access.
-
-<table>
-    <thead>
-        <tr>
-            <th>Name</th>
-            <th>Type</th>
-            <th>Description</th>
-            <th>Required</th>
-        </tr>
-    </thead>
-    <tbody><tr>
-        <td><b><a href="#datalabstatuss3profilesindex">profiles</a></b></td>
-        <td>[]object</td>
-        <td>
-          Declared read-only exports and their public client settings. Access tokens remain with the caller.<br/>
-        </td>
-        <td>true</td>
-      </tr><tr>
-        <td><b>ready</b></td>
-        <td>boolean</td>
-        <td>
-          Whether the S3 runtime, routing, and profile configuration are current and ready. Check identity readiness on each profile.<br/>
-        </td>
-        <td>true</td>
-      </tr><tr>
-        <td><b>endpoint</b></td>
-        <td>string</td>
-        <td>
-          HTTPS S3 proxy address shared with the data browser hostname.<br/>
-        </td>
-        <td>false</td>
-      </tr></tbody>
-</table>
-
-### Datalab.status.s3.profiles[index]
-<sup><sup>[↩ Parent](#datalabstatuss3)</sup></sup>
-
-<table>
-    <thead>
-        <tr>
-            <th>Name</th>
-            <th>Type</th>
-            <th>Description</th>
-            <th>Required</th>
-        </tr>
-    </thead>
-    <tbody><tr>
-        <td><b>accessKeyId</b></td>
-        <td>string</td>
-        <td>
-          Public signing identifier used as both the S3 access key ID and secret access key. A valid access token is also required.<br/>
-        </td>
-        <td>true</td>
-      </tr><tr>
-        <td><b>name</b></td>
-        <td>string</td>
-        <td>
-          Export name from spec.s3.exports.<br/>
-        </td>
-        <td>true</td>
-      </tr><tr>
-        <td><b>ready</b></td>
-        <td>boolean</td>
-        <td>
-          Whether this export's configuration, routing, runtime, and identity resources are ready. This does not grant caller access.<br/>
-        </td>
-        <td>true</td>
-      </tr><tr>
-        <td><b>role</b></td>
-        <td>string</td>
-        <td>
-          Required Keycloak client role, such as s3_vienna.<br/>
-        </td>
-        <td>true</td>
-      </tr><tr>
-        <td><b>scope</b></td>
-        <td>string</td>
-        <td>
-          Optional OAuth scope for this export when using the Datalab client.<br/>
-        </td>
-        <td>true</td>
-      </tr><tr>
-        <td><b>bucket</b></td>
-        <td>string</td>
-        <td>
-          Virtual bucket name presented to S3 clients, without the backend bucket or prefix.<br/>
-        </td>
-        <td>false</td>
       </tr></tbody>
 </table>
 

@@ -125,6 +125,7 @@ to containers without the corresponding resource settings.
 | --- | --- | --- |
 | `iam.realm` | `default` | Keycloak realm; users must already exist here. |
 | `iam.s3ExportsScopeRef` | Not set | Shared `s3_exports` scope: resource `name` and optional `namespace`. |
+| `iam.exportLoginClientId` | Not set | Existing separate login client for [export STAC identity metadata](../how-to-guides/s3-exports.md#use-stac-access-metadata). Requires `iam.s3ExportsScopeRef` and a client configured for that scope; does not create the client. |
 | `iam.namespace` | `keycloak` | Namespace selected by IAM egress rules. |
 | `iam.issuerURL` | Not set | Public OIDC issuer for browser and virtual cluster access. |
 | `iam.internalURL` | Not set | Token and signing-key URL; required for permanent browser exposure. |

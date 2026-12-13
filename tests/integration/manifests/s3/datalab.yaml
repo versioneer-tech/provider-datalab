@@ -13,6 +13,11 @@ spec:
   users: [verify-s3, verify-vcluster-member]
   s3:
     exports:
+      public:
+        public: true
+        source:
+          bucket: verify-s3-data
+          prefix: public/
       all:
         source:
           bucket: verify-s3-data

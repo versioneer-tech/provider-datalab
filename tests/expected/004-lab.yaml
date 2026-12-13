@@ -8,6 +8,13 @@ metadata:
   name: s-john
 spec:
   environmentName: datalab-custom
+  s3:
+    exports:
+      public:
+        public: true
+        source:
+          bucket: s-john-bucket
+          prefix: public/
   users:
   - john
 status:
@@ -19,10 +26,20 @@ status:
       name: s-john-registry-primary-connection-87b74a7afc
       namespace: default
     type: registry
-  oauth2: []
-  s3:
-    profiles: []
+  exports:
+  - http:
+      catalogUrl: https://s-john.lab.acme.com/api/public/catalog/public
+      ready: false
+      shareUrl: https://s-john.lab.acme.com/share/public/
+    name: public
+    public: true
     ready: false
+    s3:
+      bucket: public
+      endpointUrl: https://s-john.lab.acme.com
+      ready: false
+      region: eu-central-1
+  oauth2: []
   volumes: []
 ---
 apiVersion: protection.crossplane.io/v1beta1
@@ -252,6 +269,7 @@ spec:
     standardTokenExchangeEnabled: false
     validRedirectUris:
     - https://s-john.lab.acme.com/oauth2/callback
+    - https://s-john.lab.acme.com/oauth2/exports/callback
     - http://localhost:8080/callback
     webOrigins:
     - https://s-john.lab.acme.com

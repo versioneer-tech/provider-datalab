@@ -31,7 +31,7 @@ class HarnessTests(unittest.TestCase):
                 tool.write_text(stub)
                 tool.chmod(0o755)
             for example, suites, count in (("002", "backups stores", 2), ("004", "", 2), ("iam", "token-exchange", 0),
-                                           ("s3", "s3-connections s3-exports", 0)):
+                                           ("s3", "s3-connections s3-exports", 1), ("exports", "export-shares", 0)):
                 with self.subTest(example=example):
                     calls.write_text("")
                     result = subprocess.run(["bash", str(ROOT / "tests/unit.bash"), example],
@@ -41,10 +41,15 @@ class HarnessTests(unittest.TestCase):
                     commands = calls.read_text().splitlines()
                     renders = [line for line in commands if line.startswith("crossplane render ")]
                     self.assertEqual(len(renders), count)
-                    self.assertTrue(all(f"examples/base/{example}-lab.yaml" in line for line in renders))
+                    fixture = "001" if example == "s3" else example
+                    self.assertTrue(all(f"examples/base/{fixture}-lab.yaml" in line for line in renders))
                     executed = [Path(line.split()[1]).stem for line in commands
                                 if line.startswith("python3 tests/") and not line.startswith("python3 tests/render.py ")]
                     self.assertCountEqual(executed, suites.split())
+                    if example == "s3":
+                        self.assertLess(commands.index(renders[0]), min(
+                            index for index, line in enumerate(commands) if line.startswith(
+                                ("python3 tests/s3-connections.py ", "python3 tests/s3-exports.py "))))
                     self.assertFalse(any("unittest" in line or "tests/environment-" in line
                                          or "tests/response-ttl.py" in line for line in commands))
 

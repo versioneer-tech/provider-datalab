@@ -10,6 +10,13 @@ spec:
   environmentName: datalab-custom
   users:
     - jane
+  s3:
+    exports:
+      reports:
+        public: false
+        source:
+          bucket: s-jane-bucket
+          prefix: reports/
   volumes:
     analysis:
       backups: true

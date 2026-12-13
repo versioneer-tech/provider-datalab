@@ -251,10 +251,15 @@ def _s3_exports(spec):
     if not isinstance(exports, dict) or len(exports) > 20:
         raise ValueError("s3.exports must contain at most 20 named exports.")
     result = {}
+    # Unsigned S3 bucket paths share the host with application routes.
+    reserved = {"api", "oauth2", "static", "health", "metrics", "ping", "ready",
+                "login", "share", "shares", "files", "settings"}
     for name, export in sorted(exports.items()):
         if (not isinstance(name, str)
                 or not re.fullmatch(r"[a-z][a-z0-9-]{1,38}[a-z0-9]", name)):
             raise ValueError("S3 export names must use 3-40 lowercase letters, digits, or hyphens.")
+        if name in reserved:
+            raise ValueError(f"S3 export name {name} is reserved for an application route.")
         source = export.get("source") if isinstance(export, dict) else None
         if not isinstance(source, dict):
             raise ValueError(f"s3.exports.{name}.source must define a bucket and prefix.")
@@ -269,13 +274,18 @@ def _s3_exports(spec):
                 or (prefix and not prefix.endswith("/")) or "//" in prefix
                 or any(part in (".", "..") for part in prefix.split("/"))):
             raise ValueError(f"s3.exports.{name}.source.prefix must be empty or a canonical relative path ending in /.")
-        result[name] = {"bucket": bucket, "prefix": prefix}
+        public = export.get("public", False)
+        if not isinstance(public, bool):
+            raise ValueError(f"s3.exports.{name}.public must be a boolean.")
+        result[name] = {"bucket": bucket, "prefix": prefix, "public": public}
     return result
 
 
 def _s3_profile_data(name, exports):
     profiles, permissions = {}, {}
     for profile, source in exports.items():
+        if source.get("public", False):
+            continue
         access_key = f"{name}.s3.{profile}"
         upstream = f"{profile}=upstream:{source['bucket']}/{source['prefix']}"
         profiles[access_key] = {
@@ -287,10 +297,139 @@ def _s3_profile_data(name, exports):
     lines = ["map $s3_access_key $s3_allowed_groups {", '  default "";']
     lines.extend(f'  "{key}" "{value}";' for key, value in sorted(permissions.items()))
     lines.append("}")
+    lines.extend(["map $request_uri $s3_public_export {", '  default "";'])
+    lines.extend(f'  ~^/{profile}(/|\\?|$) "{profile}";'
+                 for profile, source in sorted(exports.items()) if source.get("public", False))
+    lines.extend(["}", "map $s3_public_export $s3_upstream_port {", '  "" 8081;', "  default 8082;", "}"])
     return {
         "authorization.conf": "\n".join(lines) + "\n",
         **{key + ".json": json.dumps(value, sort_keys=True) for key, value in profiles.items()},
+        **({"public.conf": _public_s3_config(exports)} if any(source.get("public", False) for source in exports.values()) else {}),
     }
+
+
+def _public_s3_config(exports):
+    upstreams = [f"{name}=upstream:{source['bucket']}/{source['prefix']}"
+                 for name, source in sorted(exports.items()) if source.get("public", False)]
+    return "[public]\ntype = combine\nupstreams = " + " ".join(
+        '"' + upstream.replace('"', '""') + '"' for upstream in upstreams
+    ) + "\n"
+
+
+def _export_auth(name, export, environment):
+    return {
+        "issuerUrl": _safe_str((environment.get("iam") or {}).get("issuerURL")),
+        "audience": name,
+        "requiredRoles": [f"s3_{export}"],
+    }
+
+
+def _export_identity(environment):
+    iam = environment.get("iam") or {}
+    client = iam.get("exportLoginClientId")
+    if client is None:
+        return {}
+    if (not isinstance(client, str) or not client.strip()
+            or any(ord(char) < 33 or ord(char) > 126 for char in client)
+            or not isinstance(iam.get("s3ExportsScopeRef"), dict)
+            or not _safe_str(iam["s3ExportsScopeRef"].get("name"))):
+        raise ValueError("iam.exportLoginClientId requires a client ID and iam.s3ExportsScopeRef.")
+    return {"platform-identity": {
+        "discoveryUrl": _safe_str(iam.get("issuerURL")).rstrip("/") + "/.well-known/openid-configuration",
+        "tokenRequest": {"client_id": client, "scope": "openid s3_exports"},
+    }}
+
+
+def _export_stac_metadata(name, export, source, environment, region):
+    metadata = {} if source["public"] else {"httpAuth": _export_auth(name, export, environment)}
+    route = environment.get("httpRoute") or {}
+    if _boolish(route.get("enabled")) and _boolish(route.get("enableS3")):
+        metadata["s3"] = {
+            "endpointUrl": f"https://{name}.{(environment.get('ingress') or {}).get('domain')}",
+            "bucket": export,
+            **({"region": region} if region else {}),
+            **({"signingId": f"{name}.s3.{export}", "auth": _export_auth(name, export, environment)}
+               if not source["public"] else {}),
+        }
+    if not source["public"]:
+        identities = {"datalab-identity": {
+            "discoveryUrl": _safe_str((environment.get("iam") or {}).get("issuerURL")).rstrip("/") + "/.well-known/openid-configuration",
+            "tokenRequest": {"client_id": name, "scope": f"openid {name}:s3_{export}"},
+        }, **_export_identity(environment)}
+        metadata["identities"] = identities
+        metadata["httpAuth"]["identityRefs"] = list(identities)
+        if "s3" in metadata:
+            s3 = metadata["s3"]
+            signing_id = s3.pop("signingId")
+            s3["credentialProvider"] = {"type": "jwtSessionToken", "signingKeyId": signing_id, "signingValue": signing_id}
+            s3["identityRefs"] = list(identities)
+    return metadata
+
+
+def _http_export_gateway(name, exports, hostname):
+    route_pattern = r"^/(?:api/public/(?:catalog|share|dl)|share)/([a-z][a-z0-9-]{1,38}[a-z0-9])(?:/|\?|$)"
+    lines = [
+        "pid /tmp/export-nginx.pid;", "error_log /dev/stderr warn;",
+        "events { worker_connections 1024; }", "http {", "  access_log off;",
+        "  client_body_temp_path /tmp/body; proxy_temp_path /tmp/proxy;",
+        "  fastcgi_temp_path /tmp/fastcgi; uwsgi_temp_path /tmp/uwsgi; scgi_temp_path /tmp/scgi;",
+    ]
+    for variable, target in (("request_uri", "export_name"), ("uri", "normalized_export_name")):
+        lines.extend([f"  map ${variable} ${target} {{", '    default "";', f'    "~{route_pattern}" $1;', "  }"])
+    for target, values in (
+        ("export_mode", {key: "public" if source["public"] else "private" for key, source in exports.items()}),
+        ("export_group", {key: f"role:{name}:s3_{key}" for key in exports}),
+    ):
+        lines.extend([f"  map $export_name ${target} {{", '    default "";'])
+        lines.extend(f'    "{key}" "{value}";' for key, value in sorted(values.items()))
+        lines.append("  }")
+    lines.extend([
+        "  server {", "    listen 8083;",
+        "    location = /_ready { proxy_pass http://127.0.0.1:4181/ready; }",
+        "    location = /_live { return 200; }",
+        "    location ~ ^/(?:api/public/(?:catalog|share|dl)|share)(?:/|$) {",
+        '      if ($export_name != $normalized_export_name) { return 400; }',
+        '      if ($export_mode = "") { return 404; }',
+        "      limit_except GET OPTIONS { deny all; }",
+        '      add_header Access-Control-Allow-Origin "*" always;',
+        '      add_header Access-Control-Allow-Methods "GET, HEAD, OPTIONS" always;',
+        '      add_header Access-Control-Allow-Headers "Authorization, Content-Type, Range" always;',
+        '      add_header Access-Control-Expose-Headers "Location, Content-Length, Content-Range, ETag" always;',
+        "      if ($request_method = OPTIONS) { return 204; }",
+        "      auth_request /_export_auth;",
+        "      error_page 401 = @export_signin;",
+        "      proxy_hide_header Access-Control-Allow-Origin;",
+        "      proxy_hide_header Access-Control-Allow-Methods;",
+        "      proxy_hide_header Access-Control-Allow-Headers;",
+        "      proxy_hide_header Access-Control-Expose-Headers;",
+        f"      proxy_set_header Host {hostname};",
+        "      proxy_set_header X-Forwarded-Proto https;",
+        "      proxy_buffering off; proxy_read_timeout 3600s;",
+        "      proxy_pass http://127.0.0.1:8888;", "    }",
+        "    location /api/public/ { return 404; }",
+        "    location /oauth2/exports/ {",
+        f"      proxy_set_header Host {hostname};",
+        "      proxy_set_header X-Forwarded-Proto https;",
+        "      proxy_pass http://127.0.0.1:4181;", "    }",
+        "    location @export_signin {",
+        '      if ($http_authorization != "") { return 401; }',
+        '      if ($uri !~ "^/share/") { return 401; }',
+        f"      proxy_set_header Host {hostname};",
+        "      proxy_set_header X-Forwarded-Proto https;",
+        f"      proxy_set_header X-Auth-Request-Redirect https://{hostname}$request_uri;",
+        "      rewrite ^ /oauth2/exports/start? break;",
+        "      proxy_pass http://127.0.0.1:4181;", "    }",
+        "    location = /_export_auth {", "      internal;",
+        '      if ($export_mode = "public") { return 202; }',
+        "      proxy_pass_request_body off;", '      proxy_set_header Content-Length "";',
+        "      proxy_set_header Cookie $http_cookie;",
+        "      proxy_set_header Authorization $http_authorization;",
+        "      proxy_pass http://127.0.0.1:4181/oauth2/exports/auth?allowed_groups=$export_group;", "    }",
+        "    location / {", "      proxy_set_header Host $http_host;",
+        "      proxy_set_header X-Forwarded-Proto https;",
+        "      proxy_pass http://127.0.0.1:4180;", "    }", "  }", "}", "",
+    ])
+    return "\n".join(lines)
 
 
 def _vcluster_role(instance, group):

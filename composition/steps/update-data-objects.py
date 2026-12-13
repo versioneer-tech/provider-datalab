@@ -11,10 +11,13 @@ from composition.helpers import (
     _b64get_any,
     _boolish,
     _extract_data,
+    _export_stac_metadata,
+    _http_export_gateway,
     _http_route_timeouts,
     _safe_str,
     _s3_exports,
     _s3_profile_data,
+    _public_s3_config,
     _to_dict,
 )
 from composition.render import _render_template
@@ -31,7 +34,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
     context = _to_dict(req.context)
     environment = context.get("apiextensions.crossplane.io/environment", {}) or {}
     images = environment.get("images") or {}
-    package_r_image = _safe_str(images.get("packageR")) or "ghcr.io/versioneer-tech/package-r:vnext.1.3.0@sha256:edc1de415da1377e90adbd3b30bda343221746cbb4e18fe9263662618ad2c9cb"
+    package_r_image = _safe_str(images.get("packageR")) or "ghcr.io/versioneer-tech/package-r:vnext.1.4.0-rc.1@sha256:3c048db02a4cd196cc895618f4cb773dd35f120ef3168f239ff4c5f73e323957"
     rclone_image = _safe_str(images.get("rclone")) or "rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134"
     oauth2_proxy_image = _safe_str(images.get("oauth2Proxy")) or "quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"
     data_config = environment.get("packageR") or {}
@@ -106,7 +109,11 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
     upstream_timeout = _safe_str((environment.get("oauth2Proxy") or {}).get("upstreamTimeout", "3600s"))
     permanent_access = ingress_enabled or route_enabled
     exports = _s3_exports(spec)
+    private_exports = {name: source for name, source in exports.items() if not source["public"]}
+    public_exports = {name: source for name, source in exports.items() if source["public"]}
     s3_enabled = bool(exports) and _boolish(gateway.get("enableS3"))
+    http_exports = bool(exports) and permanent_access
+    region = _b64get_any(runtime_secret_data, ["AWS_REGION"]) or _safe_str(storage.get("region"))
     gateway_namespace = _safe_str(gateway.get("parentNamespace"))
 
     endpoint_env = {
@@ -142,8 +149,11 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
         ("prepare-default-user", ["users", "add", "default", ""]),
         *((f"prepare-user-{index}", ["users", "add", user, "", *write_permission_args])
           for index, user in enumerate(package_r_users)),
-        ("prepare-public-share", ["shares", "add", "default", "public", f"/{xr_name}/public",
-                                  "--password=", "--description=default public share", "--catalog-name=catalog.parquet"]),
+        *((f"prepare-share-{index}", [
+            "shares", "add", "default", name, "/" + source["bucket"] + ("/" + source["prefix"].rstrip("/") if source["prefix"] else ""),
+            "--password=", f"--description={name} export", "--catalog-name=catalog.parquet",
+            "--stac-metadata=" + _json.dumps(_export_stac_metadata(xr_name, name, source, environment, region), sort_keys=True),
+        ]) for index, (name, source) in enumerate(exports.items()) if permanent_access),
     ]
     init_containers = [
         _render_template(req, "data/init-container", name=name, args=args, package_r_image=package_r_image)
@@ -210,15 +220,6 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
                         "--cookie-expire=8h",
                         "--cookie-csrf-per-request=true",
                         "--cookie-csrf-per-request-limit=5",
-                        "--skip-auth-route=GET=^/api/public(/|$)",
-                        "--skip-auth-route=HEAD=^/api/public(/|$)",
-                        "--skip-auth-route=OPTIONS=^/api/public(/|$)",
-                        "--skip-auth-route=GET=^/public(/|$)",
-                        "--skip-auth-route=HEAD=^/public(/|$)",
-                        "--skip-auth-route=OPTIONS=^/public(/|$)",
-                        "--skip-auth-route=GET=^/share(/|$)",
-                        "--skip-auth-route=HEAD=^/share(/|$)",
-                        "--skip-auth-route=OPTIONS=^/share(/|$)",
                         "--skip-auth-route=GET=^/static(/|$)",
                         "--skip-auth-route=HEAD=^/static(/|$)",
                         "--skip-auth-route=OPTIONS=^/static(/|$)",
@@ -293,7 +294,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
                 {
                     "name": "auth-proxy",
                     "port": 4180,
-                    "targetPort": "auth-proxy",
+                    "targetPort": "export-http" if http_exports else "auth-proxy",
                     "protocol": "TCP",
                 }
             ]
@@ -301,6 +302,50 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
             else []
         ),
     )
+
+    export_config = None
+    if http_exports:
+        pod = deployment["spec"]["template"]
+        verifier = _copy.deepcopy(next(container for container in pod["spec"]["containers"]
+                                       if container["name"] == "oauth2-proxy"))
+        verifier["name"] = "export-auth"
+        verifier["args"] = [arg for arg in verifier["args"] if not arg.startswith((
+            "--http-address=", "--metrics-address=", "--upstream=", "--allowed-group=", "--skip-auth-route=",
+            "--scope=", "--redirect-url=", "--cookie-name=", "--cookie-refresh=", "--cookie-expire=",
+        ))] + ["--http-address=127.0.0.1:4181", "--upstream=static://202",
+               "--metrics-address=127.0.0.1:44181",
+               "--proxy-prefix=/oauth2/exports",
+               f"--redirect-url=https://{xr_name}.{ingress_domain}/oauth2/exports/callback",
+               "--scope=openid email profile" + "".join(
+                   f" {xr_name}:s3_{key}" for key, source in sorted(exports.items()) if not source["public"]),
+               f"--cookie-name=__Host-{xr_name}-exports",
+               # Bound role caching without token cookies or auth subrequest refreshes.
+               "--session-cookie-minimal=true", "--cookie-refresh=0", "--cookie-expire=5m",
+               "--skip-jwt-bearer-tokens=true", "--bearer-token-login-fallback=false",
+               "--insecure-oidc-allow-unverified-email=true", "--request-logging=false", "--auth-logging=false"]
+        verifier.pop("ports", None)
+        for key in ("startupProbe", "readinessProbe", "livenessProbe"):
+            verifier[key]["httpGet"] = {"path": "/_ready", "port": 8083}
+        config = _http_export_gateway(xr_name, exports, f"{xr_name}.{ingress_domain}")
+        export_config = {
+            "apiVersion": "v1", "kind": "ConfigMap",
+            "metadata": {"name": "data-exports", "namespace": runtime_namespace},
+            "data": {"nginx.conf": config},
+        }
+        edge = _render_template(req, "data/gateway-container")
+        edge["name"] = "export-http"
+        edge["command"] = ["nginx"]
+        edge["args"] = ["-g", "daemon off;"]
+        edge["ports"] = [{"name": "export-http", "containerPort": 8083}]
+        edge["volumeMounts"] = [
+            {"name": "tmp", "mountPath": "/tmp"},
+            {"name": "export-config", "mountPath": "/etc/nginx", "readOnly": True},
+        ]
+        for key in ("startupProbe", "readinessProbe", "livenessProbe"):
+            edge[key]["httpGet"]["port"] = "export-http"
+        pod["spec"]["containers"].extend([verifier, edge])
+        pod["spec"]["volumes"].append({"name": "export-config", "configMap": {"name": "data-exports"}})
+        pod["metadata"]["annotations"]["datalabs.versioneer.at/export-config-checksum"] = _hashlib.sha256(config.encode()).hexdigest()
 
     network_policy = _render_template(
         req,
@@ -326,7 +371,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
         + (
             [
                 {
-                    "ports": [{"protocol": "TCP", "port": 4180}],
+                    "ports": [{"protocol": "TCP", "port": 8083 if http_exports else 4180}],
                 }
             ]
             if permanent_access
@@ -445,6 +490,24 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
             profile_data=_s3_profile_data(xr_name, exports),
         )
         s3_runtime = _render_template(req, "data/s3-runtime", runtime_namespace=runtime_namespace)
+        if public_exports:
+            public = _copy.deepcopy(s3_deployment["spec"]["template"]["spec"]["containers"][0])
+            public["name"] = "s3-public"
+            public["args"] = ["serve", "s3", "public:", "--addr=127.0.0.1:8082",
+                              "--config=/etc/datalab/s3-profiles/public.conf", "--cache-dir=/cache",
+                              "--dir-cache-time=10s", "--read-only"]
+            public_probe = ["rclone", "lsf", ":s3:", "--config=/dev/null", "--s3-provider=Other",
+                            "--s3-endpoint=http://127.0.0.1:8082", "--s3-env-auth=false"]
+            for key in ("startupProbe", "readinessProbe", "livenessProbe"):
+                public[key]["exec"]["command"] = public_probe
+            s3_deployment["spec"]["template"]["spec"]["containers"].append(public)
+        if not private_exports:
+            s3_deployment["spec"]["template"]["spec"]["containers"] = [
+                container for container in s3_deployment["spec"]["template"]["spec"]["containers"] if container["name"] != "s3"
+            ]
+        s3_deployment["spec"]["template"]["metadata"]["annotations"][
+            "datalabs.versioneer.at/public-exports-checksum"
+        ] = _hashlib.sha256(_public_s3_config(exports).encode()).hexdigest()
         s3_network_policy["spec"]["policyTypes"].append("Egress")
         s3_network_policy["spec"]["egress"] = _copy.deepcopy(
             network_policy["spec"]["egress"]
@@ -499,19 +562,21 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
                 "  server {",
                 "    listen 8080;",
                 "    location = /_live { return 200; }",
-                "    location = /_ready { proxy_pass http://127.0.0.1:4180/ready; }",
+                ("    location = /_ready { proxy_pass http://127.0.0.1:4180/ready; }" if private_exports
+                 else "    location = /_ready { return 200; }"),
                 "    location = /_auth/ping { proxy_pass http://127.0.0.1:4180/ping; }",
                 "    location = /_auth/ready { proxy_pass http://127.0.0.1:4180/ready; }",
                 "    location / {",
-                '      if ($s3_allowed_groups = "") { return 403; }',
-                '      if ($http_x_amz_security_token = "") { return 403; }',
                 "      limit_except GET { deny all; }",
                 "      auth_request /_s3_auth;",
                 "      proxy_set_header Host $http_host;",
                 "      proxy_buffering off; proxy_read_timeout 3600s;",
-                "      proxy_pass http://127.0.0.1:8081;",
+                "      proxy_pass http://127.0.0.1:$s3_upstream_port;",
                 "    }",
                 "    location = /_s3_auth {",
+                '      if ($s3_public_export != "") { return 202; }',
+                '      if ($s3_allowed_groups = "") { return 403; }',
+                '      if ($http_x_amz_security_token = "") { return 403; }',
                 "      internal; proxy_pass_request_body off;",
                 '      proxy_set_header Content-Length "";',
                 '      proxy_set_header Cookie "";',
@@ -543,7 +608,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
         )
         pod["spec"]["containers"].extend(
             [
-                auth_proxy,
+                *([auth_proxy] if private_exports else []),
                 _render_template(
                     req,
                     "data/gateway-container",
@@ -560,6 +625,11 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
         gateway_section=_safe_str(gateway.get("sectionName")),
         hostname=f"{xr_name}.{ingress_domain}",
         route_rules=(
+            [{
+                "matches": [{"path": {"type": "PathPrefix", "value": "/" + name}} for name in exports],
+                "backendRefs": [{"name": "data-s3", "port": 8080}], "timeouts": route_timeouts,
+            }] if s3_enabled else []
+        ) + (
             [
                 {
                     "matches": [
@@ -655,6 +725,8 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
     )
     emit(f"data-service-{xr_name}", service)
     emit(f"data-networkpolicy-{xr_name}", network_policy)
+    if export_config is not None:
+        emit(f"data-export-config-{xr_name}", export_config)
     if permanent_access:
         if route_enabled:
             route_readiness = {

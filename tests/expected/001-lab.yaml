@@ -13,7 +13,13 @@ spec:
         source:
           bucket: s-joe-bucket
           prefix: ''
+      public:
+        public: true
+        source:
+          bucket: s-joe-bucket
+          prefix: public/
       vienna:
+        public: false
         source:
           bucket: s-joe-bucket
           prefix: s2-l2a/2026/vienna/
@@ -83,23 +89,46 @@ status:
       namespace: default
     targetNamespace: demo
     type: vcluster
-  oauth2: []
-  s3:
-    endpoint: https://s-joe.lab.acme.com
-    profiles:
-    - accessKeyId: s-joe.s3.all
-      bucket: all
-      name: all
+  exports:
+  - http:
+      catalogUrl: https://s-joe.lab.acme.com/api/public/catalog/all
       ready: false
-      role: s3_all
-      scope: s-joe:s3_all
-    - accessKeyId: s-joe.s3.vienna
-      bucket: vienna
-      name: vienna
-      ready: false
-      role: s3_vienna
-      scope: s-joe:s3_vienna
+      shareUrl: https://s-joe.lab.acme.com/share/all/
+    name: all
+    public: false
     ready: false
+    s3:
+      bucket: all
+      endpointUrl: https://s-joe.lab.acme.com
+      ready: false
+      region: eu-central-1
+      signingId: s-joe.s3.all
+  - http:
+      catalogUrl: https://s-joe.lab.acme.com/api/public/catalog/public
+      ready: false
+      shareUrl: https://s-joe.lab.acme.com/share/public/
+    name: public
+    public: true
+    ready: false
+    s3:
+      bucket: public
+      endpointUrl: https://s-joe.lab.acme.com
+      ready: false
+      region: eu-central-1
+  - http:
+      catalogUrl: https://s-joe.lab.acme.com/api/public/catalog/vienna
+      ready: false
+      shareUrl: https://s-joe.lab.acme.com/share/vienna/
+    name: vienna
+    public: false
+    ready: false
+    s3:
+      bucket: vienna
+      endpointUrl: https://s-joe.lab.acme.com
+      ready: false
+      region: eu-central-1
+      signingId: s-joe.s3.vienna
+  oauth2: []
   vclusters:
   - message: Waiting for the control plane.
     name: vc0
@@ -1020,6 +1049,7 @@ spec:
     standardTokenExchangeEnabled: false
     validRedirectUris:
     - https://s-joe.lab.acme.com/oauth2/callback
+    - https://s-joe.lab.acme.com/oauth2/exports/callback
     - http://localhost:8080/callback
     webOrigins:
     - https://s-joe.lab.acme.com

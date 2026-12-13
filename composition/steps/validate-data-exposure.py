@@ -7,6 +7,7 @@ from crossplane.function.proto.v1 import run_function_pb2 as fnv1
 from composition.helpers import (
     _boolish,
     _duration_milliseconds,
+    _export_identity,
     _http_route_timeouts,
     _safe_str,
     _s3_exports,
@@ -38,6 +39,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
     route_enabled = _boolish(http_route.get("enabled"))
     s3_enabled = bool(exports) and _boolish(http_route.get("enableS3"))
     try:
+        _export_identity(environment)
         if route_enabled:
             _http_route_timeouts(environment)
         if data_enabled:

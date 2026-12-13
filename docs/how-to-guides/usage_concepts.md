@@ -177,30 +177,28 @@ Configure a permanent authenticated browser address through
 [Service addresses](installation.md#service-addresses). Without one,
 the browser accepts trusted callers inside the service namespace.
 
-The file browser requires sign-in. Share individual files through temporary
-download URLs, or folders through public share links. Recipients do not need
-a Datalab account.
+The workspace file browser requires sign-in. Share individual files through
+temporary download URLs, or declare read-only [S3 exports](s3-exports.md)
+for selected buckets and prefixes. Private shares require the export role;
+public shares permit anonymous reads. Recipients need no workspace membership.
 
 Set service availability and read-only permissions through
 [EnvironmentConfig](../reference-guides/environmentconfig.md#runtime-and-service-defaults). Storage
 IAM limits every request. For read-only access with AWS tools, see
-[S3 client access](s3-access.md).
+[S3 client access](s3-exports.md#read-an-export).
 
 ### Sharing data with the world
 
-Put files under `public/` in the bucket named after your Datalab, then send
-the public share link. For `s-joe`, browser path `/s-joe/public/results.csv`
+Declare an export named `public` with `public: true` and a source that selects
+the shared bucket and prefix. Follow [S3 exports](s3-exports.md)
+to declare it, find its address, and check anonymous access.
+For `s-joe`, browser path `/s-joe/public/results.csv`
 means bucket `s-joe` and object key `public/results.csv`:
-`s3://s-joe/public/results.csv`. A folder named `public` elsewhere is not
-shared automatically.
+`s3://s-joe/public/results.csv`. Select bucket `s-joe` and prefix `public/` in
+the export. A folder name alone does not make data public.
 
-Public sharing needs a permanent data browser address. Download URLs also use the
-object-storage endpoint, which recipients must be able to reach. Upload files
-through the data browser when write access is allowed, or use your storage tools.
-For the example domain, open `https://s-joe.lab.acme.com/share/public/` in a
-browser where you are not signed in. The folder must list `results.csv`, and
-its download must contain the file you uploaded. Anyone with this link can
-browse and download the shared files. The backend bucket can remain private.
+Upload files through the data browser when write access is allowed, or use
+your storage tools. The backend bucket can remain private.
 
 ## OCI registry
 
@@ -232,8 +230,8 @@ before you apply these manifests in your claim namespace.
 | --- | --- | --- |
 | [Joe](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/001-lab.yaml) | `datalab` | S3 exports, a virtual cluster, a bound host volume, and PostgreSQL. |
 | [Jim, John, and Jane](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/002-lab.yaml) | `datalab` | Shared PostgreSQL and Valkey stores; John has the Datalab admin role. |
-| [Jane](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/003-lab.yaml) | `datalab-custom` | A virtual cluster with service Secret bindings, a bound host volume, PostgreSQL, and the shared registry. |
-| [John](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/004-lab.yaml) | `datalab-custom` | Read-only data browser, custom connections, and namespace policy. |
+| [Jane](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/003-lab.yaml) | `datalab-custom` | A private export, a virtual cluster with service Secret bindings, a bound host volume, PostgreSQL, and the shared registry. |
+| [John](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/base/004-lab.yaml) | `datalab-custom` | A public export, read-only data browser, custom connections, and namespace policy. |
 
 The [environment examples](https://github.com/versioneer-tech/provider-datalab/blob/main/tests/environmentconfig.yaml)
 show the two configurations. `datalab-custom` demonstrates a read-only data browser,
@@ -257,6 +255,7 @@ resources report ready. Read the conditions and events if either is false.
 PVC references, phases, and backup counts are in `status.volumes`.
 Service connections and public virtual API profiles are in `status.connections`.
 Read each connection through its `secretRef`.
+Export visibility, addresses, and protocol readiness are in `status.exports`.
 
 For connection fields and readiness, see the
 [API reference](../reference-guides/api.md#datalabstatusconnectionsindex).

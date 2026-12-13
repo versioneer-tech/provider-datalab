@@ -55,10 +55,8 @@ status:
       name: s-jim-registry-primary-connection-564c52d8a1
       namespace: default
     type: registry
+  exports: []
   oauth2: []
-  s3:
-    profiles: []
-    ready: false
   volumes: []
 ---
 apiVersion: v1
@@ -889,6 +887,7 @@ spec:
     standardTokenExchangeEnabled: false
     validRedirectUris:
     - https://s-jim.lab.acme.com/oauth2/callback
+    - https://s-jim.lab.acme.com/oauth2/exports/callback
     - http://localhost:8080/callback
     webOrigins:
     - https://s-jim.lab.acme.com

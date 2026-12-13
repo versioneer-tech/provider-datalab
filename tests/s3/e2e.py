@@ -16,6 +16,7 @@ import urllib.request
 from urllib.parse import quote
 
 import boto3
+from botocore import UNSIGNED
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
@@ -25,6 +26,7 @@ def main():
     parser.add_argument('--tenant', default='verify-s3')
     parser.add_argument('--issuer', default='http://keycloak.keycloak:8080/realms/integration')
     parser.add_argument('--browser-only', action='store_true')
+    parser.add_argument('--no-public-share', action='store_true')
     args = parser.parse_args()
     endpoint = f'https://{args.tenant}.lab.acme.com'
     certificate = '/certs/tls.crt'
@@ -47,6 +49,16 @@ def main():
         else:
             raise AssertionError('Expected redirect: ' + url)
     cors_request = urllib.request.Request(endpoint + '/share/public/', headers={'Origin': 'https://viewer.acme.com'})
+    if args.no_public_share:
+        try:
+            opener.open(cors_request, timeout=10)
+        except urllib.error.HTTPError as error:
+            assert error.code == 302, error.code
+            assert error.headers['Location'].startswith(args.issuer + '/'), error.headers['Location']
+        else:
+            raise AssertionError('An undeclared public share is accessible')
+        print('PASS an undeclared public share uses browser login', flush=True)
+        return
     with opener.open(cors_request, timeout=10) as response:
         assert response.status == 200
         assert response.headers.get('Access-Control-Allow-Origin') == '*'
@@ -84,7 +96,8 @@ def main():
     }
     with (work / 'config').open('w') as stream:
         profile.write(stream)
-    client = boto3.Session(profile_name='datalab').client('s3', endpoint_url=endpoint, verify=certificate, config=config)
+    session = boto3.Session(profile_name='datalab')
+    client = session.client('s3', endpoint_url=endpoint, verify=certificate, config=config)
 
     # Seed the disposable backend. Public S3 access must remain read only.
     storage = boto3.client('s3', endpoint_url='http://default-hl.minio:9000', region_name='eu-central-1',
@@ -98,27 +111,80 @@ def main():
     key = 'samples/folder/file with spaces.txt'
     content = f'Datalab S3 range read {time.time_ns()}\n'.encode()
     storage.put_object(Bucket=bucket, Key=key, Body=content)
+    public_key = 'public/sample.txt'
+    public_content = b'Public export fixture\n'
+    storage.put_object(Bucket=bucket, Key=public_key, Body=public_content)
     virtual_bucket = 'all'
     object_path = '/' + virtual_bucket + '/' + quote(key, safe='/')
     assert {item['Name'] for item in client.list_buckets()['Buckets']} == {virtual_bucket}
+
+    def list_with_key(reader, export, object_key, prefix=''):
+        # rclone can cache a listing from before the object was uploaded.
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                result = reader.list_objects_v2(Bucket=export, Prefix=prefix)
+                if object_key in {item['Key'] for item in result.get('Contents', [])}:
+                    return result
+            except ClientError as error:
+                if error.response['ResponseMetadata']['HTTPStatusCode'] != 404:
+                    raise
+            if time.monotonic() >= deadline:
+                raise AssertionError('The seeded object is not visible through S3.')
+            time.sleep(1)
+
+    anonymous = boto3.client('s3', endpoint_url=endpoint, region_name='eu-central-1', verify=certificate,
+                            config=Config(signature_version=UNSIGNED, s3={'addressing_style': 'path'},
+                                          retries={'max_attempts': 0}, connect_timeout=5, read_timeout=15))
+    list_with_key(anonymous, 'public', 'sample.txt')
+    assert anonymous.get_object(Bucket='public', Key='sample.txt')['Body'].read() == public_content
+    for operation, arguments in (
+            ('head_object', {'Bucket': virtual_bucket, 'Key': key}),
+            ('put_object', {'Bucket': 'public', 'Key': 'sample.txt', 'Body': b'replacement'}),
+            ('delete_object', {'Bucket': 'public', 'Key': 'sample.txt'})):
+        try:
+            getattr(anonymous, operation)(**arguments)
+        except ClientError as error:
+            assert error.response['ResponseMetadata']['HTTPStatusCode'] in (401, 403)
+        else:
+            raise AssertionError('An unsigned request bypassed an export restriction: ' + operation)
+    assert anonymous.get_object(Bucket='public', Key='sample.txt')['Body'].read() == public_content
+
+    def http_download(export, path, expected, token=None):
+        headers = {'Authorization': 'Bearer ' + token} if token else {}
+        request = urllib.request.Request(endpoint + '/api/public/dl/' + export + '/' + quote(path, safe='/'),
+                                         headers=headers)
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                opener.open(request, timeout=15)
+            except urllib.error.HTTPError as error:
+                if error.code == 404 and time.monotonic() < deadline:
+                    time.sleep(1)
+                    continue
+                assert error.code == 307, error.code
+                location = error.headers['Location']
+                break
+            else:
+                raise AssertionError('Expected a signed HTTP download redirect')
+        with opener.open(location, timeout=15) as response:
+            assert response.status == 200 and response.read() == expected
+
+    http_download('public', 'sample.txt', public_content)
+    http_download(virtual_bucket, key, content, session.get_credentials().get_frozen_credentials().token)
+    try:
+        opener.open(endpoint + '/api/public/dl/' + virtual_bucket + '/' + quote(key, safe='/'), timeout=15)
+    except urllib.error.HTTPError as error:
+        assert error.code in (401, 403), error.code
+    else:
+        raise AssertionError('A private HTTP export accepted an anonymous request')
+    print('PASS anonymous public HTTP/S3 reads, private bearer downloads, and unsigned access restrictions', flush=True)
 
     def show(method, path, response, body):
         print(f'{method} {endpoint}{path} -> {response["ResponseMetadata"]["HTTPStatusCode"]}; '
               f'{json.dumps(body)}', flush=True)
 
-    # Wait for rclone's cached directory listing to include the new fixture.
-    deadline = time.monotonic() + 30
-    while True:
-        try:
-            listed = client.list_objects_v2(Bucket=virtual_bucket, Prefix='samples/')
-            if key in [item['Key'] for item in listed.get('Contents', [])]:
-                break
-        except ClientError as exc:
-            if exc.response['ResponseMetadata']['HTTPStatusCode'] != 404:
-                raise
-        if time.monotonic() >= deadline:
-            raise AssertionError('The seeded object is not visible through S3.')
-        time.sleep(1)
+    listed = list_with_key(client, virtual_bucket, key, prefix='samples/')
     show('GET', '/' + virtual_bucket + '?list-type=2&prefix=samples%2F', listed,
          {'Keys': [item['Key'] for item in listed['Contents']]})
     head = client.head_object(Bucket=virtual_bucket, Key=key)
@@ -145,6 +211,7 @@ def main():
             raise AssertionError('Read-only S3 accepted ' + method)
     assert client.get_object(Bucket=virtual_bucket, Key=key)['Body'].read() == content
     storage.delete_object(Bucket=bucket, Key=key)
+    storage.delete_object(Bucket=bucket, Key=public_key)
     storage.delete_bucket(Bucket=bucket)
     print('PASS shared hostname, generated client credentials, S3 reads and read-only enforcement', flush=True)
 

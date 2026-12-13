@@ -10,3 +10,10 @@ spec:
   environmentName: datalab-custom
   users:
   - john
+  s3:
+    exports:
+      public:
+        public: true
+        source:
+          bucket: s-john-bucket
+          prefix: public/

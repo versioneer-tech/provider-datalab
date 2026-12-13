@@ -8,6 +8,13 @@ metadata:
   name: s-jane
 spec:
   environmentName: datalab-custom
+  s3:
+    exports:
+      reports:
+        public: false
+        source:
+          bucket: s-jane-bucket
+          prefix: reports/
   stores:
     pg0:
       backups: true
@@ -83,10 +90,21 @@ status:
       namespace: default
     targetNamespace: demo
     type: vcluster
-  oauth2: []
-  s3:
-    profiles: []
+  exports:
+  - http:
+      catalogUrl: https://s-jane.lab.acme.com/api/public/catalog/reports
+      ready: false
+      shareUrl: https://s-jane.lab.acme.com/share/reports/
+    name: reports
+    public: false
     ready: false
+    s3:
+      bucket: reports
+      endpointUrl: https://s-jane.lab.acme.com
+      ready: false
+      region: eu-central-1
+      signingId: s-jane.s3.reports
+  oauth2: []
   vclusters:
   - message: Waiting for the control plane.
     name: vc0
@@ -1102,6 +1120,7 @@ spec:
     standardTokenExchangeEnabled: false
     validRedirectUris:
     - https://s-jane.lab.acme.com/oauth2/callback
+    - https://s-jane.lab.acme.com/oauth2/exports/callback
     - http://localhost:8080/callback
     webOrigins:
     - https://s-jane.lab.acme.com
@@ -1435,6 +1454,30 @@ apiVersion: client.keycloak.m.crossplane.io/v1alpha1
 kind: RoleMapper
 metadata:
   annotations:
+    crossplane.io/composition-resource-name: keycloak-optional-role-s-jane.s3.reports.scope
+  name: s-jane.s3.reports.scope
+  namespace: default
+spec:
+  forProvider:
+    clientScopeIdRef:
+      name: s-jane.s3.reports.scope
+      policy:
+        resolution: Required
+        resolve: Always
+    realmId: acme
+    roleIdRef:
+      name: s-jane.s3.reports
+      policy:
+        resolution: Required
+        resolve: Always
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
+apiVersion: client.keycloak.m.crossplane.io/v1alpha1
+kind: RoleMapper
+metadata:
+  annotations:
     crossplane.io/composition-resource-name: keycloak-optional-role-s-jane.vclusters.vc0.cluster-admin.scope
   name: s-jane.vclusters.vc0.cluster-admin.scope
   namespace: default
@@ -1531,6 +1574,22 @@ apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
 kind: ClientScope
 metadata:
   annotations:
+    crossplane.io/composition-resource-name: keycloak-optional-scope-s-jane.s3.reports.scope
+  name: s-jane.s3.reports.scope
+  namespace: default
+spec:
+  forProvider:
+    includeInTokenScope: true
+    name: s-jane:s3_reports
+    realmId: acme
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: ClientScope
+metadata:
+  annotations:
     crossplane.io/composition-resource-name: keycloak-optional-scope-s-jane.vclusters.vc0.cluster-admin.scope
   name: s-jane.vclusters.vc0.cluster-admin.scope
   namespace: default
@@ -1580,6 +1639,7 @@ spec:
     - s-jane:ws_api
     - s-jane:vclusters_vc0_cluster-admin
     - s-jane:vclusters_vc0_namespace-demo
+    - s-jane:s3_reports
     realmId: acme
   providerConfigRef:
     kind: ProviderConfig
@@ -1738,6 +1798,10 @@ spec:
       policy:
         resolution: Required
         resolve: Always
+    - name: s-jane.s3.reports
+      policy:
+        resolution: Required
+        resolve: Always
   providerConfigRef:
     kind: ProviderConfig
     name: provider-keycloak
@@ -1775,6 +1839,30 @@ spec:
       policy:
         resolution: Required
         resolve: Always
+    - name: s-jane.s3.reports
+      policy:
+        resolution: Required
+        resolve: Always
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
+apiVersion: role.keycloak.m.crossplane.io/v1alpha1
+kind: Role
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: keycloak-s3-role-s-jane.s3.reports
+  name: s-jane.s3.reports
+  namespace: default
+spec:
+  forProvider:
+    clientIdRef:
+      name: s-jane
+      policy:
+        resolution: Required
+        resolve: Always
+    name: s3_reports
+    realmId: acme
   providerConfigRef:
     kind: ProviderConfig
     name: provider-keycloak
@@ -1847,6 +1935,31 @@ spec:
       new.role.name: ws_api
       role: s-jane.ws_api
     name: selected-ws_api
+    protocol: openid-connect
+    protocolMapper: oidc-role-name-mapper
+    realmId: acme
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
+apiVersion: client.keycloak.m.crossplane.io/v1alpha1
+kind: ProtocolMapper
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: keycloak-selected-role-s-jane.s3.reports.scope
+  name: s-jane.s3.reports.scope
+  namespace: default
+spec:
+  forProvider:
+    clientScopeIdRef:
+      name: s-jane.s3.reports.scope
+      policy:
+        resolution: Required
+        resolve: Always
+    config:
+      new.role.name: s3_reports
+      role: s-jane.s3_reports
+    name: selected-s3_reports
     protocol: openid-connect
     protocolMapper: oidc-role-name-mapper
     realmId: acme
@@ -1967,6 +2080,35 @@ apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
 kind: ClientServiceAccountRole
 metadata:
   annotations:
+    crossplane.io/composition-resource-name: keycloak-service-account-s3-role-s-jane.s3.reports
+  name: s-jane.s3.reports
+  namespace: default
+spec:
+  forProvider:
+    clientIdRef:
+      name: s-jane
+      policy:
+        resolution: Required
+        resolve: Always
+    realmId: acme
+    roleRef:
+      name: s-jane.s3.reports
+      policy:
+        resolution: Required
+        resolve: Always
+    serviceAccountUserClientIdRef:
+      name: s-jane
+      policy:
+        resolution: Required
+        resolve: Always
+  providerConfigRef:
+    kind: ProviderConfig
+    name: provider-keycloak
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: ClientServiceAccountRole
+metadata:
+  annotations:
     crossplane.io/composition-resource-name: keycloak-service-account-vcluster-role-s-jane.vclusters.vc0.cluster-admin
   name: s-jane.vclusters.vc0.cluster-admin
   namespace: default
@@ -2037,6 +2179,24 @@ spec:
     kind: Role
     resourceRef:
       name: s-jane.vclusters.vc0.namespace-demo
+  replayDeletion: true
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: Usage
+metadata:
+  name: keycloak-usage-646482273e9c-s-jane-keycloak-s3-role-69e8930a61
+  namespace: default
+spec:
+  by:
+    apiVersion: group.keycloak.m.crossplane.io/v1alpha1
+    kind: Roles
+    resourceRef:
+      name: s-jane
+  of:
+    apiVersion: role.keycloak.m.crossplane.io/v1alpha1
+    kind: Role
+    resourceRef:
+      name: s-jane.s3.reports
   replayDeletion: true
 ---
 apiVersion: protection.crossplane.io/v1beta1

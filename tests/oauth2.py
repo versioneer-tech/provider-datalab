@@ -69,7 +69,8 @@ def main():
     initial = render(args, env, source, [client, observer], include_composite=True)
     client_config = initial["keycloak-client-s-joe"]["spec"]["forProvider"]
     assert client_config["validRedirectUris"] == [
-        "https://s-joe.lab.acme.com/oauth2/callback", "http://localhost:8080/callback",
+        "https://s-joe.lab.acme.com/oauth2/callback", "https://s-joe.lab.acme.com/oauth2/exports/callback",
+        "http://localhost:8080/callback",
     ]
     assert client_config["webOrigins"] == ["https://s-joe.lab.acme.com", "https://tools.example"]
     assert "oauth2-client-secret-s-joe" not in initial

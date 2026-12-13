@@ -144,6 +144,19 @@ def manifest(resources, name):
     return resources[name]["spec"]["forProvider"]["manifest"]
 
 
+def ready_resources(resources):
+    observed = []
+    for resource in resources.values():
+        if resource.get("kind") == "Datalab":
+            continue
+        ready = deepcopy(resource)
+        ready["status"] = {"conditions": [{"type": kind, "status": "True"} for kind in ("Ready", "Synced")]}
+        if resource["kind"] == "Object":
+            ready["status"]["atProvider"] = {"manifest": deepcopy(resource["spec"]["forProvider"]["manifest"])}
+        observed.append(ready)
+    return observed
+
+
 def snapshot(path):
     resources = list(yaml.load_all(Path(path).read_text(), Loader=LOADER))
     for item in resources:

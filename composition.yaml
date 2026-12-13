@@ -141,10 +141,15 @@ spec:
             if not isinstance(exports, dict) or len(exports) > 20:
                 raise ValueError("s3.exports must contain at most 20 named exports.")
             result = {}
+            # Unsigned S3 bucket paths share the host with application routes.
+            reserved = {"api", "oauth2", "static", "health", "metrics", "ping", "ready",
+                        "login", "share", "shares", "files", "settings"}
             for name, export in sorted(exports.items()):
                 if (not isinstance(name, str)
                         or not re.fullmatch(r"[a-z][a-z0-9-]{1,38}[a-z0-9]", name)):
                     raise ValueError("S3 export names must use 3-40 lowercase letters, digits, or hyphens.")
+                if name in reserved:
+                    raise ValueError(f"S3 export name {name} is reserved for an application route.")
                 source = export.get("source") if isinstance(export, dict) else None
                 if not isinstance(source, dict):
                     raise ValueError(f"s3.exports.{name}.source must define a bucket and prefix.")
@@ -159,8 +164,26 @@ spec:
                         or (prefix and not prefix.endswith("/")) or "//" in prefix
                         or any(part in (".", "..") for part in prefix.split("/"))):
                     raise ValueError(f"s3.exports.{name}.source.prefix must be empty or a canonical relative path ending in /.")
-                result[name] = {"bucket": bucket, "prefix": prefix}
+                public = export.get("public", False)
+                if not isinstance(public, bool):
+                    raise ValueError(f"s3.exports.{name}.public must be a boolean.")
+                result[name] = {"bucket": bucket, "prefix": prefix, "public": public}
             return result
+
+        def _export_identity(environment):
+            iam = environment.get("iam") or {}
+            client = iam.get("exportLoginClientId")
+            if client is None:
+                return {}
+            if (not isinstance(client, str) or not client.strip()
+                    or any(ord(char) < 33 or ord(char) > 126 for char in client)
+                    or not isinstance(iam.get("s3ExportsScopeRef"), dict)
+                    or not _safe_str(iam["s3ExportsScopeRef"].get("name"))):
+                raise ValueError("iam.exportLoginClientId requires a client ID and iam.s3ExportsScopeRef.")
+            return {"platform-identity": {
+                "discoveryUrl": _safe_str(iam.get("issuerURL")).rstrip("/") + "/.well-known/openid-configuration",
+                "tokenRequest": {"client_id": client, "scope": "openid s3_exports"},
+            }}
 
 
         # Copyright 2026, EOX (https://eox.at) and Versioneer (https://versioneer.at)
@@ -197,6 +220,7 @@ spec:
             route_enabled = _boolish(http_route.get("enabled"))
             s3_enabled = bool(exports) and _boolish(http_route.get("enableS3"))
             try:
+                _export_identity(environment)
                 if route_enabled:
                     _http_route_timeouts(environment)
                 if data_enabled:
@@ -1162,10 +1186,15 @@ spec:
             if not isinstance(exports, dict) or len(exports) > 20:
                 raise ValueError("s3.exports must contain at most 20 named exports.")
             result = {}
+            # Unsigned S3 bucket paths share the host with application routes.
+            reserved = {"api", "oauth2", "static", "health", "metrics", "ping", "ready",
+                        "login", "share", "shares", "files", "settings"}
             for name, export in sorted(exports.items()):
                 if (not isinstance(name, str)
                         or not re.fullmatch(r"[a-z][a-z0-9-]{1,38}[a-z0-9]", name)):
                     raise ValueError("S3 export names must use 3-40 lowercase letters, digits, or hyphens.")
+                if name in reserved:
+                    raise ValueError(f"S3 export name {name} is reserved for an application route.")
                 source = export.get("source") if isinstance(export, dict) else None
                 if not isinstance(source, dict):
                     raise ValueError(f"s3.exports.{name}.source must define a bucket and prefix.")
@@ -1180,7 +1209,10 @@ spec:
                         or (prefix and not prefix.endswith("/")) or "//" in prefix
                         or any(part in (".", "..") for part in prefix.split("/"))):
                     raise ValueError(f"s3.exports.{name}.source.prefix must be empty or a canonical relative path ending in /.")
-                result[name] = {"bucket": bucket, "prefix": prefix}
+                public = export.get("public", False)
+                if not isinstance(public, bool):
+                    raise ValueError(f"s3.exports.{name}.public must be a boolean.")
+                result[name] = {"bucket": bucket, "prefix": prefix, "public": public}
             return result
 
         def _vcluster_role(instance, group):
@@ -1274,6 +1306,7 @@ spec:
             url = f"https://{xr_name}.{domain}"
             redirect_uris = _distinct([
                 f"https://{xr_name}.{domain}/oauth2/callback",
+                f"https://{xr_name}.{domain}/oauth2/exports/callback",
                 *[uri for uri in iam_env.get("redirectURIs", []) if isinstance(uri, str) and uri.strip()],
             ])
 
@@ -1450,7 +1483,7 @@ spec:
                 _vcluster_profile(xr_name, instance, group)
                 for instance, group in vcluster_profiles
             ]
-            s3_profiles = list(_s3_exports(spec))
+            s3_profiles = [name for name, export in _s3_exports(spec).items() if not export["public"]]
             s3_roles = []
             for profile in s3_profiles:
                 role = _identity_name(xr_name, "s3", profile, limit=55)
@@ -6378,10 +6411,15 @@ spec:
             if not isinstance(exports, dict) or len(exports) > 20:
                 raise ValueError("s3.exports must contain at most 20 named exports.")
             result = {}
+            # Unsigned S3 bucket paths share the host with application routes.
+            reserved = {"api", "oauth2", "static", "health", "metrics", "ping", "ready",
+                        "login", "share", "shares", "files", "settings"}
             for name, export in sorted(exports.items()):
                 if (not isinstance(name, str)
                         or not re.fullmatch(r"[a-z][a-z0-9-]{1,38}[a-z0-9]", name)):
                     raise ValueError("S3 export names must use 3-40 lowercase letters, digits, or hyphens.")
+                if name in reserved:
+                    raise ValueError(f"S3 export name {name} is reserved for an application route.")
                 source = export.get("source") if isinstance(export, dict) else None
                 if not isinstance(source, dict):
                     raise ValueError(f"s3.exports.{name}.source must define a bucket and prefix.")
@@ -6396,12 +6434,17 @@ spec:
                         or (prefix and not prefix.endswith("/")) or "//" in prefix
                         or any(part in (".", "..") for part in prefix.split("/"))):
                     raise ValueError(f"s3.exports.{name}.source.prefix must be empty or a canonical relative path ending in /.")
-                result[name] = {"bucket": bucket, "prefix": prefix}
+                public = export.get("public", False)
+                if not isinstance(public, bool):
+                    raise ValueError(f"s3.exports.{name}.public must be a boolean.")
+                result[name] = {"bucket": bucket, "prefix": prefix, "public": public}
             return result
 
         def _s3_profile_data(name, exports):
             profiles, permissions = {}, {}
             for profile, source in exports.items():
+                if source.get("public", False):
+                    continue
                 access_key = f"{name}.s3.{profile}"
                 upstream = f"{profile}=upstream:{source['bucket']}/{source['prefix']}"
                 profiles[access_key] = {
@@ -6413,10 +6456,134 @@ spec:
             lines = ["map $s3_access_key $s3_allowed_groups {", '  default "";']
             lines.extend(f'  "{key}" "{value}";' for key, value in sorted(permissions.items()))
             lines.append("}")
+            lines.extend(["map $request_uri $s3_public_export {", '  default "";'])
+            lines.extend(f'  ~^/{profile}(/|\\?|$) "{profile}";'
+                         for profile, source in sorted(exports.items()) if source.get("public", False))
+            lines.extend(["}", "map $s3_public_export $s3_upstream_port {", '  "" 8081;', "  default 8082;", "}"])
             return {
                 "authorization.conf": "\n".join(lines) + "\n",
                 **{key + ".json": json.dumps(value, sort_keys=True) for key, value in profiles.items()},
+                **({"public.conf": _public_s3_config(exports)} if any(source.get("public", False) for source in exports.values()) else {}),
             }
+
+        def _public_s3_config(exports):
+            upstreams = [f"{name}=upstream:{source['bucket']}/{source['prefix']}"
+                         for name, source in sorted(exports.items()) if source.get("public", False)]
+            return "[public]\ntype = combine\nupstreams = " + " ".join(
+                '"' + upstream.replace('"', '""') + '"' for upstream in upstreams
+            ) + "\n"
+
+        def _export_auth(name, export, environment):
+            return {
+                "issuerUrl": _safe_str((environment.get("iam") or {}).get("issuerURL")),
+                "audience": name,
+                "requiredRoles": [f"s3_{export}"],
+            }
+
+        def _export_identity(environment):
+            iam = environment.get("iam") or {}
+            client = iam.get("exportLoginClientId")
+            if client is None:
+                return {}
+            if (not isinstance(client, str) or not client.strip()
+                    or any(ord(char) < 33 or ord(char) > 126 for char in client)
+                    or not isinstance(iam.get("s3ExportsScopeRef"), dict)
+                    or not _safe_str(iam["s3ExportsScopeRef"].get("name"))):
+                raise ValueError("iam.exportLoginClientId requires a client ID and iam.s3ExportsScopeRef.")
+            return {"platform-identity": {
+                "discoveryUrl": _safe_str(iam.get("issuerURL")).rstrip("/") + "/.well-known/openid-configuration",
+                "tokenRequest": {"client_id": client, "scope": "openid s3_exports"},
+            }}
+
+        def _export_stac_metadata(name, export, source, environment, region):
+            metadata = {} if source["public"] else {"httpAuth": _export_auth(name, export, environment)}
+            route = environment.get("httpRoute") or {}
+            if _boolish(route.get("enabled")) and _boolish(route.get("enableS3")):
+                metadata["s3"] = {
+                    "endpointUrl": f"https://{name}.{(environment.get('ingress') or {}).get('domain')}",
+                    "bucket": export,
+                    **({"region": region} if region else {}),
+                    **({"signingId": f"{name}.s3.{export}", "auth": _export_auth(name, export, environment)}
+                       if not source["public"] else {}),
+                }
+            if not source["public"]:
+                identities = {"datalab-identity": {
+                    "discoveryUrl": _safe_str((environment.get("iam") or {}).get("issuerURL")).rstrip("/") + "/.well-known/openid-configuration",
+                    "tokenRequest": {"client_id": name, "scope": f"openid {name}:s3_{export}"},
+                }, **_export_identity(environment)}
+                metadata["identities"] = identities
+                metadata["httpAuth"]["identityRefs"] = list(identities)
+                if "s3" in metadata:
+                    s3 = metadata["s3"]
+                    signing_id = s3.pop("signingId")
+                    s3["credentialProvider"] = {"type": "jwtSessionToken", "signingKeyId": signing_id, "signingValue": signing_id}
+                    s3["identityRefs"] = list(identities)
+            return metadata
+
+        def _http_export_gateway(name, exports, hostname):
+            route_pattern = r"^/(?:api/public/(?:catalog|share|dl)|share)/([a-z][a-z0-9-]{1,38}[a-z0-9])(?:/|\?|$)"
+            lines = [
+                "pid /tmp/export-nginx.pid;", "error_log /dev/stderr warn;",
+                "events { worker_connections 1024; }", "http {", "  access_log off;",
+                "  client_body_temp_path /tmp/body; proxy_temp_path /tmp/proxy;",
+                "  fastcgi_temp_path /tmp/fastcgi; uwsgi_temp_path /tmp/uwsgi; scgi_temp_path /tmp/scgi;",
+            ]
+            for variable, target in (("request_uri", "export_name"), ("uri", "normalized_export_name")):
+                lines.extend([f"  map ${variable} ${target} {{", '    default "";', f'    "~{route_pattern}" $1;', "  }"])
+            for target, values in (
+                ("export_mode", {key: "public" if source["public"] else "private" for key, source in exports.items()}),
+                ("export_group", {key: f"role:{name}:s3_{key}" for key in exports}),
+            ):
+                lines.extend([f"  map $export_name ${target} {{", '    default "";'])
+                lines.extend(f'    "{key}" "{value}";' for key, value in sorted(values.items()))
+                lines.append("  }")
+            lines.extend([
+                "  server {", "    listen 8083;",
+                "    location = /_ready { proxy_pass http://127.0.0.1:4181/ready; }",
+                "    location = /_live { return 200; }",
+                "    location ~ ^/(?:api/public/(?:catalog|share|dl)|share)(?:/|$) {",
+                '      if ($export_name != $normalized_export_name) { return 400; }',
+                '      if ($export_mode = "") { return 404; }',
+                "      limit_except GET OPTIONS { deny all; }",
+                '      add_header Access-Control-Allow-Origin "*" always;',
+                '      add_header Access-Control-Allow-Methods "GET, HEAD, OPTIONS" always;',
+                '      add_header Access-Control-Allow-Headers "Authorization, Content-Type, Range" always;',
+                '      add_header Access-Control-Expose-Headers "Location, Content-Length, Content-Range, ETag" always;',
+                "      if ($request_method = OPTIONS) { return 204; }",
+                "      auth_request /_export_auth;",
+                "      error_page 401 = @export_signin;",
+                "      proxy_hide_header Access-Control-Allow-Origin;",
+                "      proxy_hide_header Access-Control-Allow-Methods;",
+                "      proxy_hide_header Access-Control-Allow-Headers;",
+                "      proxy_hide_header Access-Control-Expose-Headers;",
+                f"      proxy_set_header Host {hostname};",
+                "      proxy_set_header X-Forwarded-Proto https;",
+                "      proxy_buffering off; proxy_read_timeout 3600s;",
+                "      proxy_pass http://127.0.0.1:8888;", "    }",
+                "    location /api/public/ { return 404; }",
+                "    location /oauth2/exports/ {",
+                f"      proxy_set_header Host {hostname};",
+                "      proxy_set_header X-Forwarded-Proto https;",
+                "      proxy_pass http://127.0.0.1:4181;", "    }",
+                "    location @export_signin {",
+                '      if ($http_authorization != "") { return 401; }',
+                '      if ($uri !~ "^/share/") { return 401; }',
+                f"      proxy_set_header Host {hostname};",
+                "      proxy_set_header X-Forwarded-Proto https;",
+                f"      proxy_set_header X-Auth-Request-Redirect https://{hostname}$request_uri;",
+                "      rewrite ^ /oauth2/exports/start? break;",
+                "      proxy_pass http://127.0.0.1:4181;", "    }",
+                "    location = /_export_auth {", "      internal;",
+                '      if ($export_mode = "public") { return 202; }',
+                "      proxy_pass_request_body off;", '      proxy_set_header Content-Length "";',
+                "      proxy_set_header Cookie $http_cookie;",
+                "      proxy_set_header Authorization $http_authorization;",
+                "      proxy_pass http://127.0.0.1:4181/oauth2/exports/auth?allowed_groups=$export_group;", "    }",
+                "    location / {", "      proxy_set_header Host $http_host;",
+                "      proxy_set_header X-Forwarded-Proto https;",
+                "      proxy_pass http://127.0.0.1:4180;", "    }", "  }", "}", "",
+            ])
+            return "\n".join(lines)
 
 
         # Copyright 2026, EOX (https://eox.at) and Versioneer (https://versioneer.at)
@@ -6443,7 +6610,7 @@ spec:
             context = _to_dict(req.context)
             environment = context.get("apiextensions.crossplane.io/environment", {}) or {}
             images = environment.get("images") or {}
-            package_r_image = _safe_str(images.get("packageR")) or "ghcr.io/versioneer-tech/package-r:vnext.1.3.0@sha256:edc1de415da1377e90adbd3b30bda343221746cbb4e18fe9263662618ad2c9cb"
+            package_r_image = _safe_str(images.get("packageR")) or "ghcr.io/versioneer-tech/package-r:vnext.1.4.0-rc.1@sha256:3c048db02a4cd196cc895618f4cb773dd35f120ef3168f239ff4c5f73e323957"
             rclone_image = _safe_str(images.get("rclone")) or "rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134"
             oauth2_proxy_image = _safe_str(images.get("oauth2Proxy")) or "quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"
             data_config = environment.get("packageR") or {}
@@ -6518,7 +6685,11 @@ spec:
             upstream_timeout = _safe_str((environment.get("oauth2Proxy") or {}).get("upstreamTimeout", "3600s"))
             permanent_access = ingress_enabled or route_enabled
             exports = _s3_exports(spec)
+            private_exports = {name: source for name, source in exports.items() if not source["public"]}
+            public_exports = {name: source for name, source in exports.items() if source["public"]}
             s3_enabled = bool(exports) and _boolish(gateway.get("enableS3"))
+            http_exports = bool(exports) and permanent_access
+            region = _b64get_any(runtime_secret_data, ["AWS_REGION"]) or _safe_str(storage.get("region"))
             gateway_namespace = _safe_str(gateway.get("parentNamespace"))
 
             endpoint_env = {
@@ -6554,8 +6725,11 @@ spec:
                 ("prepare-default-user", ["users", "add", "default", ""]),
                 *((f"prepare-user-{index}", ["users", "add", user, "", *write_permission_args])
                   for index, user in enumerate(package_r_users)),
-                ("prepare-public-share", ["shares", "add", "default", "public", f"/{xr_name}/public",
-                                          "--password=", "--description=default public share", "--catalog-name=catalog.parquet"]),
+                *((f"prepare-share-{index}", [
+                    "shares", "add", "default", name, "/" + source["bucket"] + ("/" + source["prefix"].rstrip("/") if source["prefix"] else ""),
+                    "--password=", f"--description={name} export", "--catalog-name=catalog.parquet",
+                    "--stac-metadata=" + _json.dumps(_export_stac_metadata(xr_name, name, source, environment, region), sort_keys=True),
+                ]) for index, (name, source) in enumerate(exports.items()) if permanent_access),
             ]
             init_containers = [
                 _render_template(req, "data/init-container", name=name, args=args, package_r_image=package_r_image)
@@ -6622,15 +6796,6 @@ spec:
                                 "--cookie-expire=8h",
                                 "--cookie-csrf-per-request=true",
                                 "--cookie-csrf-per-request-limit=5",
-                                "--skip-auth-route=GET=^/api/public(/|$)",
-                                "--skip-auth-route=HEAD=^/api/public(/|$)",
-                                "--skip-auth-route=OPTIONS=^/api/public(/|$)",
-                                "--skip-auth-route=GET=^/public(/|$)",
-                                "--skip-auth-route=HEAD=^/public(/|$)",
-                                "--skip-auth-route=OPTIONS=^/public(/|$)",
-                                "--skip-auth-route=GET=^/share(/|$)",
-                                "--skip-auth-route=HEAD=^/share(/|$)",
-                                "--skip-auth-route=OPTIONS=^/share(/|$)",
                                 "--skip-auth-route=GET=^/static(/|$)",
                                 "--skip-auth-route=HEAD=^/static(/|$)",
                                 "--skip-auth-route=OPTIONS=^/static(/|$)",
@@ -6705,7 +6870,7 @@ spec:
                         {
                             "name": "auth-proxy",
                             "port": 4180,
-                            "targetPort": "auth-proxy",
+                            "targetPort": "export-http" if http_exports else "auth-proxy",
                             "protocol": "TCP",
                         }
                     ]
@@ -6713,6 +6878,50 @@ spec:
                     else []
                 ),
             )
+
+            export_config = None
+            if http_exports:
+                pod = deployment["spec"]["template"]
+                verifier = _copy.deepcopy(next(container for container in pod["spec"]["containers"]
+                                               if container["name"] == "oauth2-proxy"))
+                verifier["name"] = "export-auth"
+                verifier["args"] = [arg for arg in verifier["args"] if not arg.startswith((
+                    "--http-address=", "--metrics-address=", "--upstream=", "--allowed-group=", "--skip-auth-route=",
+                    "--scope=", "--redirect-url=", "--cookie-name=", "--cookie-refresh=", "--cookie-expire=",
+                ))] + ["--http-address=127.0.0.1:4181", "--upstream=static://202",
+                       "--metrics-address=127.0.0.1:44181",
+                       "--proxy-prefix=/oauth2/exports",
+                       f"--redirect-url=https://{xr_name}.{ingress_domain}/oauth2/exports/callback",
+                       "--scope=openid email profile" + "".join(
+                           f" {xr_name}:s3_{key}" for key, source in sorted(exports.items()) if not source["public"]),
+                       f"--cookie-name=__Host-{xr_name}-exports",
+                       # Bound role caching without token cookies or auth subrequest refreshes.
+                       "--session-cookie-minimal=true", "--cookie-refresh=0", "--cookie-expire=5m",
+                       "--skip-jwt-bearer-tokens=true", "--bearer-token-login-fallback=false",
+                       "--insecure-oidc-allow-unverified-email=true", "--request-logging=false", "--auth-logging=false"]
+                verifier.pop("ports", None)
+                for key in ("startupProbe", "readinessProbe", "livenessProbe"):
+                    verifier[key]["httpGet"] = {"path": "/_ready", "port": 8083}
+                config = _http_export_gateway(xr_name, exports, f"{xr_name}.{ingress_domain}")
+                export_config = {
+                    "apiVersion": "v1", "kind": "ConfigMap",
+                    "metadata": {"name": "data-exports", "namespace": runtime_namespace},
+                    "data": {"nginx.conf": config},
+                }
+                edge = _render_template(req, "data/gateway-container")
+                edge["name"] = "export-http"
+                edge["command"] = ["nginx"]
+                edge["args"] = ["-g", "daemon off;"]
+                edge["ports"] = [{"name": "export-http", "containerPort": 8083}]
+                edge["volumeMounts"] = [
+                    {"name": "tmp", "mountPath": "/tmp"},
+                    {"name": "export-config", "mountPath": "/etc/nginx", "readOnly": True},
+                ]
+                for key in ("startupProbe", "readinessProbe", "livenessProbe"):
+                    edge[key]["httpGet"]["port"] = "export-http"
+                pod["spec"]["containers"].extend([verifier, edge])
+                pod["spec"]["volumes"].append({"name": "export-config", "configMap": {"name": "data-exports"}})
+                pod["metadata"]["annotations"]["datalabs.versioneer.at/export-config-checksum"] = _hashlib.sha256(config.encode()).hexdigest()
 
             network_policy = _render_template(
                 req,
@@ -6738,7 +6947,7 @@ spec:
                 + (
                     [
                         {
-                            "ports": [{"protocol": "TCP", "port": 4180}],
+                            "ports": [{"protocol": "TCP", "port": 8083 if http_exports else 4180}],
                         }
                     ]
                     if permanent_access
@@ -6857,6 +7066,24 @@ spec:
                     profile_data=_s3_profile_data(xr_name, exports),
                 )
                 s3_runtime = _render_template(req, "data/s3-runtime", runtime_namespace=runtime_namespace)
+                if public_exports:
+                    public = _copy.deepcopy(s3_deployment["spec"]["template"]["spec"]["containers"][0])
+                    public["name"] = "s3-public"
+                    public["args"] = ["serve", "s3", "public:", "--addr=127.0.0.1:8082",
+                                      "--config=/etc/datalab/s3-profiles/public.conf", "--cache-dir=/cache",
+                                      "--dir-cache-time=10s", "--read-only"]
+                    public_probe = ["rclone", "lsf", ":s3:", "--config=/dev/null", "--s3-provider=Other",
+                                    "--s3-endpoint=http://127.0.0.1:8082", "--s3-env-auth=false"]
+                    for key in ("startupProbe", "readinessProbe", "livenessProbe"):
+                        public[key]["exec"]["command"] = public_probe
+                    s3_deployment["spec"]["template"]["spec"]["containers"].append(public)
+                if not private_exports:
+                    s3_deployment["spec"]["template"]["spec"]["containers"] = [
+                        container for container in s3_deployment["spec"]["template"]["spec"]["containers"] if container["name"] != "s3"
+                    ]
+                s3_deployment["spec"]["template"]["metadata"]["annotations"][
+                    "datalabs.versioneer.at/public-exports-checksum"
+                ] = _hashlib.sha256(_public_s3_config(exports).encode()).hexdigest()
                 s3_network_policy["spec"]["policyTypes"].append("Egress")
                 s3_network_policy["spec"]["egress"] = _copy.deepcopy(
                     network_policy["spec"]["egress"]
@@ -6911,19 +7138,21 @@ spec:
                         "  server {",
                         "    listen 8080;",
                         "    location = /_live { return 200; }",
-                        "    location = /_ready { proxy_pass http://127.0.0.1:4180/ready; }",
+                        ("    location = /_ready { proxy_pass http://127.0.0.1:4180/ready; }" if private_exports
+                         else "    location = /_ready { return 200; }"),
                         "    location = /_auth/ping { proxy_pass http://127.0.0.1:4180/ping; }",
                         "    location = /_auth/ready { proxy_pass http://127.0.0.1:4180/ready; }",
                         "    location / {",
-                        '      if ($s3_allowed_groups = "") { return 403; }',
-                        '      if ($http_x_amz_security_token = "") { return 403; }',
                         "      limit_except GET { deny all; }",
                         "      auth_request /_s3_auth;",
                         "      proxy_set_header Host $http_host;",
                         "      proxy_buffering off; proxy_read_timeout 3600s;",
-                        "      proxy_pass http://127.0.0.1:8081;",
+                        "      proxy_pass http://127.0.0.1:$s3_upstream_port;",
                         "    }",
                         "    location = /_s3_auth {",
+                        '      if ($s3_public_export != "") { return 202; }',
+                        '      if ($s3_allowed_groups = "") { return 403; }',
+                        '      if ($http_x_amz_security_token = "") { return 403; }',
                         "      internal; proxy_pass_request_body off;",
                         '      proxy_set_header Content-Length "";',
                         '      proxy_set_header Cookie "";',
@@ -6955,7 +7184,7 @@ spec:
                 )
                 pod["spec"]["containers"].extend(
                     [
-                        auth_proxy,
+                        *([auth_proxy] if private_exports else []),
                         _render_template(
                             req,
                             "data/gateway-container",
@@ -6972,6 +7201,11 @@ spec:
                 gateway_section=_safe_str(gateway.get("sectionName")),
                 hostname=f"{xr_name}.{ingress_domain}",
                 route_rules=(
+                    [{
+                        "matches": [{"path": {"type": "PathPrefix", "value": "/" + name}} for name in exports],
+                        "backendRefs": [{"name": "data-s3", "port": 8080}], "timeouts": route_timeouts,
+                    }] if s3_enabled else []
+                ) + (
                     [
                         {
                             "matches": [
@@ -7067,6 +7301,8 @@ spec:
             )
             emit(f"data-service-{xr_name}", service)
             emit(f"data-networkpolicy-{xr_name}", network_policy)
+            if export_config is not None:
+                emit(f"data-export-config-{xr_name}", export_config)
             if permanent_access:
                 if route_enabled:
                     route_readiness = {
@@ -9584,6 +9820,8 @@ spec:
       apiVersion: python.fn.crossplane.io/v1beta1
       kind: Script
       script: |
+        import base64
+
         import hashlib
 
         import json
@@ -9637,6 +9875,41 @@ spec:
             at_provider = (resource.get("status") or {}).get("atProvider") or {}
             return at_provider.get("manifest") or (at_provider.get("raw") or {}).get("manifest") or {}
 
+        def require_secret(req, rsp, key, name, namespace):
+            response.require_resources(
+                rsp, name=key, api_version="v1", kind="Secret",
+                namespace=namespace, match_name=name,
+            )
+            secret = request.get_required_resource(req, key) or {}
+            return {} if (secret.get("metadata") or {}).get("deletionTimestamp") else secret
+
+        def _secret_manifest(req, rsp, key):
+            # The Object supplies the target reference and watches, not credential data.
+            desired = rsp.desired.resources.get(key)
+            body = _to_dict(desired.resource) if desired else {}
+            metadata = (body.get("spec", {}).get("forProvider", {}).get("manifest", {}).get("metadata") or {})
+            name, namespace = metadata.get("name"), metadata.get("namespace")
+            if not name or not namespace:
+                return {}
+            return require_secret(req, rsp, "source-" + key, name, namespace)
+
+        def _extract_data(req, rsp, key):
+            manifest = _secret_manifest(req, rsp, key)
+            return manifest.get("data") or manifest.get("stringData") or {}
+
+        def _b64get_any(data, keys):
+            if not data:
+                return None
+            for key in keys:
+                value = data.get(key)
+                if value is None:
+                    continue
+                try:
+                    return base64.b64decode(value, validate=True).decode("utf-8")
+                except Exception:
+                    return str(value)
+            return None
+
         def _identity_name(*parts, limit=63):
             # Connection labels and object references share these names.
             name = ".".join(parts)
@@ -9650,10 +9923,15 @@ spec:
             if not isinstance(exports, dict) or len(exports) > 20:
                 raise ValueError("s3.exports must contain at most 20 named exports.")
             result = {}
+            # Unsigned S3 bucket paths share the host with application routes.
+            reserved = {"api", "oauth2", "static", "health", "metrics", "ping", "ready",
+                        "login", "share", "shares", "files", "settings"}
             for name, export in sorted(exports.items()):
                 if (not isinstance(name, str)
                         or not re.fullmatch(r"[a-z][a-z0-9-]{1,38}[a-z0-9]", name)):
                     raise ValueError("S3 export names must use 3-40 lowercase letters, digits, or hyphens.")
+                if name in reserved:
+                    raise ValueError(f"S3 export name {name} is reserved for an application route.")
                 source = export.get("source") if isinstance(export, dict) else None
                 if not isinstance(source, dict):
                     raise ValueError(f"s3.exports.{name}.source must define a bucket and prefix.")
@@ -9668,12 +9946,17 @@ spec:
                         or (prefix and not prefix.endswith("/")) or "//" in prefix
                         or any(part in (".", "..") for part in prefix.split("/"))):
                     raise ValueError(f"s3.exports.{name}.source.prefix must be empty or a canonical relative path ending in /.")
-                result[name] = {"bucket": bucket, "prefix": prefix}
+                public = export.get("public", False)
+                if not isinstance(public, bool):
+                    raise ValueError(f"s3.exports.{name}.public must be a boolean.")
+                result[name] = {"bucket": bucket, "prefix": prefix, "public": public}
             return result
 
         def _s3_profile_data(name, exports):
             profiles, permissions = {}, {}
             for profile, source in exports.items():
+                if source.get("public", False):
+                    continue
                 access_key = f"{name}.s3.{profile}"
                 upstream = f"{profile}=upstream:{source['bucket']}/{source['prefix']}"
                 profiles[access_key] = {
@@ -9685,10 +9968,22 @@ spec:
             lines = ["map $s3_access_key $s3_allowed_groups {", '  default "";']
             lines.extend(f'  "{key}" "{value}";' for key, value in sorted(permissions.items()))
             lines.append("}")
+            lines.extend(["map $request_uri $s3_public_export {", '  default "";'])
+            lines.extend(f'  ~^/{profile}(/|\\?|$) "{profile}";'
+                         for profile, source in sorted(exports.items()) if source.get("public", False))
+            lines.extend(["}", "map $s3_public_export $s3_upstream_port {", '  "" 8081;', "  default 8082;", "}"])
             return {
                 "authorization.conf": "\n".join(lines) + "\n",
                 **{key + ".json": json.dumps(value, sort_keys=True) for key, value in profiles.items()},
+                **({"public.conf": _public_s3_config(exports)} if any(source.get("public", False) for source in exports.values()) else {}),
             }
+
+        def _public_s3_config(exports):
+            upstreams = [f"{name}=upstream:{source['bucket']}/{source['prefix']}"
+                         for name, source in sorted(exports.items()) if source.get("public", False)]
+            return "[public]\ntype = combine\nupstreams = " + " ".join(
+                '"' + upstream.replace('"', '""') + '"' for upstream in upstreams
+            ) + "\n"
 
 
         # Copyright 2026, EOX (https://eox.at) and Versioneer (https://versioneer.at)
@@ -9708,39 +10003,64 @@ spec:
             enabled = (bool(exports) and _boolish((environment.get("packageR") or {}).get("enabled", True))
                        and _boolish(route.get("enabled")) and _boolish(route.get("enableS3")))
             status = _to_dict(rsp.desired.composite.resource).get("status") or xr.get("status") or {}
-            published = {"ready": False, "profiles": []}
+            s3_ready = False
+            data_enabled = _boolish((environment.get("packageR") or {}).get("enabled", True))
+            exposed = data_enabled and (_boolish(route.get("enabled")) or _boolish((environment.get("ingress") or {}).get("enabled")))
+            runtime = _extract_data(req, rsp, f"observe-runtime-storage-secret-{name}")
+            region = _b64get_any(runtime, ["AWS_REGION"]) or (environment.get("storage") or {}).get("region", "")
 
             def ready(key):
                 source = req.observed.resources.get(key)
                 body = _to_dict(source.resource) if source else {}
                 conditions = (body.get("status") or {}).get("conditions") or []
+                desired = rsp.desired.resources.get(key)
+                planned = _to_dict(desired.resource) if desired else {}
+                if planned and (body.get("spec") or {}).get("forProvider", {}).get("manifest") != (planned.get("spec") or {}).get("forProvider", {}).get("manifest"):
+                    return False
                 return (not body.get("metadata", {}).get("deletionTimestamp")
                         and any(item.get("type") == "Ready" and item.get("status") == "True" for item in conditions)
                         and not any(item.get("type") == "Synced" and item.get("status") == "False" for item in conditions))
 
             if enabled:
-                published["endpoint"] = f"https://{name}.{(environment.get('ingress') or {}).get('domain', 'default')}"
+                endpoint = f"https://{name}.{(environment.get('ingress') or {}).get('domain', 'default')}"
                 observed_profiles = req.observed.resources.get(f"data-s3-profiles-{name}")
                 profile_data = _extract_manifest(observed_profiles).get("data") or {}
-                published["ready"] = profile_data == _s3_profile_data(name, exports) and all(
+                s3_ready = profile_data == _s3_profile_data(name, exports) and all(
                     ready(key) for key in (f"data-s3-deployment-{name}", f"data-route-{name}", f"data-s3-profiles-{name}")
                 )
-                for profile in exports:
-                    role = _identity_name(name, "s3", profile, limit=55)
-                    scope = _identity_name(role, "scope")
-                    entry = {
-                        "name": profile, "role": f"s3_{profile}", "scope": f"{name}:s3_{profile}",
-                        "accessKeyId": f"{name}.s3.{profile}",
-                        "ready": published["ready"] and all(ready(key) for key in (
-                            f"keycloak-s3-role-{role}", f"keycloak-optional-scope-{scope}",
-                            f"keycloak-optional-role-{scope}",
-                            f"keycloak-selected-role-{scope}",
-                            f"keycloak-optionalScopes-{name}",
-                        )),
+            status.pop("s3", None)
+            entries = []
+            for profile, source in exports.items():
+                identity_ready = source["public"] or all(ready(key) for key in (
+                    f"keycloak-s3-role-{_identity_name(name, 's3', profile, limit=55)}",
+                    f"keycloak-optionalScopes-{name}",
+                    f"keycloak-optional-scope-{_identity_name(_identity_name(name, 's3', profile, limit=55), 'scope')}",
+                    f"keycloak-optional-role-{_identity_name(_identity_name(name, 's3', profile, limit=55), 'scope')}",
+                    f"keycloak-selected-role-{_identity_name(_identity_name(name, 's3', profile, limit=55), 'scope')}",
+                ))
+                http_ready = exposed and identity_ready and all(ready(key) for key in (
+                    f"data-deployment-{name}", f"data-export-config-{name}",
+                    f"data-route-{name}" if _boolish(route.get("enabled")) else f"data-ingress-{name}",
+                ))
+                entry = {"name": profile, "public": source["public"], "ready": http_ready}
+                if exposed:
+                    endpoint = f"https://{name}.{(environment.get('ingress') or {}).get('domain')}"
+                    entry["http"] = {
+                        "ready": http_ready, "shareUrl": f"{endpoint}/share/{profile}/",
+                        "catalogUrl": f"{endpoint}/api/public/catalog/{profile}",
                     }
-                    entry["bucket"] = profile
-                    published["profiles"].append(entry)
-            status["s3"] = published
+                if enabled:
+                    entry["s3"] = {"ready": s3_ready and identity_ready, "endpointUrl": endpoint, "bucket": profile}
+                    if region:
+                        entry["s3"]["region"] = region
+                    if not source["public"]:
+                        entry["s3"]["signingId"] = f"{name}.s3.{profile}"
+                    entry["ready"] = entry["ready"] and entry["s3"]["ready"]
+                entries.append(entry)
+            status["exports"] = entries
+            # Struct.update merges nested fields, including removed status entries.
+            if "status" in rsp.desired.composite.resource:
+                del rsp.desired.composite.resource["status"]
             rsp.desired.composite.resource.update({"status": status})
   - step: encode-provider-secrets
     functionRef:

@@ -18,7 +18,8 @@ Choose the flow for your task:
 | Use kubectl as yourself | [Virtual cluster device login](vcluster-access.md#human-access) |
 | Give another caller a limited user token | [User-token exchange](#user-token-exchange), then [delegated access](vcluster-access.md#delegated-access) |
 | Connect an automated workload | [Machine access](vcluster-access.md#machine-access) |
-| Read an S3 export | [S3 client access](s3-access.md) |
+| Read a protected HTTP share or catalog | [HTTP export shares](s3-exports.md#read-a-protected-share) |
+| Read an S3 export | [S3 client access](s3-exports.md#read-an-export) |
 
 ## Groups and roles
 
@@ -32,15 +33,15 @@ administration. `ws_api` permits service credential access through the
 That API is a separate platform component; Provider Datalab does not install it.
 Configure its audience only when integrating it into your platform.
 
-Virtual API and S3 access use their own profile roles. `ws_admin` alone does
+Virtual API and private export access use their own profile roles. `ws_admin` alone does
 not authorize a virtual API. Ordinary Datalab members also hold its configured
-virtual cluster profiles. `ws_api` grants neither virtual API nor S3 export access.
+virtual cluster profiles. `ws_api` grants neither virtual API nor private export access.
 
 | Managed group or account | Assigned Datalab client roles |
 | --- | --- |
-| `<datalab>` | `ws_access`, `ws_api`, every vcluster profile including built-in cluster-admin, and S3 exports |
-| `<datalab>-admin` | `ws_admin`, `ws_api`, every vcluster profile including built-in cluster-admin, and S3 exports |
-| Datalab service account | `ws_api`, every vcluster profile including built-in cluster-admin, and S3 exports; no human workspace roles |
+| `<datalab>` | `ws_access`, `ws_api`, every vcluster profile including built-in cluster-admin, and private exports |
+| `<datalab>-admin` | `ws_admin`, `ws_api`, every vcluster profile including built-in cluster-admin, and private exports |
+| Datalab service account | `ws_api`, every vcluster profile including built-in cluster-admin, and private exports; no human workspace roles |
 
 Administrators also inherit the users group's grants. The provider replaces
 managed group grants on each reconciliation. Profile removal or rename removes
@@ -49,6 +50,8 @@ its managed group and service-account grants. Direct user assignments are unchan
 `spec.vclusters.<instance>.groups` defines additional vcluster profiles. Each
 instance also has a built-in `cluster-admin` profile, including when `groups`
 is empty. Virtual cluster roles use `vclusters_<instance>_<group>`.
+Private exports use `s3_<export>` for both HTTP and S3 reads. Public exports
+need no role or permission scope.
 
 ## OAuth scopes and direct login
 
@@ -70,7 +73,7 @@ For the mapper design and an example, see
 | `<datalab>:ws_admin` | `ws_admin`; direct human login only |
 | `<datalab>:ws_api` | `ws_api` |
 | `<datalab>:vclusters_<instance>_<group>` | Exactly `vclusters_<instance>_<group>`, including built-in cluster-admin |
-| `<datalab>:s3_<export>` | Exactly `s3_<export>` for a configured S3 export, including `all` |
+| `<datalab>:s3_<export>` | Exactly `s3_<export>` for a configured private export, including `all` |
 
 Scopes permit only roles that the subject holds. They are never realm-default
 scopes. Each profile scope uses its permission role as the suffix after
@@ -80,8 +83,8 @@ Roles in tokens use underscores. Dotted Kubernetes object names identify the
 resources that manage those roles; see the
 [field-by-field naming example](../architecture/0003-token-exchange-for-downscoping.md#use-underscores-in-roles-and-scope-suffixes).
 
-An unscoped Datalab token contains no workspace permission roles. Request one S3
-export scope for the selected view; `ws_api` is not needed for S3 reads. See [S3 client access](s3-access.md).
+Request the private export's scope for the selected HTTP or S3 view;
+`ws_api` is not needed. See [S3 exports](s3-exports.md).
 
 A direct authorization-code request to `s-joe` can use these parameters:
 
@@ -109,14 +112,15 @@ assignments; the selected role need not appear in the input token.
 ### S3 exports through another login client
 
 With a separate login client such as `eoapi`, request `s3_exports` to include
-your S3 export roles across configured Datalabs:
+your private export roles across configured Datalabs. The same token can
+authorize HTTP and S3 reads:
 
 ```text
 client_id=eoapi
 scope=openid s3_exports
 ```
 
-The provider maps only declared export roles. You must already hold each
+The provider maps only declared private export roles. You must already hold each
 role, directly or through groups or composites. The token keeps roles under
 their Datalab client and adds the matching audiences:
 

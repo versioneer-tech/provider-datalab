@@ -199,7 +199,7 @@ and administrative password rotation retain them. Application setup owns
 database grants and schemas.
 
 The Datalab OAuth client secret permits service-account token requests. Give
-it only to authorized callers. The account has API, S3, and all vcluster profile
+it only to authorized callers. The account has API, private export, and all vcluster profile
 roles, including built-in cluster-admin, but neither `ws_access` nor `ws_admin`.
 Unscoped tokens contain no workspace permission roles; each optional scope
 selects its matching assigned role. See [credential Secrets](docs/how-to-guides/authentication.md#credential-secrets-and-machine-access).
@@ -246,6 +246,10 @@ the shared scope and audience mapper, outside Datalab compositions. Omit
 `s3ExportsScopeRef` to disable these bindings. Its namespace defaults to the
 Datalab's claim namespace.
 
+To publish this login client's identity in export STAC metadata, set
+`iam.exportLoginClientId` to its registered client ID. This setting does not
+create or configure the client. The client must use the shared scope above.
+
 On a separate login client such as `eoapi`, set `fullScopeAllowed=false` and
 link `s3_exports` as an approved default or optional scope. Do not link it to
 a Datalab client or make it a realm-wide default. Keycloak selects the
@@ -276,7 +280,6 @@ A service that exchanges tokens for users must:
 - Check the returned signature, validity, issuer, audiences, subject, requested
   roles, and absence of unexpected permissions.
 - Reject missing roles even when the token endpoint returns success.
-- Check that the caller may request token issuance through that service.
 
 ## Token revocation
 
@@ -431,7 +434,7 @@ express ordered deny rules or DNS-name rules.
 
 | Service | Allowed ingress and dependency access |
 | --- | --- |
-| Data browser | Internal packageR on TCP 8888; permanent access through its OAuth proxy on 4180. |
+| Data browser | Internal packageR on TCP 8888; permanent access on TCP 4180, or TCP 8083 with declared export shares. |
 | S3 | Gateway on TCP 8080. Browser and S3 proxies reach IAM on TCP 8080 in `iam.namespace`. |
 | Registry | TCP 5000; the health listener stays private. |
 | Virtual API | Gateway on TCP 8443, plus required control-plane and DNS traffic. |
@@ -440,16 +443,25 @@ express ordered deny rules or DNS-name rules.
 Object-storage traffic follows the Datalab's egress rules. Set `iam.namespace`
 to the Keycloak Pod namespace.
 
-S3 requires a valid workspace JWT and the selected export's `s3_<export>` role
-on every request. Workspace roles alone grant no data access. Each export,
-including `all`, needs an explicit source; no exports means no S3 endpoint.
+Private HTTP bearer requests and S3 exports require a valid JWT with the Datalab
+audience and the selected export's `s3_<export>` role on every request. HTTP
+browser login uses a separate export session that expires after five minutes;
+each request still requires the selected export role. An invalid bearer token
+is denied even when a valid browser session exists. Workspace roles alone
+grant no data access. `public: true` permits anonymous reads over both
+protocols. Each export, including `all`, needs an explicit source; no exports
+means no S3 endpoint.
 Generated signing values do not replace JWT authorization. Keep rclone on loopback.
 
-Export changes update mounted policy and gracefully reload NGINX without a Pod
-rollout. Projection and reload delay enforcement. Issued JWT roles remain until
+Private S3 profile changes update mounted policy and gracefully reload NGINX.
+HTTP share or public export changes restart the affected workload. Reconciliation,
+projection, and rollout delay enforcement. Issued JWT roles remain until
 expiry; requests already authorized can finish within connection timeouts.
 Export sources are immutable. Use a new name for a new bucket or prefix, and
 do not reuse deleted names while tokens or cached views can remain.
+packageR asset URLs can remain usable for up to seven days after authorization,
+subject to backend credential expiry. Role or visibility changes do not revoke
+URLs already issued. Limit source credentials to the required storage paths.
 
 ### Replace or exclude policies
 
@@ -542,9 +554,12 @@ an unresponsive process.
 | --- | --- | --- |
 | Data browser (`package-r`) | HTTP `/health` | HTTP `/health` |
 | Browser OAuth proxy | HTTP `/ready` | HTTP `/ping` |
-| S3 gateway | Gateway forwards `/_ready` to its OAuth proxy | Local `/_live` response |
+| HTTP export gateway | `/_ready` forwards to the export verifier | Local `/_live` response |
+| HTTP export verifier | Gateway forwards `/_ready` to loopback port 4181 | Same local verifier readiness check |
+| S3 gateway | `/_ready` checks its OAuth proxy; a deployment with only public exports returns a local response | Local `/_live` response |
 | S3 OAuth proxy | Gateway forwards `/_auth/ready` to loopback port 4180 | Gateway forwards `/_auth/ping` |
 | S3 rclone | Authenticated S3 listing through its local listener | Local unsigned HTTP request must return `403 Forbidden` |
+| Public S3 rclone | Unsigned local S3 listing | Same unsigned listing |
 | Registry | `/debug/health` on private port 5001, including the storage driver | TCP port 5000 for liveness; `/debug/health` for startup |
 | Valkey | Authenticated local `PING` | Authenticated local `PING`; startup allows ten minutes for data replay |
 | Virtual cluster | HTTPS `/readyz` | HTTPS `/healthz` for liveness; `/readyz` for startup |
@@ -559,8 +574,9 @@ Valkey checks that the mounted ACL matches the configured checksum before startu
 
 Registry liveness checks the local listener, so an object-storage outage makes
 the Pod unready without causing repeated restarts. Its health port is absent
-from the Service and public routes. The rclone liveness request uses its
-loopback listener and stops at local authentication, before object-storage access.
+from the Service and public routes. Private rclone liveness stops at local
+authentication, before object-storage access. Public rclone probes use an
+unsigned listing through its loopback listener.
 
 CloudNativePG and vCluster supply probes for their managed components. The
 Crossplane Helm post-renderer adds probes to the core and RBAC manager; it needs

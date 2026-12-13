@@ -91,16 +91,19 @@ spec:
                       message: A volume restore source cannot change after creation.
                 s3:
                   type: object
-                  description: Read-only virtual S3 exports. Each export has a separate optional OAuth scope. Without exports, no S3 server is created.
+                  description: Read-only exports over HTTP and optional S3. Private exports have separate optional OAuth scopes. Without exports, no S3 server is created.
                   properties:
                     exports:
                       type: object
-                      description: Virtual bucket names and their read-only storage sources.
+                      description: Export names and their read-only storage sources. Each name identifies an HTTP share and a virtual S3 bucket when the corresponding endpoint is enabled.
                       default: {}
                       maxProperties: 20
                       x-kubernetes-validations:
                       - rule: 'self.all(k, size(k) >= 3 && size(k) <= 40 && k.matches("^[a-z][a-z0-9-]*[a-z0-9]$"))'
                         message: Export names must use 3-40 lowercase letters, digits, or hyphens.
+                      # Unsigned S3 bucket paths share the host with application routes.
+                      - rule: 'self.all(k, !(k in ["api", "oauth2", "static", "health", "metrics", "ping", "ready", "login", "share", "shares", "files", "settings"]))'
+                        message: Export names must not use a reserved application route name.
                       additionalProperties:
                         type: object
                         description: One read-only export with a fixed storage source.
@@ -109,6 +112,10 @@ spec:
                         - rule: self.source == oldSelf.source
                           message: An export source cannot change. Add a new export name for a different source.
                         properties:
+                          public:
+                            type: boolean
+                            default: false
+                            description: Permit anonymous HTTP and unsigned S3 reads. Private exports require the export role in a valid token.
                           source:
                             type: object
                             description: Existing backend bucket and optional object-key prefix.
@@ -371,43 +378,58 @@ spec:
                             type: string
                             format: date-time
                             description: Creation time of the latest ready snapshot. Absent until a snapshot is ready.
-                s3:
-                  type: object
-                  description: Proxy endpoint and token profiles. Readiness does not grant caller access.
-                  required: [ready, profiles]
-                  properties:
-                    endpoint:
-                      type: string
-                      description: HTTPS S3 proxy address shared with the data browser hostname.
-                    ready:
-                      type: boolean
-                      description: Whether the S3 runtime, routing, and profile configuration are current and ready. Check identity readiness on each profile.
-                    profiles:
-                      type: array
-                      description: Declared read-only exports and their public client settings. Access tokens remain with the caller.
-                      x-kubernetes-list-type: atomic
-                      items:
+                exports:
+                  type: array
+                  description: Declared exports and their addresses, visibility, and readiness. Readiness checks current resources, not source data, catalog contents, or caller permission.
+                  x-kubernetes-list-type: atomic
+                  items:
+                    type: object
+                    required: [name, public, ready]
+                    properties:
+                      name:
+                        type: string
+                        description: Export name from spec.s3.exports.
+                      public:
+                        type: boolean
+                        default: false
+                        description: Whether the export permits anonymous HTTP and unsigned S3 reads.
+                      ready:
+                        type: boolean
+                        description: Whether HTTP is ready and, when enabled, S3 is also ready. False when HTTP exposure is disabled.
+                      http:
                         type: object
-                        required: [name, role, scope, accessKeyId, ready]
+                        description: HTTP share settings. Present only when packageR and permanent HTTP routing are enabled.
+                        required: [ready]
                         properties:
-                          name:
-                            type: string
-                            description: Export name from spec.s3.exports.
-                          role:
-                            type: string
-                            description: Required Keycloak client role, such as s3_vienna.
-                          scope:
-                            type: string
-                            description: Optional OAuth scope for this export when using the Datalab client.
-                          accessKeyId:
-                            type: string
-                            description: Public signing identifier used as both the S3 access key ID and secret access key. A valid access token is also required.
-                          bucket:
-                            type: string
-                            description: Virtual bucket name presented to S3 clients, without the backend bucket or prefix.
                           ready:
                             type: boolean
-                            description: Whether this export's configuration, routing, runtime, and identity resources are ready. This does not grant caller access.
+                            description: Whether current HTTP configuration, routing, workload, and required identity resources are ready.
+                          shareUrl:
+                            type: string
+                            description: HTTPS file browser address for this export.
+                          catalogUrl:
+                            type: string
+                            description: STAC Collection address. Requires a valid catalog.parquet at the export source root.
+                      s3:
+                        type: object
+                        description: Read-only S3 settings. Present only with packageR and external S3 Gateway routing enabled.
+                        required: [ready, endpointUrl, bucket]
+                        properties:
+                          ready:
+                            type: boolean
+                            description: Whether current S3 configuration, routing, workload, and required identity resources are ready.
+                          endpointUrl:
+                            type: string
+                            description: HTTPS S3 endpoint shared with the data browser hostname.
+                          bucket:
+                            type: string
+                            description: Virtual bucket name. Object keys exclude the backend source prefix.
+                          region:
+                            type: string
+                            description: Storage region, when configured.
+                          signingId:
+                            type: string
+                            description: Public value used as both the S3 access key ID and secret access key. Private exports only; the caller must also supply an access token as the session token.
                 oauth2:
                   type: array
                   description: OAuth2 discovery by client ID. Contains metadata and Secret references only.

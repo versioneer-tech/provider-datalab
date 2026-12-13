@@ -380,7 +380,7 @@ The following settings extend the shared environment from [step 4](#4-set-the-sh
 | PostgreSQL | [CloudNativePG](#postgresql-controller) and provider RBAC. |
 | CSI backups or recovery | [Snapshot APIs, controller, CSI driver, and snapshot class](#volume-snapshots). |
 | PostgreSQL snapshot retention | A platform retention policy; the [supplied example uses Kyverno](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#postgresql-retention-with-kyverno). Kyverno is optional for other setups. |
-| Read-only S3 exports | Gateway exposure, identity, and [explicit exports](s3-access.md#configure-an-export). |
+| Read-only S3 exports | Gateway exposure, identity, and [explicit exports](s3-exports.md#configure-an-export). |
 
 ### Service addresses
 
@@ -388,8 +388,10 @@ Enable either `ingress.enabled` or `httpRoute.enabled` for public service
 access. Using both stops reconciliation. On each Datalab's
 hostname, `/v2/` serves the registry and other paths serve the data browser. Virtual API
 routes use their instance path, such as `/.vc0`. With `httpRoute.enableS3`,
-requests signed by S3 clients use the read-only S3 service on the same host
-when the Datalab declares exports in `spec.s3.exports`.
+declared exports also use the read-only S3 service on the same host. Private
+S3 reads require signed requests with an access token; public exports accept
+unsigned requests at their bucket paths. Declared [HTTP shares](s3-exports.md)
+use the data browser route with either exposure method.
 
 With neither exposure method enabled, use port-forwarding to the `package-r`
 Service. The registry is available only inside the cluster.
@@ -416,7 +418,7 @@ data:
 
 The Gateway needs HTTP and TLS-terminating HTTPS listeners and must accept
 routes from service namespaces. It manages the service certificate.
-For the optional read-only S3 endpoint, see [S3 client access](s3-access.md).
+For the optional read-only S3 endpoint, see [S3 endpoint setup](s3-exports.md#enable-the-endpoint).
 
 #### Large file transfers
 

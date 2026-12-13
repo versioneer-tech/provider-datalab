@@ -23,7 +23,14 @@ def export_resources(args):
                   'spec': {'users': [], 'vclusters': {'vc0': {}}, 's3': {'exports': {
                       export: {'source': {'bucket': name + '-bucket', 'prefix': export + '/'}}
                       for export in ('shared', 'imagery')}}}}
+        source['spec']['s3']['exports']['public'] = {
+            'public': True, 'source': {'bucket': name + '-bucket', 'prefix': 'public/'}}
         desired = render(args, env, source, [])
+        assert {value['spec']['forProvider']['name'] for value in desired.values()
+                if value['kind'] == 'Role' and value['spec']['forProvider']['name'].startswith('s3_')} == {
+                    's3_shared', 's3_imagery'}
+        assert not any(value['kind'] == 'ClientScope' and value['spec']['forProvider']['name'].endswith(':s3_public')
+                       for value in desired.values())
         bindings = {key: value for key, value in desired.items()
                     if key.startswith(('keycloak-s3-export-role-', 'keycloak-s3-export-claims-'))}
         assert len(bindings) == 3
@@ -80,7 +87,7 @@ def verify_s3_exports(call, claims, admin, labs):
         roles[name] = {}
         role_names = {value['metadata']['name']: value['spec']['forProvider']['name']
                       for value in resources.values() if value['kind'] == 'Role'}
-        for role in [*role_names.values(), 's3_undeclared']:
+        for role in [*role_names.values(), 's3_undeclared', 's3_public']:
             request(client_path + '/roles', {'name': role})
             roles[name][role] = request(client_path + '/roles/' + role)
         mappers[name] = []
@@ -123,7 +130,7 @@ def verify_s3_exports(call, claims, admin, labs):
         request('/users/' + users[user] + '/role-mappings/clients/' + clients[client],
                 [roles[client][name] for name in names])
 
-    grant('joe', 'demo-joe', ['s3_shared', 's3_undeclared', 'ws_admin', 'vclusters_vc0_cluster-admin'])
+    grant('joe', 'demo-joe', ['s3_shared', 's3_undeclared', 's3_public', 'ws_admin', 'vclusters_vc0_cluster-admin'])
     grant('joe', 'demo-jim', ['s3_imagery', 'ws_api'])
     grant('jim', 'demo-joe', ['s3_shared'])
     request('/users/' + users['joe'] + '/role-mappings/clients/' + consumer['id'], [reader])
@@ -155,18 +162,23 @@ def verify_s3_exports(call, claims, admin, labs):
         return audience
 
     both = {'demo-joe': {'s3_shared'}, 'demo-jim': {'s3_imagery'}}
-    check('joe', '', {})
+    for user in users:
+        check(user, '', {})
     check('joe', 's3_exports', both)
     check('john', 's3_exports', both)
     check('jim', 's3_exports', {'demo-joe': {'s3_shared'}})
     check('jane', 's3_exports', {})
     assert not request('/users/' + users['jane'] + '/role-mappings/clients/' + clients['demo-joe'])
     assert not request('/users/' + users['jane'] + '/role-mappings/clients/' + clients['demo-jim'])
+    grant('jane', 'demo-joe', ['ws_access', 'ws_admin'])
+    grant('jane', 'demo-jim', ['ws_api'])
+    check('jane', 's3_exports', {})
     baseline = check('joe', 'app_access', {app: {'reader'}})
     combined = check('joe', 'app_access s3_exports', {**both, app: {'reader'}})
     assert baseline <= combined and 'demo-api' in combined, 'Export scope removed another scope audience'
     print('PASS s3_exports selects held declared roles, including group and composite grants, with conditional audiences', flush=True)
     print('PASS s3_exports preserves other scope roles and audiences and grants no roles', flush=True)
+    print('PASS public exports, unrelated roles, and workspace-only users add no export claims', flush=True)
     for value in request(shared_path + '/protocol-mappers/models'):
         if value['name'] in mappers['demo-joe']:
             request(shared_path + '/protocol-mappers/models/' + value['id'], method='DELETE')

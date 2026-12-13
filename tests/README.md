@@ -49,6 +49,23 @@ MinIO, Gateway, and certificate. It checks role grants, virtual reads, rejected
 requests, and an open download during profile addition and removal. Use the
 [S3 integration profile](integration/README.md#run-profiles) to prepare those fixtures.
 
+### HTTP export share checks
+
+Check visibility and STAC access metadata, then render automatic shares and
+their readiness:
+
+```bash
+uv run --locked python -m unittest discover -s tests -p test_export_shares.py
+uv run --locked bash tests/unit.bash exports
+```
+
+These checks use synthetic sources. They check generated resources and observed
+status, not live HTTP requests.
+
+The full S3 profile also uses small text objects to check anonymous public
+HTTP/S3 reads, private bearer downloads, unsigned private-read denial, and
+public write denial. It does not need external sample data.
+
 ### Shared S3 export scope
 
 Run the token and scope checks with the disposable Keycloak server:
@@ -71,9 +88,11 @@ roles.
 | Another approved scope is selected | Its roles and audiences remain |
 | `demo-joe`'s client and bindings are removed | `demo-jim`'s access and the shared scope remain |
 
-Group and composite grants give the same selected export roles as direct grants.
-Undeclared exports, workspace roles and virtual cluster roles stay out of these
-export claims. Pending shared bindings must not block native token exchange.
+Joe receives direct grants, John receives group and composite grants, and Jim
+receives one export grant. Jane has no export grant. Group and composite grants
+give the same selected export roles as direct grants. Workspace roles, virtual
+cluster roles, undeclared roles, and stale roles for public exports stay out of
+these claims. Pending shared bindings must not block native token exchange.
 
 ## Test files
 
@@ -84,6 +103,7 @@ export claims. Pending shared bindings must not block native token exchange.
 | `ci-checks.py` | Required check selection, including cancelling staged/unstaged edits and unknown or untracked files. |
 | `test_docs.py`, `test_style.py` | Local and repository links, strict site failures, and recursive Action pin checks. |
 | `test_requirements.py` | Stale security inventories and unchanged exports after a failed refresh. |
+| `test_components.py` | Platform image pins, download integrity, candidate target restrictions, and scan inventory boundaries. |
 | `test_build.py`, `test_composition_helpers.py` | Build input, TTL values and stable service credentials. |
 | `test_credentials.py`, `test_cleanup.py`, `test_snapshots.py` | Login and token handling, Pod cleanup, snapshot retention and access. |
 | `test_postgres.py`, `test_valkey.py`, `test_valkey_acl.py` | PostgreSQL credentials, Valkey ACL readiness, snapshot retention, consistency, failure handling, and replacement. |
@@ -91,7 +111,9 @@ export claims. Pending shared bindings must not block native token exchange.
 | `vclusters.py`, `admission/`, `volumes.py` | Virtual cluster access and lifecycle, host volumes, bindings, and admission rules. |
 | `token-exchange.py`, `keycloak_policy.py`, `keycloak_s3.py` | Role restrictions, real Keycloak login, refresh and exchange, and shared S3 export scopes. |
 | `oauth2.py`, `s3-connections.py`, `service-connections.py` | Discovery and credentials when sources change, disappear, or return. |
-| `s3-exports.py`, `test_s3_exports.py` | Export publication and permissions, source path boundaries, rclone lookup, stable Pods, and removal of S3 when no export remains. |
+| `s3-exports.py`, `test_s3_exports.py` | Export publication and permissions, source path boundaries, rclone lookup, stable S3 Pods, and removal of S3 when no export remains. |
+| `export-shares.py`, `test_export_shares.py` | Automatic shares, public/private boundaries, STAC access metadata, and export readiness. |
+| `s3/e2e.py`, `s3/exports.py` | Public and private HTTP/S3 access, read-only requests, role grants, and export changes with synthetic objects. |
 | `exposure.py`, `settings.py`, `stores.py`, `registry.py`, `backups.py` | Service settings, routes, images, credentials, and backups. |
 | `environment-schema.py`, `environment-selection.py`, `response-ttl.py` | Input validation, environment merging, function TTLs, and readiness. |
 
@@ -109,10 +131,10 @@ values take precedence over environment settings.
 
 | Example | Environment | Main checks |
 | --- | --- | --- |
-| `001` | `datalab` | S3 exports, credential rotation, virtual cluster, bound volume, PostgreSQL |
-| `002` | `datalab` | Writable data browser and managed stores |
-| `003` | `datalab-custom` | Virtual clusters, bound volume, read-only data browser, PostgreSQL |
-| `004` | `datalab-custom` | Custom service settings |
+| `001` (Joe) | `datalab` | Mixed public/private exports, credential rotation, virtual cluster, bound volume, PostgreSQL |
+| `002` (Jim) | `datalab` | No exports, writable data browser, managed stores, and John/Jane membership |
+| `003` (Jane) | `datalab-custom` | Private-only export, virtual clusters, bound volume, read-only data browser, PostgreSQL |
+| `004` (John) | `datalab-custom` | Public-only export and custom service settings |
 
 Renders go to `/tmp`; snapshots are in `tests/expected/`. Normalize a render
 with `uv run --locked python tests/render.py /tmp/rendered.yaml`. Review its differences before

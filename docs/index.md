@@ -37,7 +37,7 @@ and authentication. Continue with
 | Add databases and data services | [Managed services](how-to-guides/usage_concepts.md) |
 | Use persistent storage and backups | [Volumes](how-to-guides/volumes.md) |
 | Connect an application to a database or service | [Connections](how-to-guides/connections.md) |
-| Use S3 clients | [S3 access](how-to-guides/s3-access.md) |
+| Share files, a STAC catalog, or S3 data | [S3 exports](how-to-guides/s3-exports.md) |
 | Set up login or token exchange | [Authentication](how-to-guides/authentication.md) |
 | Find resource fields and status | [API reference](reference-guides/api.md) |
 | Look up shared platform settings | [EnvironmentConfig reference](reference-guides/environmentconfig.md) |

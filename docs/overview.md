@@ -55,6 +55,12 @@ host volume remains while its Datalab volume entry remains, even if its virtual
 cluster is removed. Workloads can also create their own PVCs through the virtual
 API; those have their own lifecycle and need separate backup arrangements.
 
+Declared read-only [S3 exports](how-to-guides/s3-exports.md) select a storage
+bucket and prefix. They provide HTTP shares and optional S3 access, with
+addresses in `status.exports`.
+Private exports require an export-role token; public exports permit anonymous
+reads. Workspace membership alone does not grant export access.
+
 Managed services publish metadata in `status.connections`. Credentials stay in
 the referenced Secrets. A Secret binding copies a selected connection Secret
 into a virtual namespace for an application. Applications must reload credentials

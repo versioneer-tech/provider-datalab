@@ -219,17 +219,21 @@ verify_empty_exports() {
       [.items[] | select(.metadata.name | startswith("verify-s3.s3."))] | length == 0
     ' >/dev/null && \
     kube get datalabs.versioneer.at/verify-s3 --namespace workspace -o json | jq -e '
-      (.status.s3.profiles == []) and (.status.s3.ready == false) and (.status.s3 | has("endpoint") | not)
+      (.status.exports == []) and (.status | has("s3") | not)
     ' >/dev/null; do
     ((SECONDS < deadline)) || return 1
     sleep 2
   done
   kube rollout status deployment/package-r --namespace "${runtime_namespace}" --timeout=5m
-  kube exec verify-s3-client --namespace "${runtime_namespace}" -- python -u /test/e2e.py --browser-only
+  kube exec verify-s3-client --namespace "${runtime_namespace}" -- python -u /test/e2e.py --browser-only --no-public-share
   printf 'PASS empty exports remove the S3 workload, route, configuration, and profile grants.\n'
 }
 
 main() {
+  if (($# > 1)) || [[ "${1:-}" != "" && "${1:-}" != --exports-only ]]; then
+    printf 'Usage: %s [--exports-only]\n' "$0" >&2
+    exit 2
+  fi
   require_cluster
   require_command jq
   require_command openssl

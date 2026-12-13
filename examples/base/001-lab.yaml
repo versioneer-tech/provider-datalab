@@ -10,11 +10,17 @@ spec:
   - joe
   s3:
     exports:
+      public:
+        public: true
+        source:
+          bucket: s-joe-bucket
+          prefix: public/
       all:
         source:
           bucket: s-joe-bucket
           prefix: ""
       vienna:
+        public: false
         source:
           bucket: s-joe-bucket
           prefix: s2-l2a/2026/vienna/

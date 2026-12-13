@@ -87,6 +87,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
     url = f"https://{xr_name}.{domain}"
     redirect_uris = _distinct([
         f"https://{xr_name}.{domain}/oauth2/callback",
+        f"https://{xr_name}.{domain}/oauth2/exports/callback",
         *[uri for uri in iam_env.get("redirectURIs", []) if isinstance(uri, str) and uri.strip()],
     ])
 
@@ -263,7 +264,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
         _vcluster_profile(xr_name, instance, group)
         for instance, group in vcluster_profiles
     ]
-    s3_profiles = list(_s3_exports(spec))
+    s3_profiles = [name for name, export in _s3_exports(spec).items() if not export["public"]]
     s3_roles = []
     for profile in s3_profiles:
         role = _identity_name(xr_name, "s3", profile, limit=55)

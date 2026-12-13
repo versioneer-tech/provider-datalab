@@ -1,8 +1,9 @@
-# S3 client access
+# S3 exports
 
 John needs to read imagery from Joe's workspace without receiving its storage
 credentials. Joe declares a read-only export named `vienna`, backed by a selected
-bucket and prefix. John uses an S3 client with a token containing that export's role.
+bucket and prefix. John can use an HTTP share, a STAC catalog, or an S3
+client. Private access requires the export's role.
 
 Joe can declare the export himself with self-service access to update his
 Datalab. Shared Gateway and login settings are platform setup. Granting John's
@@ -14,7 +15,9 @@ for workspace automation; they are not John's login procedure.
 
 Start with an existing [workspace](create-workspace.md). Check that its storage
 credentials can read the source bucket, then configure the endpoint and role
-assignments below. S3 clients use the endpoint and an access token.
+assignments below. Each entry in `spec.s3.exports` declares the same source
+and visibility for HTTP and optional S3 access. Recipients need no workspace
+membership.
 
 All `s3_*` export roles are read-only.
 For writes, use storage credentials:
@@ -30,22 +33,10 @@ export role. Manage them through the storage backend or
 
 ## Configure an export
 
-### Enable the endpoint
-
-Set `httpRoute.enableS3: true` in the selected
-[EnvironmentConfig](../reference-guides/environmentconfig.md#identity-and-endpoints), with Gateway
-browser exposure configured under [Service addresses](installation.md#service-addresses).
-The Datalab must declare at least one export, as shown below. With omitted
-or empty exports, the provider creates no S3 server or endpoint.
-
-Use a Gateway API controller that supports HTTPRoute header regular
-expressions, such as Contour. Add a ReferenceGrant if its certificate Secret
-is in another namespace. The
-[network policies](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#service-policies)
-must permit access from the Gateway and access to object storage and IAM.
-
-The S3 endpoint shares the data browser's hostname. With S3 disabled, requests
-use the browser service.
+HTTP access requires packageR and a permanent
+[data browser address](installation.md#service-addresses) through Ingress or
+Gateway routing. HTTP shares do not require `httpRoute.enableS3`. For S3 clients,
+also [enable the S3 endpoint](#enable-the-endpoint).
 
 ### Virtual exports
 
@@ -69,27 +60,76 @@ spec:
 ```
 
 Merge the export into the existing Datalab manifest and apply it through the
-host API. Check `status.s3.profiles` and wait for the export to report `ready: true`
-before connecting a client.
+host API.
 
 The client reads `s3://vienna/scene.tif`. The gateway retrieves
 `s3://s-joe-bucket/s2-l2a/2026/vienna/scene.tif` with the workspace's storage
 credentials. The physical prefix does not appear in the client's object key.
-
-`status.s3` publishes the endpoint and each export's role, scope, signing
-identifier, virtual bucket, and readiness. It contains no access tokens.
-For this export, the role is `s3_vienna` and the optional scope is
-`s-joe:s3_vienna`.
 
 Declare at most 20 exports. Names use 3–40 lowercase letters, digits, or
 hyphens, start with a letter, and end with a letter or digit. Every export
 needs a source, including an export named `all`. An empty prefix selects
 the whole source bucket. A non-empty prefix must end in `/`; leading slashes,
 empty path segments, and `.` or `..` segments are rejected.
+Names reserved for application routes are rejected: `api`, `oauth2`, `static`,
+`health`, `metrics`, `ping`, `ready`, `login`, `share`, `shares`, `files`, and
+`settings`. Different names can select the same bucket and prefix.
 
 An export source cannot change in place. Use a new export name for another
 bucket or prefix. Do not reuse deleted names while old tokens or cached
 views can remain.
+
+### Public and protected shares
+
+Exports are private by default. Set `public: true` on an export to permit
+anonymous HTTP reads and unsigned S3 reads. Public exports need no Keycloak
+role or signing identifier. For an anonymous share, merge this entry into
+the existing Datalab manifest and apply it through the host API:
+
+```yaml
+spec:
+  s3:
+    exports:
+      public:
+        public: true
+        source:
+          bucket: s-joe
+          prefix: public/
+```
+
+This example shares every object under `s3://s-joe/public/`. A catalog does
+not restrict which files can be read. Keep private files outside all public
+export sources. Different export names can select the same source; each name
+has its own visibility and, when private, its own role.
+
+### Check export status
+
+Check `status.exports` on the Datalab:
+
+```bash
+kubectl get datalab s-joe -n workspace -o jsonpath='{.status.exports}'
+```
+
+Select the entry by `name` and wait for `http.ready: true` for HTTP access
+or `s3.ready: true` for S3 access. The export reports `ready: true` when HTTP
+and, if enabled, S3 are ready.
+
+| Field | Use |
+| --- | --- |
+| `http.shareUrl` | File browser for this export. |
+| `http.catalogUrl` | STAC Collection endpoint for this export. |
+| `http.ready` | Current HTTP configuration, routing, workload, and required identity resources are ready. |
+| `s3.endpointUrl`, `s3.bucket`, `s3.region` | S3 endpoint, virtual bucket, and optional region. |
+| `s3.signingId` | Public signing value for private S3 exports; use it as both the access key ID and secret access key. |
+| `s3.ready` | Current S3 configuration, routing, workload, and required identity resources are ready. |
+| `ready` | HTTP is ready and, when enabled, S3 is also ready. |
+
+HTTP fields are absent when packageR or permanent routing is disabled.
+Status contains no access tokens or auth policy. For the private `vienna`
+export, the role is `s3_vienna` and the optional scope is `s-joe:s3_vienna`.
+Readiness does not check the source data, catalog contents, or the recipient's
+permissions. For STAC access, place a valid `catalog.parquet` at the source
+root. See packageR's [catalog format](https://github.com/versioneer-tech/package-r/blob/main/docs/how-to-guides/share-and-preview-data.md#publish-a-stac-compatible-parquet-catalog).
 
 ### Grant John access
 
@@ -104,9 +144,105 @@ or a service that performs [user-token exchange](authentication.md#user-token-ex
 These components run separately from Provider Datalab. Give John the application's
 address and instructions for obtaining his access token.
 
+## Read an export over HTTP
+
+### Read a public share
+
+Send the recipient the published `http.shareUrl`. For the example above,
+`https://s-joe.lab.acme.com/share/public/` lists the shared files without sign-in.
+Check it in a browser where you are not signed in. Download a known file and
+confirm that it matches the uploaded source. With a catalog at the source root,
+read the STAC Collection:
+
+```bash
+curl --fail https://s-joe.lab.acme.com/api/public/catalog/public
+```
+
+Replace the example hostname with the published address. Follow the Collection's
+`item` links to read STAC Items and their asset links to download files.
+When external S3 is enabled, assets also have S3 alternate locations; use
+[unsigned S3 requests](#read-a-public-export) for public exports.
+
+### Read a protected share
+
+For Joe's private `vienna` export, [grant John access](#grant-john-access)
+and obtain his token through the configured login application or exchange
+service. The token must contain audience `s-joe` and role `s3_vienna` under
+`resource_access.s-joe.roles`. Workspace membership alone does not grant access.
+
+Open the share URL to sign in through the identity service. An existing login
+is reused. The browser session still requires the export role. Export sessions
+expire after five minutes. Open the share URL again to renew the session.
+
+For API requests, send `Authorization: Bearer <access_token>` on each catalog
+and asset request. Without a token or valid export session, API requests return
+401; only the share page starts browser login.
+Use Bash, Python 3, and curl to read the private Collection:
+
+```bash
+EXPORT_TOKEN="$(python3 -c 'import getpass; print(getpass.getpass("Access token: "))')"
+curl --fail --header "Authorization: Bearer ${EXPORT_TOKEN}" \
+  https://s-joe.lab.acme.com/api/public/catalog/vienna
+unset EXPORT_TOKEN
+```
+
+The HTTP asset endpoint redirects to a temporary object-storage URL after
+authorization. The recipient must be able to reach that endpoint. Send the
+bearer token only to the Datalab endpoint; the storage URL supplies its own
+authorization. Protecting or removing a share affects new requests after
+reconciliation. Previously issued storage URLs can remain usable for up to
+seven days, subject to backend credential expiry. See the
+[security policy](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#service-policies)
+for enforcement delays and token expiry limits.
+
+### Use STAC access metadata
+
+Private STAC documents describe bearer authorization and OIDC token sources in
+`auth:schemes`. `datalab-identity` gives the Datalab client ID, discovery URL,
+and scope `openid s-joe:s3_vienna` for this example. When the platform sets
+[`iam.exportLoginClientId`](../reference-guides/environmentconfig.md#identity-and-endpoints),
+`platform-identity` describes the existing separate login client with scope
+`openid s3_exports`. Clients must support the configured login flow.
+
+When S3 is enabled, metadata also describes the export's S3 endpoint and
+alternate asset locations. A private export uses the public signing values
+and the caller's access token as the S3 session token. Follow
+[S3 client access](#read-an-export) for client settings.
+These descriptions contain no client secrets or access tokens and do not
+grant permissions or configure a login client.
+
+## Read an export with an S3 client
+
+### Enable the endpoint
+
+Set `httpRoute.enableS3: true` in the selected
+[EnvironmentConfig](../reference-guides/environmentconfig.md#identity-and-endpoints), with Gateway
+browser exposure configured under [Service addresses](installation.md#service-addresses).
+The Datalab must declare at least one [export](#virtual-exports). With omitted
+or empty exports, the provider creates no S3 server or endpoint. HTTP shares
+remain available when external S3 is disabled.
+
+Use a Gateway API controller that supports HTTPRoute header regular
+expressions, such as Contour. Add a ReferenceGrant if its certificate Secret
+is in another namespace. The
+[network policies](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#service-policies)
+must permit access from the Gateway and access to object storage and IAM.
+
+The S3 endpoint shares the data browser's hostname. With S3 disabled, requests
+use the browser service.
+
+### Read a public export
+
+Use the export's `s3.endpointUrl` and `s3.bucket` for unsigned requests:
+
+```bash
+aws --endpoint-url https://s-joe.lab.acme.com --region eu-central-1 \
+  --no-sign-request s3 ls s3://public/
+```
+
 <a id="read-an-export"></a>
 
-## Read a shared export as John
+### Read a shared export as John
 
 Use the login application or exchange service configured under
 [Grant John access](#grant-john-access) to obtain John's token.
@@ -154,7 +290,7 @@ export AWS_PROFILE=s-joe
 aws configure set s3.addressing_style path --profile s-joe
 ```
 
-### Read as John
+#### Read as John
 
 Use the login application configured for the
 [shared export scope](authentication.md#s3-exports-through-another-login-client).
