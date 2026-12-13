@@ -119,7 +119,7 @@ jobs:
 
       - name: Install test CLIs
         run: |
-          uv run --locked python scripts/install-tools.py crossplane dyff kind kubectl helm crane trivy govulncheck
+          uv run --locked python scripts/install-tools.py crossplane dyff crdoc kind kubectl helm crane trivy govulncheck
           echo "$PWD/build/tools" >> "$GITHUB_PATH"
 
       - name: Run Composition unit tests
