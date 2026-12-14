@@ -8,7 +8,7 @@ Client credentials represent the Datalab service account. Token exchange
 keeps the user's identity and selects from that user's assigned roles.
 
 Configure the
-[identity prerequisites](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#identity-prerequisites).
+[identity prerequisites](installation.md#identity-prerequisites).
 
 Choose the flow for your task:
 
@@ -64,7 +64,7 @@ The `aud` claim identifies the intended services.
 The provider writes the selected roles under
 `resource_access.<datalab>.roles`. Default identity
 scopes are `basic`, `profile`, and `email`; see the
-[identity requirements](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#identity-prerequisites).
+[identity requirements](installation.md#identity-prerequisites).
 For the mapper design and an example, see
 [Token exchange for downscoping](../architecture/0003-token-exchange-for-downscoping.md).
 
@@ -133,7 +133,7 @@ their Datalab client and adds the matching audiences:
 
 This scope supplies its own role and audience mappers; requesting `roles`
 is unnecessary. Other effective scopes can add roles and audiences. See
-[setup and client requirements](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#shared-s3-export-scope).
+[setup and client requirements](installation.md#shared-s3-export-scope).
 
 ### CLI device login
 

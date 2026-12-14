@@ -26,6 +26,7 @@ nav:
   - Reference guides:
     - API: reference-guides/api.md
     - EnvironmentConfig: reference-guides/environmentconfig.md
+    - Health checks: reference-guides/health-checks.md
     - Authentication and tokens: how-to-guides/authentication.md
     - Managed-store recovery: how-to-guides/store-recovery.md
     - Architecture:

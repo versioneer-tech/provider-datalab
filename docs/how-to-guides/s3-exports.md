@@ -227,7 +227,7 @@ remain available when external S3 is disabled.
 Use a Gateway API controller that supports HTTPRoute header regular
 expressions, such as Contour. Add a ReferenceGrant if its certificate Secret
 is in another namespace. The
-[network policies](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#service-policies)
+[network policies](../reference-guides/environmentconfig.md#service-policies)
 must permit access from the Gateway and access to object storage and IAM.
 
 The S3 endpoint shares the data browser's hostname. With S3 disabled, requests

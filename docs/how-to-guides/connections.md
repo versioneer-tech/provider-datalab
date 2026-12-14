@@ -87,7 +87,7 @@ spec:
 Merge this block into the existing Datalab manifest and apply it through the
 host API. It keeps the `dev` and `prod` databases from
 [Managed services](usage_concepts.md#postgresql) and binds their credentials to
-`vc0`, in the `demo` namespace used by its `namespace-demo` profile.
+`vc0`, in namespace `demo`.
 
 The mapping uses the selected connection's `secretRef`. vCluster creates the
 target namespace and copies the whole Secret with its original data keys.

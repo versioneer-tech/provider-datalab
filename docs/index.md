@@ -45,4 +45,4 @@ and authentication. Continue with
 Platform operators should also read the
 [security boundaries](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#deployment-boundary).
 For source changes, use the repository's
-[development instructions](https://github.com/versioneer-tech/provider-datalab#development).
+[development instructions](https://github.com/versioneer-tech/provider-datalab/blob/main/CONTRIBUTING.md#development).

@@ -213,5 +213,118 @@ See [connection bindings](../how-to-guides/connections.md#bind-a-connection).
 
 ## Network access
 
-See [Network access in SECURITY.md](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#network-access)
-for host network ranges, cross-namespace rules, and policy checks.
+Set `network.podCIDRs` and `network.serviceCIDR` to the host cluster's network
+ranges. They are excluded from broad external egress so that it does not also
+allow access to other Datalab namespaces. Use the cluster configuration for
+the Service CIDR. A DNS Service IP alone does not identify the full range.
+Pod CIDRs can be listed with:
+
+```bash
+kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"  "}{.spec.podCIDR}{"  "}{.spec.podCIDRs}{"\n"}{end}'
+```
+
+Use `0.0.0.0/0` and `::/0` for all external IPv4 and IPv6 destinations,
+or list narrower ranges in `network.externalEgressCIDRs`.
+
+For a backend Pod in another namespace, add an `internalEgress` entry:
+
+```yaml
+network:
+  internalEgress:
+  - namespace: minio
+    podSelector:
+      matchLabels:
+        v1.min.io/tenant: default
+    ports:
+    - protocol: TCP
+      port: 443
+    - protocol: TCP
+      port: 9000
+```
+
+Use `network.internalIngress` for inbound traffic. It uses the same fields as
+`internalEgress`, with `namespace` and `podSelector` selecting the source:
+
+```yaml
+network:
+  internalIngress:
+  - namespace: operations
+    podSelector:
+      matchLabels:
+        app.kubernetes.io/name: prometheus
+    targetPodSelector:
+      matchLabels:
+        app.kubernetes.io/name: package-r
+    ports:
+    - protocol: TCP
+      port: 8888
+```
+
+These rules apply to existing runtime namespaces too. See
+[Network policies](#network-policies) for how policies combine,
+data browser access, and policy exclusions.
+
+## Network policies
+
+Generated policies apply to the Datalab-named host service namespace. Services,
+virtual control planes, and synced Pods share this team boundary. The CNI must
+enforce NetworkPolicy. Virtual NetworkPolicies are not synced to the host;
+configure team access through EnvironmentConfig.
+
+Policies are additive. A deny policy does not override another policy's allow
+rule. Check all policies selecting a Pod. Generated same-namespace rules do
+not isolate workloads within one team.
+
+PostgreSQL permits the controller in `database.operatorNamespace`, with label
+`app.kubernetes.io/name: cloudnative-pg`, on TCP 5432 and 8000. Database Pods
+can reach DNS and API ports 443 and 6443. API-port rules have no destination
+selector because endpoints can use host networking; restrict addresses through
+platform controls when needed.
+
+### Generated namespace policies
+
+| Policy | Created when | Allows |
+| --- | --- | --- |
+| `deny-ingress` | By default | No ingress by itself; service and explicit internal rules can allow traffic. |
+| `allow-namespace-ingress` | By default | Traffic from Pods in the same host service namespace. |
+| `deny-egress` | By default | No egress by itself; other policies can allow traffic. |
+| `allow-namespace-egress` | By default | Traffic to Pods in the same service namespace. |
+| `allow-dns-egress` | External egress, data browser, registry, or vCluster is enabled | DNS to `kube-system` on TCP and UDP port 53. |
+| `allow-external-egress` | External egress is enabled | The configured external CIDRs, minus excluded ranges. |
+| `allow-internal-egress` | Internal targets are configured | The selected backend Pods and ports in other namespaces. |
+| `allow-internal-ingress` | Internal sources are configured | The selected source Pods and ports from other namespaces. Target selectors can limit the receiving Pods. |
+
+The DNS rule lets the data browser and registry resolve storage hosts and lets
+workloads resolve their vCluster Service. Same-namespace rules permit access
+to the Datalab's virtual API.
+
+### External and internal ranges
+
+Exclude host Pod and Service CIDRs from external egress to protect other teams.
+Use explicit internal rules for backends in other namespaces; see
+[Network access](#network-access) and the [network settings](#network-rules).
+With external egress disabled, same-namespace traffic, required service DNS,
+and the Datalab's virtual API remain allowed. Standard NetworkPolicy cannot
+express ordered deny rules or DNS-name rules.
+
+### Service policies
+
+| Service | Allowed ingress and dependency access |
+| --- | --- |
+| Data browser | Internal packageR on TCP 8888; permanent access on TCP 4180, or TCP 8083 with declared export shares. |
+| S3 | Gateway on TCP 8080. Browser and S3 proxies reach IAM on TCP 8080 in `iam.namespace`. |
+| Registry | TCP 5000; the health listener stays private. |
+| Virtual API | Gateway on TCP 8443, plus required control-plane and DNS traffic. |
+| Named-volume backups | DNS and API TCP 443/6443; no source PVC mount. |
+
+Object-storage traffic follows the Datalab's egress rules. Set `iam.namespace`
+to the Keycloak Pod namespace.
+
+### Replace or exclude policies
+
+Use `EnvironmentConfig.data.network.excludePolicies` only when another policy
+system provides the required controls. Excluding `allow-dns-egress` also
+suppresses the data browser's DNS policy.
+
+Use RBAC and admission rules to limit who can change NetworkPolicies or
+select privileged and admin settings.

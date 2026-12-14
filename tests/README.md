@@ -1,13 +1,13 @@
 # Tests
 
-Use the [development setup and check commands](../README.md#development).
+Use the [development setup and check commands](../CONTRIBUTING.md#development).
 The unit suite checks helpers and rendered resources with disposable function
 containers and Keycloak. The [integration guide](integration/README.md) covers
 deployed service checks and target requirements.
 
 ## Select checks
 
-Follow [check selection](../README.md#checks) for local and CI requirements.
+Follow [check selection](../CONTRIBUTING.md#checks) for local and CI requirements.
 
 ## Unit suite
 

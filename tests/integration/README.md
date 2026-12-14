@@ -1,6 +1,6 @@
 # Integration tests
 
-Run the [unit suite](../../README.md#checks) first. Then use the dedicated
+Run the [unit suite](../../CONTRIBUTING.md#checks) first. Then use the dedicated
 `provider-datalab-it` Kind cluster or an existing test cluster. Every Kubernetes
 and Helm call uses an explicit kubeconfig and context.
 

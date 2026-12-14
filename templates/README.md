@@ -45,7 +45,7 @@ numbers, booleans, lists, or mappings. The renderer does not evaluate
 expressions or replace text inside strings. Compute those values in Python.
 
 The build embeds the steps and templates in `composition.yaml`. Follow the
-[build and check commands](../README.md#development) after a source change.
+[build and check commands](../CONTRIBUTING.md#development) after a source change.
 Unit tests, CI, and pre-commit reject a stale build. Local renders without
 `spec.crossplane.compositionRef` select the EnvironmentConfig using the
 generated Composition's name.
@@ -57,7 +57,7 @@ separately. Volume bindings need the supplied admission policy permissions
 before the Composition reconciles them.
 
 A test TTL override requires a separate output file; see
-[Build](../README.md#build):
+[Build](../CONTRIBUTING.md#build):
 
 ```bash
 uv run --locked python scripts/build-composition.py --response-ttl 1m --output /tmp/datalab-it-composition.yaml

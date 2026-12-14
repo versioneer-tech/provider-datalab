@@ -15,7 +15,7 @@ Response times depend on maintainer availability.
 
 ## Build and release checks
 
-CI uses the [local check commands](README.md#checks). Full Tests runs include
+CI uses the [local check commands](CONTRIBUTING.md#checks). Full Tests runs include
 file and secret checks, strict documentation, units, all eight integration
 profiles and candidate scans. Draft PRs defer
 cluster tests. Documentation-only changes run file and documentation checks;
@@ -51,72 +51,17 @@ production scan scope.
 
 Actions and hooks use full SHAs, images use digests, and downloaded tools use
 fixed checksums. Python uses the root uv lock and hashed exports. Follow
-[dependency maintenance](README.md#maintain-dependencies), review install behavior,
+[dependency maintenance](CONTRIBUTING.md#maintain-dependencies), review install behavior,
 and repeat the relevant checks. Do not apply audit fixes automatically.
 
 ### Local candidate checks
 
-After [development setup](README.md#setup), install the scan tools and use a
-new directory for each candidate. These commands preserve earlier reports and
-use an empty registry configuration for public images:
-
-```bash
-uv run --locked python scripts/install-tools.py crane trivy
-mkdir -p build
-run_dir="$(mktemp -d "$PWD/build/candidate-check.XXXXXX")"
-export DOCKER_CONFIG="$run_dir/registry"
-mkdir -p "$DOCKER_CONFIG"
-uv run --locked python scripts/security.py prepare --version 0.0.0-rc.1 \
-  --commit "$(git rev-parse HEAD)" --candidate "$run_dir/candidate" --allow-dirty
-uv run --locked python scripts/security.py scan --candidate "$run_dir/candidate" \
-  --reports "$run_dir/reports" --allow-dirty
-uv run --locked python scripts/security.py verify --candidate "$run_dir/candidate" \
-  --reports "$run_dir/reports" --allow-dirty
-```
-
-Read `summary.md` for findings and errors. `--allow-dirty` is for local checks;
-these candidates cannot be published.
+Use the [candidate check procedure](CONTRIBUTING.md#local-candidate-checks)
+to build, scan, and verify a local package.
 
 ### Candidate and publication
 
-1. Prepare release notes with behavior changes and security fixes. Merge the
-   changes with signed commits and wait for their selected checks to pass.
-2. From a clean checkout, create and push a tag for that commit with Git.
-   Tags have no `v` prefix: `git -c tag.gpgSign=false tag <version> <commit>`.
-3. Check publication, release assets, and versioned documentation. Assess any
-   failed scan before retrying.
-
-The [release workflow](.github/workflows/tag.yaml) checks default-branch
-protection. It reuses full Tests for the exact commit from a default-branch
-push, a manual run on that branch, or an earlier release attempt. It waits up
-to 90 minutes for active Tests. If no run exists, or only documentation checks
-ran, it calls the shared full Tests workflow at the tagged commit. A successful
-PR run alone does not qualify. Failures, cancellations, unexpected skips, API
-errors, and timeouts block publication without an automatic retry.
-
-After qualification, the workflow rechecks branch protection, builds and scans
-the versioned candidate, retrieves the candidate and reports by artifact ID,
-and verifies their contents and current exception policy. It publishes the
-checked package without rebuilding it and verifies its registry digest.
-Release assets include source, inventories, CycloneDX SBOMs, scan results,
-and checksums. Documentation follows artifacts. Alpha, beta, and RC releases
-are prereleases; only stable releases advance `latest`.
-
-Published documentation uses the release tag for its downloads, package, and
-repository file links. Local previews link to `main`. The navigation's current
-security-policy link remains current reporting guidance.
-
-The final `required_publication` job rejects incomplete publication, including
-unexpected skips. Only valid CI reuse permits skipped full Tests. Candidate
-success includes its required scan.
-
-Publication is serialized. Version comparisons prevent older stable releases
-from moving release or documentation aliases backward. Partial publication
-recovery is not fully automated. Before retrying, inspect the saved candidate
-and published assets; an existing GitHub release can stop the retry.
-
-For GPG signing, configure `user.signingkey` and `commit.gpgsign` on the computer
-that holds your key. See [commit signing](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
+Follow the [release procedure](CONTRIBUTING.md#candidate-and-publication).
 CI does not verify commit or tag signatures.
 
 ### Scan policy
@@ -211,54 +156,15 @@ and data volumes.
 
 ## Identity prerequisites
 
-Use Keycloak 26.8.1 or later with Standard Token Exchange V2 and client policies
-enabled. Default identity scopes must contain no role grants or role mappers.
-Enable the `grant-type`, `client-scopes`, and `reject-request` client-policy
-providers and the built-in Role Name and Realm Roles protocol mappers.
-
-The realm must permit the `offline_access` scope and role for CLI device login.
-See [Authentication](docs/how-to-guides/authentication.md) for generated roles,
-scopes, and login flows.
+Default identity scopes must contain no role grants or role mappers. Follow
+[realm setup](docs/how-to-guides/installation.md#identity-prerequisites)
+for required Keycloak features, scopes, and mappers.
 
 ### Shared S3 export scope
 
-Create one platform-owned `s3_exports` scope per realm. Adapt the realm,
-namespace, and provider reference in [the bootstrap manifest](examples/s3-export-scope.yaml).
-Apply it after the Keycloak provider configuration:
-
-```bash
-kubectl apply -f examples/s3-export-scope.yaml
-```
-
-Set its resource name in the EnvironmentConfig:
-
-```yaml
-data:
-  iam:
-    realm: acme
-    s3ExportsScopeRef:
-      name: acme-s3-exports
-      namespace: workspace
-```
-
-Each Datalab manages its export bindings and claim mapper. The platform owns
-the shared scope and audience mapper, outside Datalab compositions. Omit
-`s3ExportsScopeRef` to disable these bindings. Its namespace defaults to the
-Datalab's claim namespace.
-
-To publish this login client's identity in export STAC metadata, set
-`iam.exportLoginClientId` to its registered client ID. This setting does not
-create or configure the client. The client must use the shared scope above.
-
-On a separate login client such as `eoapi`, set `fullScopeAllowed=false` and
-link `s3_exports` as an approved default or optional scope. Do not link it to
-a Datalab client or make it a realm-wide default. Keycloak selects the
-requesting client's own held roles, even with Full Scope Allowed off.
-
-Other effective scopes can add roles and audiences. For export-only Datalab
-entries, those scopes and client mappings must select no other Datalab roles.
-Keep export roles free of composite members and keep Datalab Role Name
-selectors off consumer clients. See the [request example](docs/how-to-guides/authentication.md#s3-exports-through-another-login-client).
+The shared scope must select only declared private-export roles for its login
+clients. Follow [shared scope setup](docs/how-to-guides/installation.md#shared-s3-export-scope)
+for the platform-owned scope, client settings, and audience requirements.
 
 ## Login clients
 
@@ -353,95 +259,32 @@ Rotate or revoke it at its source.
 
 ## PostgreSQL snapshot access
 
-Install the [snapshot prerequisites](docs/how-to-guides/installation.md#volume-snapshots)
-before enabling backups. CloudNativePG manages native `ScheduledBackup`
-resources. The provider checks the selected snapshot class and its `Delete`
-policy. The default cold snapshot runs daily at 01:00 UTC and stops database
-reads and writes during capture. `database.schedule` uses six-field CNPG cron,
-including seconds; see [CNPG backups](https://cloudnative-pg.io/docs/1.30/backup/).
-
-The Cluster owns each Backup, which owns its VolumeSnapshots. Deleting a
-Backup removes its snapshots. Disabling backups removes the schedule;
-platform retention still applies to completed snapshots. Namespace deletion
-removes these resources. Storage outside that namespace needs a separate
-platform backup policy.
+Cold snapshots stop reads and writes during capture. Snapshot ownership and
+namespace deletion can remove recovery points. See
+[PostgreSQL backups](docs/how-to-guides/usage_concepts.md#postgresql-snapshot-access)
+for ownership and retention limits.
 
 ### PostgreSQL retention with Kyverno
 
-CloudNativePG does not prune volume snapshots. Configure platform retention
-before use. The [retention example](examples/postgres-retention.yaml) uses Kyverno's
-[NamespacedDeletingPolicy](https://kyverno.io/docs/policy-types/deleting-policy/)
-to remove completed cold Backups older than seven days. Kubernetes then removes
-their owned snapshots. It checks once an hour and does not target other stores.
-
-Use a Kyverno installation that serves `policies.kyverno.io/v1`
-`NamespacedDeletingPolicy`. Replace `s-jim`, `postgres-pg0`, and
-`postgres-snapshot-pg0` with the Datalab namespace, native cluster name, and
-schedule name. Replace the RoleBinding subject with the installed cleanup
-controller's ServiceAccount and namespace. This grants additional Backup access
-only in the selected namespace. Provider Datalab does not install Kyverno or
-this policy.
-
-This policy uses age, not a count or the time of the last successful backup.
-Long backup failures can leave no recovery point after seven days. Monitor
-failed backups and disable cleanup during recovery. Test the policy with the
-platform's Kyverno version before enabling deletion.
+The [retention procedure](docs/how-to-guides/usage_concepts.md#postgresql-retention-with-kyverno)
+provides the platform cleanup example and its required permissions.
 
 ## Network policies
 
-Generated policies apply to the Datalab-named host service namespace. Services,
-virtual control planes, and synced Pods share this team boundary. The CNI must
-enforce NetworkPolicy. Virtual NetworkPolicies are not synced to the host;
-configure team access through EnvironmentConfig.
+The CNI must enforce NetworkPolicy at the Datalab service namespace boundary.
+Generated rules permit same-namespace traffic; virtual namespaces do not create
+separate host networks. Policies are additive. Restrict changes through RBAC
+and admission, and exclude generated policies only when another system supplies
+the required controls.
 
-Policies are additive. A deny policy does not override another policy's allow
-rule. Check all policies selecting a Pod. Generated same-namespace rules do
-not isolate workloads within one team.
+<a id="generated-namespace-policies"></a>
+<a id="external-and-internal-ranges"></a>
+<a id="replace-or-exclude-policies"></a>
 
-PostgreSQL permits the controller in `database.operatorNamespace`, with label
-`app.kubernetes.io/name: cloudnative-pg`, on TCP 5432 and 8000. Database Pods
-can reach DNS and API ports 443 and 6443. API-port rules have no destination
-selector because endpoints can use host networking; restrict addresses through
-platform controls when needed.
-
-### Generated namespace policies
-
-| Policy | Created when | Allows |
-| --- | --- | --- |
-| `deny-ingress` | By default | No ingress by itself; service and explicit internal rules can allow traffic. |
-| `allow-namespace-ingress` | By default | Traffic from Pods in the same host service namespace. |
-| `deny-egress` | By default | No egress by itself; other policies can allow traffic. |
-| `allow-namespace-egress` | By default | Traffic to Pods in the same service namespace. |
-| `allow-dns-egress` | External egress, data browser, registry, or vCluster is enabled | DNS to `kube-system` on TCP and UDP port 53. |
-| `allow-external-egress` | External egress is enabled | The configured external CIDRs, minus excluded ranges. |
-| `allow-internal-egress` | Internal targets are configured | The selected backend Pods and ports in other namespaces. |
-| `allow-internal-ingress` | Internal sources are configured | The selected source Pods and ports from other namespaces. Target selectors can limit the receiving Pods. |
-
-The DNS rule lets the data browser and registry resolve storage hosts and lets
-workloads resolve their vCluster Service. Same-namespace rules permit access
-to the Datalab's virtual API.
-
-### External and internal ranges
-
-Exclude host Pod and Service CIDRs from external egress to protect other teams.
-Use explicit internal rules for backends in other namespaces; see
-[Network access](#network-access) and the [network reference](docs/reference-guides/environmentconfig.md#network-rules).
-With external egress disabled, same-namespace traffic, required service DNS,
-and the Datalab's virtual API remain allowed. Standard NetworkPolicy cannot
-express ordered deny rules or DNS-name rules.
+See the [generated policy reference](docs/reference-guides/environmentconfig.md#network-policies)
+for namespace rules, service ports, and exclusions.
 
 ### Service policies
-
-| Service | Allowed ingress and dependency access |
-| --- | --- |
-| Data browser | Internal packageR on TCP 8888; permanent access on TCP 4180, or TCP 8083 with declared export shares. |
-| S3 | Gateway on TCP 8080. Browser and S3 proxies reach IAM on TCP 8080 in `iam.namespace`. |
-| Registry | TCP 5000; the health listener stays private. |
-| Virtual API | Gateway on TCP 8443, plus required control-plane and DNS traffic. |
-| Named-volume backups | DNS and API TCP 443/6443; no source PVC mount. |
-
-Object-storage traffic follows the Datalab's egress rules. Set `iam.namespace`
-to the Keycloak Pod namespace.
 
 Private HTTP bearer requests and S3 exports require a valid JWT with the Datalab
 audience and the selected export's `s3_<export>` role on every request. HTTP
@@ -463,67 +306,10 @@ packageR asset URLs can remain usable for up to seven days after authorization,
 subject to backend credential expiry. Role or visibility changes do not revoke
 URLs already issued. Limit source credentials to the required storage paths.
 
-### Replace or exclude policies
-
-Use `EnvironmentConfig.data.network.excludePolicies` only when another policy
-system provides the required controls. Excluding `allow-dns-egress` also
-suppresses the data browser's DNS policy.
-
-Use RBAC and admission rules to limit who can change NetworkPolicies or
-select privileged and admin settings.
-
 ## Network access
 
-Set `network.podCIDRs` and `network.serviceCIDR` to the host cluster's network
-ranges. They are excluded from broad external egress so that it does not also
-allow access to other Datalab namespaces. Use the cluster configuration for
-the Service CIDR. A DNS Service IP alone does not identify the full range.
-Pod CIDRs can be listed with:
-
-```bash
-kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"  "}{.spec.podCIDR}{"  "}{.spec.podCIDRs}{"\n"}{end}'
-```
-
-Use `0.0.0.0/0` and `::/0` for all external IPv4 and IPv6 destinations,
-or list narrower ranges in `network.externalEgressCIDRs`.
-
-For a backend Pod in another namespace, add an `internalEgress` entry:
-
-```yaml
-network:
-  internalEgress:
-  - namespace: minio
-    podSelector:
-      matchLabels:
-        v1.min.io/tenant: default
-    ports:
-    - protocol: TCP
-      port: 443
-    - protocol: TCP
-      port: 9000
-```
-
-Use `network.internalIngress` for inbound traffic. It uses the same fields as
-`internalEgress`, with `namespace` and `podSelector` selecting the source:
-
-```yaml
-network:
-  internalIngress:
-  - namespace: operations
-    podSelector:
-      matchLabels:
-        app.kubernetes.io/name: prometheus
-    targetPodSelector:
-      matchLabels:
-        app.kubernetes.io/name: package-r
-    ports:
-    - protocol: TCP
-      port: 8888
-```
-
-These rules apply to existing runtime namespaces too. See
-[Network policies](#network-policies) for how policies combine,
-data browser access, and policy exclusions.
+Configure [host ranges and cross-namespace access](docs/reference-guides/environmentconfig.md#network-access)
+so broad external egress excludes other teams' Pod and Service addresses.
 
 ## Volume backup access
 
@@ -546,40 +332,6 @@ Valkey traffic uses TCP 6379 in the service namespace.
 
 ## Health checks
 
-Kubernetes uses startup probes to allow initialization, readiness probes to
-remove unavailable Pods from Service endpoints, and liveness probes to restart
-an unresponsive process.
-
-| Component | Readiness | Liveness and startup |
-| --- | --- | --- |
-| Data browser (`package-r`) | HTTP `/health` | HTTP `/health` |
-| Browser OAuth proxy | HTTP `/ready` | HTTP `/ping` |
-| HTTP export gateway | `/_ready` forwards to the export verifier | Local `/_live` response |
-| HTTP export verifier | Gateway forwards `/_ready` to loopback port 4181 | Same local verifier readiness check |
-| S3 gateway | `/_ready` checks its OAuth proxy; a deployment with only public exports returns a local response | Local `/_live` response |
-| S3 OAuth proxy | Gateway forwards `/_auth/ready` to loopback port 4180 | Gateway forwards `/_auth/ping` |
-| S3 rclone | Authenticated S3 listing through its local listener | Local unsigned HTTP request must return `403 Forbidden` |
-| Public S3 rclone | Unsigned local S3 listing | Same unsigned listing |
-| Registry | `/debug/health` on private port 5001, including the storage driver | TCP port 5000 for liveness; `/debug/health` for startup |
-| Valkey | Authenticated local `PING` | Authenticated local `PING`; startup allows ten minutes for data replay |
-| Virtual cluster | HTTPS `/readyz` | HTTPS `/healthz` for liveness; `/readyz` for startup |
-| PostgreSQL | CloudNativePG instance manager `/readyz` | CloudNativePG instance manager `/healthz` and `/startupz` |
-| Crossplane core | HTTP `/readyz` on port 8081 | HTTP `/healthz` on port 8081 |
-| Crossplane RBAC manager | HTTP `/metrics` on port 8080 | Same local HTTP listener; this manager has no health endpoint |
-| Kubernetes provider | HTTP `/readyz` on port 8081 | HTTP `/healthz` on port 8081 |
-| Keycloak provider | HTTP `/metrics` on port 8080 | Same local HTTP listener; this provider has no health endpoint |
-| Composition functions | TCP on TLS port 9443 | Same listener; native Kubernetes gRPC probes do not support TLS |
-
-Valkey checks that the mounted ACL matches the configured checksum before startup.
-
-Registry liveness checks the local listener, so an object-storage outage makes
-the Pod unready without causing repeated restarts. Its health port is absent
-from the Service and public routes. Private rclone liveness stops at local
-authentication, before object-storage access. Public rclone probes use an
-unsigned listing through its loopback listener.
-
-CloudNativePG and vCluster supply probes for their managed components. The
-Crossplane Helm post-renderer adds probes to the core and RBAC manager; it needs
-Python with PyYAML. The provider runtime configs set probes for providers and functions. Backup,
-cleanup, and initialization tasks exit when complete; Jobs use deadlines and
-completion status instead of liveness probes.
+See the [health-check reference](docs/reference-guides/health-checks.md) for
+component probes, endpoints, and failure behavior. Keep private health listeners
+outside public Services and routes.

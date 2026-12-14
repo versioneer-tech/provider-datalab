@@ -76,7 +76,7 @@ Install only the prerequisites for the features you offer:
 | PostgreSQL | [CloudNativePG](#postgresql-controller) and provider RBAC. External access also needs a Gateway serving `TLSRoute` in `gateway.networking.k8s.io/v1` and a client with direct TLS and SNI. |
 | Valkey | A StorageClass for its data PVC; no database operator. |
 | Named volumes | An allowed StorageClass in [EnvironmentConfig](../reference-guides/environmentconfig.md#storage-and-managed-stores). Bindings also need the [host mutating admission APIs](vcluster.md#host-requirements). |
-| Volume or store backups | [Snapshot infrastructure](#volume-snapshots) and a matching snapshot class. PostgreSQL also needs a [retention policy](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#postgresql-retention-with-kyverno). |
+| Volume or store backups | [Snapshot infrastructure](#volume-snapshots) and a matching snapshot class. PostgreSQL also needs a [retention policy](usage_concepts.md#postgresql-retention-with-kyverno). |
 | OCI registry | A bucket named after the Datalab and [storage permissions](#6-supply-storage-credentials). |
 | HTTP exports | Data browser routing and [declared export sources](s3-exports.md#configure-an-export). |
 | S3 client access | HTTP export prerequisites and [S3 Gateway routing](s3-exports.md#enable-the-endpoint). |
@@ -207,16 +207,6 @@ Then configure both providers in the claim namespace:
 kubectl apply -n workspace -f dependencies/03-providerConfigs.yaml
 ```
 
-Prepare the managed Keycloak realm before users sign in. The provider creates
-Datalab clients, roles, and scopes; the realm supplies the required identity
-scopes, mappers, and client-policy providers. Complete the
-[identity prerequisites](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#identity-prerequisites),
-then use [Authentication](authentication.md) to choose each login flow.
-The realm must permit the built-in `offline_access` scope and user role for
-[CLI device login](vcluster-access.md#human-access).
-For export tokens through separate login clients, configure the optional
-[shared S3 export scope](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#shared-s3-export-scope).
-
 Use the package pins in the dependency manifests. Wait for the provider and
 function revisions to report healthy before installing the configuration
 package. The provider-kubernetes RBAC includes access to Pods for readiness
@@ -226,6 +216,58 @@ snapshot class read role described under [Volume snapshots](#volume-snapshots).
 Keep the supplied 64 MiB function message limits when you manage functions
 separately. Desired and observed virtual cluster configuration is included in
 pipeline requests.
+
+#### Identity prerequisites
+
+Use Keycloak 26.8.1 or later with Standard Token Exchange V2 and client policies
+enabled. Default identity scopes must contain no role grants or role mappers.
+Enable the `grant-type`, `client-scopes`, and `reject-request` client-policy
+providers and the built-in Role Name and Realm Roles protocol mappers.
+
+The realm must permit the `offline_access` scope and role for CLI device login.
+See [Authentication](authentication.md) for generated roles,
+scopes, and login flows.
+
+#### Shared S3 export scope
+
+For export tokens through a separate login client, create one platform-owned
+`s3_exports` scope per realm. Adapt the realm,
+namespace, and provider reference in [the bootstrap manifest](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/s3-export-scope.yaml).
+Apply it after the Keycloak provider configuration:
+
+```bash
+kubectl apply -f examples/s3-export-scope.yaml
+```
+
+Set its resource name in the EnvironmentConfig:
+
+```yaml
+data:
+  iam:
+    realm: acme
+    s3ExportsScopeRef:
+      name: acme-s3-exports
+      namespace: workspace
+```
+
+Each Datalab manages its export bindings and claim mapper. The platform owns
+the shared scope and audience mapper, outside Datalab compositions. Omit
+`s3ExportsScopeRef` to disable these bindings. Its namespace defaults to the
+Datalab's claim namespace.
+
+To publish this login client's identity in export STAC metadata, set
+`iam.exportLoginClientId` to its registered client ID. This setting does not
+create or configure the client. The client must use the shared scope above.
+
+On a separate login client such as `eoapi`, set `fullScopeAllowed=false` and
+link `s3_exports` as an approved default or optional scope. Do not link it to
+a Datalab client or make it a realm-wide default. Keycloak selects the
+requesting client's own held roles, even with Full Scope Allowed off.
+
+Other effective scopes can add roles and audiences. For export-only Datalab
+entries, those scopes and client mappings must select no other Datalab roles.
+Keep export roles free of composite members and keep Datalab Role Name
+selectors off consumer clients. See the [request example](authentication.md#s3-exports-through-another-login-client).
 
 ### 3. Install the configuration package
 
@@ -305,9 +347,6 @@ Save the resource as `datalab-environment.yaml`, then apply it:
 ```bash
 kubectl apply -f datalab-environment.yaml
 ```
-
-Configure the [identity prerequisites](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#identity-prerequisites)
-before users access the services.
 
 <a id="service-addresses"></a>
 

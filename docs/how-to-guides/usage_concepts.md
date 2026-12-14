@@ -154,6 +154,41 @@ Namespace deletion can remove snapshots and their stored data. As the platform
 operator, monitor failed backups and snapshot readiness through the host API,
 test restores, and arrange an independent recovery copy.
 
+### PostgreSQL snapshot access
+
+Install the [snapshot prerequisites](installation.md#volume-snapshots)
+before enabling backups. CloudNativePG manages native `ScheduledBackup`
+resources. The provider checks the selected snapshot class and its `Delete`
+policy. `database.schedule` uses six-field CNPG cron, including seconds;
+see [CNPG backups](https://cloudnative-pg.io/docs/1.30/backup/).
+
+The Cluster owns each Backup, which owns its VolumeSnapshots. Deleting a
+Backup removes its snapshots. Disabling backups removes the schedule;
+platform retention still applies to completed snapshots. Namespace deletion
+removes these resources. Storage outside that namespace needs a separate
+platform backup policy.
+
+#### PostgreSQL retention with Kyverno
+
+CloudNativePG does not prune volume snapshots. Configure platform retention
+before use. The [retention example](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/postgres-retention.yaml) uses Kyverno's
+[NamespacedDeletingPolicy](https://kyverno.io/docs/policy-types/deleting-policy/)
+to remove completed cold Backups older than seven days. Kubernetes then removes
+their owned snapshots. It checks once an hour and does not target other stores.
+
+Use a Kyverno installation that serves `policies.kyverno.io/v1`
+`NamespacedDeletingPolicy`. Replace `s-jim`, `postgres-pg0`, and
+`postgres-snapshot-pg0` with the Datalab namespace, native cluster name, and
+schedule name. Replace the RoleBinding subject with the installed cleanup
+controller's ServiceAccount and namespace. This grants additional Backup access
+only in the selected namespace. Provider Datalab does not install Kyverno or
+this policy.
+
+This policy uses age, not a count or the time of the last successful backup.
+Long backup failures can leave no recovery point after seven days. Monitor
+failed backups and disable cleanup during recovery. Test the policy with the
+platform's Kyverno version before enabling deletion.
+
 ### Store removal
 
 Removing a store entry removes its managed resources. For Valkey, this also
@@ -267,7 +302,7 @@ separately in `status.oauth2`.
 | Symptom | Check next |
 | --- | --- |
 | `Synced=False` | Read the condition message for missing EnvironmentConfig fields, provider permissions, or APIs. Check provider and function health in [installation checks](installation.md#8-check-the-installation). |
-| `Ready=False` after `Synced=True` | Inspect Pods and events in host namespace `s-joe`. Check scheduling, image pulls, storage, and the affected service's readiness. |
+| `Ready=False` after `Synced=True` | Inspect Pods and events in host namespace `s-joe`. Check scheduling, image pulls, storage, and the affected service's [health checks](../reference-guides/health-checks.md). |
 | A PVC stays Pending | Check its StorageClass and events. `WaitForFirstConsumer` needs a workload mount; a quota or provisioning error needs operator action. |
 | Browser login fails | Check the issuer, callback URL, DNS, TLS, and the selected Ingress or Gateway route. See [service addresses](installation.md#service-addresses). |
 | Virtual API denies a request | Check the selected token role, audience, and Kubernetes RBAC in [virtual cluster access](vcluster-access.md#roles-and-profiles). |
