@@ -26,6 +26,8 @@ Choose the flow for your task:
 Users in `spec.users` must exist in the configured realm. The first user and
 users with `userOverrides.<user>.role: admin` belong to the administrator group.
 All listed users belong to the Datalab users group.
+`userOverrides.<user>.grantedAt` is informational; it does not schedule or
+delay a role assignment.
 
 `ws_access` identifies workspace membership; `ws_admin` identifies workspace
 administration. `ws_api` permits service credential access through the
@@ -33,9 +35,8 @@ administration. `ws_api` permits service credential access through the
 That API is a separate platform component; Provider Datalab does not install it.
 Configure its audience only when integrating it into your platform.
 
-Virtual API and private export access use their own profile roles. `ws_admin` alone does
-not authorize a virtual API. Ordinary Datalab members also hold its configured
-virtual cluster profiles. `ws_api` grants neither virtual API nor private export access.
+Virtual APIs and private exports require their own roles. `ws_admin` or
+`ws_api` alone does not authorize either.
 
 | Managed group or account | Assigned Datalab client roles |
 | --- | --- |
@@ -75,16 +76,12 @@ For the mapper design and an example, see
 | `<datalab>:vclusters_<instance>_<group>` | Exactly `vclusters_<instance>_<group>`, including built-in cluster-admin |
 | `<datalab>:s3_<export>` | Exactly `s3_<export>` for a configured private export, including `all` |
 
-Scopes permit only roles that the subject holds. They are never realm-default
-scopes. Each profile scope uses its permission role as the suffix after
-`<datalab>:`. Bare role names are not generated OAuth scopes.
+Permission scopes are never realm defaults. Use the complete name, including
+`<datalab>:`; bare role names are not OAuth scopes.
 
 Roles in tokens use underscores. Dotted Kubernetes object names identify the
 resources that manage those roles; see the
 [field-by-field naming example](../architecture/0003-token-exchange-for-downscoping.md#use-underscores-in-roles-and-scope-suffixes).
-
-Request the private export's scope for the selected HTTP or S3 view;
-`ws_api` is not needed. See [S3 exports](s3-exports.md).
 
 A direct authorization-code request to `s-joe` can use these parameters:
 
@@ -144,29 +141,16 @@ The provider enables Device Authorization Grant on the existing confidential
 client. The built-in `cluster-admin` kubeconfig helper uses this flow with
 `openid offline_access <datalab>:vclusters_<instance>_cluster-admin`. No localhost callback is needed.
 
-The resulting access token represents the user who signs in. Only that user's
-assigned roles can appear. The helper does not use `grant_type=client_credentials`. That separate grant
-represents the service account, which holds every configured vcluster profile.
-Anyone who holds the client secret can request those service-account roles.
-
 See [human access](vcluster-access.md#human-access) for login commands, credential
-files, and token cache behavior. Additional profiles use a caller-supplied
-access token and do not start login.
+files, client-secret permissions, and token cache behavior.
 
 ### Login lifetime
 
-Keycloak sets these lifetimes; the helper uses the issued expiry values.
-
-| Lifetime | Setting |
-| --- | --- |
-| Time to approve a device code | Realm `oauth2DeviceCodeLifespan` |
-| Access token validity | Inherited realm Access Token Lifespan |
-| CLI offline session validity | Offline Session Idle/Max and Client Offline Session Idle/Max |
-
-The device helper can refresh tokens for up to 30 days, subject to realm
-limits. See [human login lifetime](vcluster-access.md#human-login-lifetime) for cache
-and revocation details. Exchanged tokens have no refresh token. From Keycloak
-26.8.2, their expiry is also capped at the source token's expiry unless the
+Direct login uses the realm's Access Token Lifespan. Device approval uses
+`oauth2DeviceCodeLifespan`; offline sessions govern later CLI refresh.
+See [human login lifetime](vcluster-access.md#human-login-lifetime) for the
+helper's 30-day limit and realm settings. Exchanged tokens have no refresh token.
+From Keycloak 26.8.2, their expiry is also capped at the source token's expiry unless the
 requesting client permits a longer lifetime. See
 [ADR-004](../architecture/0004-token-lifetime-for-delegated-access.md).
 
@@ -180,10 +164,11 @@ token. The result is limited by the caller's roles. Exchange rejects the
 `<datalab>:ws_access` and `<datalab>:ws_admin` scopes, including requests that
 combine either with profile scopes. Direct human login can still use them.
 
-Exchange selects roles from the subject's current assignments. It does not
-require those roles in the input token. A service performing exchange must
-check which profiles the caller may request through that service, then check
-the returned token for the requested roles and absence of unexpected permissions.
+Exchange selects roles from the subject's current assignments, including roles
+absent from the input token. A namespace token can therefore exchange for
+cluster-admin if its subject holds that grant. The exchange service must
+authorize each requested profile and validate the returned claims. Apply the
+[caller checks](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#token-exchange-callers).
 
 Read `token_endpoint` from `<issuerURL>/.well-known/openid-configuration`.
 Post this URL-encoded form to that endpoint, using the client secret supplied
@@ -247,23 +232,14 @@ scope and role omitted. Consumers must reject a result missing a requested
 role. See
 [Keycloak scope permissions](https://www.keycloak.org/docs/latest/server_admin/index.html#client-scopes-permissions).
 
-Reconciliation removes a deleted or renamed profile's optional association,
-role scope mapping, Client Scope, and managed group grants. Instance deletion
-removes its profiles too. Already-issued JWTs can retain their claims until
-expiry. Downloading a kubeconfig profile neither grants permissions nor
-reduces a supplied token's permissions. For delegated access, exchange the
-token first, then give the recipient the profile and returned access token.
-The additional profile helper reads that token from a file and needs no client
-secret. The virtual API still checks the realm issuer, Datalab audience,
-signature, validity, and configured Datalab roles.
-Its username is `sub`; groups are `datalab:<datalab>:<role>`. Virtual
-RoleBinding and ClusterRoleBinding rules apply.
+Reconciliation removes a deleted or renamed profile's scopes and managed grants.
+Instance deletion removes its profiles too. Issued JWTs can retain claims until
+expiry; see [revocation](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#token-revocation).
+For [delegated access](vcluster-access.md#delegated-access), give the recipient
+the selected profile and exchanged access token. The virtual API maps `sub`
+to the username and profile roles to `datalab:<datalab>:<role>` groups for RBAC.
 
 ### Role selection scenarios
-
-Administrators and regular members hold the same profile grants. Their human
-workspace roles differ: administrators also hold `ws_admin`. The service
-account holds profile and API grants, with neither human workspace role.
 
 | Identity and flow | Permission scopes requested | Workspace roles in the result |
 | --- | --- | --- |
@@ -277,16 +253,6 @@ account holds profile and API grants, with neither human workspace role.
 | Administrator, direct human login | `<datalab>:ws_admin` | `ws_admin` |
 | Any identity, token exchange | Either human workspace scope | Request rejected |
 | Identity without the selected profile grant | That profile's scope | No selected profile role; the consumer must reject missing permission |
-
-Keycloak checks current assignments when it selects roles. A cluster-admin-only
-input token can exchange for a namespace profile if its subject holds that
-profile grant. The namespace role need not already appear in the input token.
-The reverse is also possible when cluster-admin is assigned. Exchange does not
-enforce a role or scope subset of its input token. A service that requests
-exchange must still apply its own caller authorization checks.
-Client credentials select from the service account's grants and do not
-preserve a human identity. A kubeconfig or token file does not reduce a token's
-permissions. To delegate fewer roles, request a new token with fewer scopes.
 
 ## Credential Secrets and machine access
 
@@ -304,18 +270,14 @@ Ingress or HTTPRoute. It uses the Datalab service namespace and is removed
 when that proxy is disabled. Token exchange and virtual-cluster access do not
 need this copy. Storage and database Secrets do not contain OAuth credentials.
 
-Anyone with the client secret can request a service-account token. Grant read
-access only to authorized callers. With `grant_type=client_credentials` and no
-permission scopes, the Datalab service account receives no workspace permission
-roles. Request each required profile or API scope explicitly. This flow always
-uses the service account, regardless of which human supplied the client secret.
+Anyone with the client secret can request the service account's assigned
+roles, including virtual cluster administration. Restrict Secret reads to
+authorized callers. Client credentials always represent that account; request
+each required profile or API scope explicitly.
 
 Virtual API profile Secrets contain public settings and no credentials. See
 [virtual API access](vcluster-access.md#api-access) for credential files. Permission to
 download a profile is separate from permission to read service credentials.
-
-Before integrating exchange into a service, apply the
-[caller checks](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#token-exchange-callers).
 
 ## OAuth2 discovery
 

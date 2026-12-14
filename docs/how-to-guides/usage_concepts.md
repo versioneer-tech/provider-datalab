@@ -192,10 +192,10 @@ IAM limits every request. For read-only access with AWS tools, see
 Declare an export named `public` with `public: true` and a source that selects
 the shared bucket and prefix. Follow [S3 exports](s3-exports.md)
 to declare it, find its address, and check anonymous access.
-For `s-joe`, browser path `/s-joe/public/results.csv`
-means bucket `s-joe` and object key `public/results.csv`:
-`s3://s-joe/public/results.csv`. Select bucket `s-joe` and prefix `public/` in
-the export. A folder name alone does not make data public.
+For `s-joe`, browser path `/s-joe-bucket/public/results.csv`
+means bucket `s-joe-bucket` and object key `public/results.csv`:
+`s3://s-joe-bucket/public/results.csv`. Select bucket `s-joe-bucket` and prefix
+`public/` in the export. A folder name alone does not make data public.
 
 Upload files through the data browser when write access is allowed, or use
 your storage tools. The backend bucket can remain private.
@@ -218,7 +218,9 @@ docker push s-joe.lab.acme.com/team/example:latest
 Replace the hostname with your published endpoint and `example:latest` with
 an image that exists locally.
 Docker login and image references use the hostname without `/v2/`.
-Images use the Datalab's S3 bucket and remain in storage when the registry is disabled.
+Images use bucket `s-joe`, whose name must match the Datalab. This is separate
+from the examples' data bucket, `s-joe-bucket`. Images remain when the registry
+is disabled.
 Disable the registry through EnvironmentConfig when it is no longer needed.
 
 ## Examples
@@ -261,3 +263,13 @@ For connection fields and readiness, see the
 [API reference](../reference-guides/api.md#datalabstatusconnectionsindex).
 [OAuth2 discovery](authentication.md#oauth2-discovery) lists the Datalab client
 separately in `status.oauth2`.
+
+| Symptom | Check next |
+| --- | --- |
+| `Synced=False` | Read the condition message for missing EnvironmentConfig fields, provider permissions, or APIs. Check provider and function health in [installation checks](installation.md#7-check-the-installation). |
+| `Ready=False` after `Synced=True` | Inspect Pods and events in host namespace `s-joe`. Check scheduling, image pulls, storage, and the affected service's readiness. |
+| A PVC stays Pending | Check its StorageClass and events. `WaitForFirstConsumer` needs a workload mount; a quota or provisioning error needs operator action. |
+| Browser login fails | Check the issuer, callback URL, DNS, TLS, and the selected Ingress or Gateway route. See [service addresses](installation.md#service-addresses). |
+| Virtual API denies a request | Check the selected token role, audience, and Kubernetes RBAC in [virtual cluster access](vcluster-access.md#roles-and-profiles). |
+| A bound connection Secret is absent | Check source readiness in `status.connections` and target delivery in [Secret bindings](connections.md#bind-a-connection). |
+| An export is ready but a read fails | Check the recipient's export role, source bucket permissions, and catalog path in [S3 exports](s3-exports.md). |

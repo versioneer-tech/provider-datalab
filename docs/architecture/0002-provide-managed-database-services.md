@@ -58,21 +58,14 @@ backup tools or database operator resources.
 
 ### Define the guarantees for each offered service
 
-The operator must define the supported availability, backup retention,
-acceptable data loss, recovery time, and data deletion rules. These guarantees
-depend on the deployed service, storage, and tested recovery procedure.
-Enabling snapshots alone does not establish them.
-
-The service API provides consistent provisioning, persistent storage, and
-connection settings. High availability, recovery after loss of the cluster,
-and backup retention after Datalab deletion need separate operator provisions.
+The single-instance services and CSI snapshots do not provide high availability
+or recovery after loss of the host cluster. Retention after Datalab deletion
+needs an independent backup.
 
 ## Consequences
 
 - Users can request common data services and backups through one resource,
   without a separate database deployment or backup workflow.
-- The platform operator has clear responsibility for operations and the
-  guarantees offered to users.
 - Service data is independent of application state. Its retention still depends
   on Datalab deletion and storage reclaim rules.
 - Users select from supported service settings. Other database products or

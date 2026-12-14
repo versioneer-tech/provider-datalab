@@ -21,8 +21,9 @@ Before creating Joe's Datalab:
 - Create the input storage Secret `datalab/s-joe`, or use an existing matching
   Secret. Follow [Create a workspace](../how-to-guides/create-workspace.md)
   for its fields and namespace.
-- Configure the [virtual cluster platform settings](../how-to-guides/vcluster.md#platform-settings):
-  HTTPS Gateway, identity, allowed StorageClasses, and host mutating admission APIs.
+- Apply the installation guide's [EnvironmentConfig](../how-to-guides/installation.md#4-set-the-shared-environment)
+  and [Gateway](../how-to-guides/installation.md#service-addresses). Check the
+  [host admission APIs and RBAC](../how-to-guides/vcluster.md#host-requirements).
 
 Use host credentials that permit Datalab changes and reads of its connection
 Secrets. The provider creates the connection profile and OAuth client secret
@@ -92,15 +93,14 @@ Pending before a consumer exists. If provisioning fails, use
 
 Follow the [human access steps](../how-to-guides/vcluster-access.md#human-access)
 to download `s-joe-vc0.kubeconfig` and the client secret through the host API.
-Sign in as Joe, approve device login, and check authorization. Then use that guide's
-[scope-changing step](../how-to-guides/vcluster-access.md#4-select-another-assigned-user-role)
-to create `s-joe-vc0-human.kubeconfig` with the `namespace-demo` permission scope.
-
-Continue with that namespace profile:
+Complete steps 1–3 there: sign in as Joe, approve device login, and check
+authorization. This tutorial uses Joe's built-in administrator profile.
+To select a narrower token for later work, use
+[namespace device login](../how-to-guides/vcluster-access.md#4-select-another-assigned-user-role).
 
 ```bash
-kubectl --kubeconfig ./s-joe-vc0-human.kubeconfig -n demo get pvc demo
-kubectl --kubeconfig ./s-joe-vc0-human.kubeconfig -n demo auth can-i create pods
+kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo get pvc demo
+kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo auth can-i create pods
 ```
 
 The authorization check must return `yes`. The PVC is present; its phase can
@@ -112,12 +112,12 @@ Apply the maintained [mount Pod](https://github.com/versioneer-tech/provider-dat
 from your release checkout:
 
 ```bash
-kubectl --kubeconfig ./s-joe-vc0-human.kubeconfig apply -f examples/volume-pod.yaml
-kubectl --kubeconfig ./s-joe-vc0-human.kubeconfig -n demo \
+kubectl --kubeconfig ./s-joe-vc0.kubeconfig apply -f examples/volume-pod.yaml
+kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo \
   wait pod/volume-demo --for=condition=Ready --timeout=5m
-kubectl --kubeconfig ./s-joe-vc0-human.kubeconfig -n demo exec volume-demo -- \
+kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo exec volume-demo -- \
   sh -c 'printf "saved\n" > /data/message'
-kubectl --kubeconfig ./s-joe-vc0-human.kubeconfig -n demo exec volume-demo -- cat /data/message
+kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo exec volume-demo -- cat /data/message
 ```
 
 The output must be `saved`. The Pod mounts virtual PVC `demo`, which refers to
@@ -127,11 +127,11 @@ does not prevent concurrent writes by Pods on that node.
 ## 5. Replace the Pod and read the file
 
 ```bash
-kubectl --kubeconfig ./s-joe-vc0-human.kubeconfig -n demo delete pod volume-demo --wait=true
-kubectl --kubeconfig ./s-joe-vc0-human.kubeconfig apply -f examples/volume-pod.yaml
-kubectl --kubeconfig ./s-joe-vc0-human.kubeconfig -n demo \
+kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo delete pod volume-demo --wait=true
+kubectl --kubeconfig ./s-joe-vc0.kubeconfig apply -f examples/volume-pod.yaml
+kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo \
   wait pod/volume-demo --for=condition=Ready --timeout=5m
-kubectl --kubeconfig ./s-joe-vc0-human.kubeconfig -n demo exec volume-demo -- cat /data/message
+kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo exec volume-demo -- cat /data/message
 ```
 
 The output must still be `saved`, without another write. The replacement Pod
@@ -142,7 +142,7 @@ uses the existing volume.
 Remove the application Pod when finished:
 
 ```bash
-kubectl --kubeconfig ./s-joe-vc0-human.kubeconfig -n demo delete pod volume-demo
+kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo delete pod volume-demo
 ```
 
 This retains the workspace, virtual cluster, and volume. To remove the binding,

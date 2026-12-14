@@ -90,29 +90,11 @@ directly through the virtual API keep their own lifecycle and backup requirement
 
 ## Platform settings
 
-Merge these values into the Datalab's EnvironmentConfig.
-Disable `ingress.enabled` if it is already enabled; public services use one
-exposure method at a time:
-
-```yaml
-data:
-  iam:
-    issuerURL: https://identity.acme.com/realms/acme
-  ingress:
-    domain: lab.acme.com
-  httpRoute:
-    enabled: true
-    parentName: default
-    parentNamespace: contour
-    sectionName: workspaces-https
-    httpSectionName: workspaces-http
-  vcluster:
-    storage: 5Gi
-  volumes:
-    storageClasses:
-      allowed: [sbs-default]
-      default: sbs-default
-```
+Use the installation guide's complete
+[EnvironmentConfig](installation.md#4-set-the-shared-environment) and
+[Gateway example](installation.md#service-addresses). They supply the HTTPS
+issuer, domain, listener names, and StorageClass allowlist used here.
+Public services must use Gateway exposure with `ingress.enabled: false`.
 
 For a private issuer CA, set `vcluster.issuerCA`. An optional HTTPS
 `vcluster.discoveryURL` can provide separate discovery routing with the same

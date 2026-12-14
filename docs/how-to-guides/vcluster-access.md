@@ -2,8 +2,7 @@
 
 You need a connection profile and a supported authentication method. The
 profile supplies the API endpoint, CA settings, and credential helper. Your
-token supplies the identity and roles used for authorization. Choose one
-method below and follow its steps. Start with a ready
+token supplies the identity and roles used for authorization. Start with a ready
 [virtual cluster](vcluster.md); this guide downloads its generated connection
 files and uses them to connect.
 
@@ -33,30 +32,17 @@ The API validates issuer, Datalab audience, signature, expiry, and configured
 roles under `resource_access.<datalab>.roles`. Kubernetes RBAC controls which
 operations those roles permit.
 
-| Caller | Virtual API access |
-| --- | --- |
-| A user in `spec.users` | Every configured profile and each instance's built-in cluster-admin profile |
-| A Datalab administrator | Every configured profile and each instance's built-in cluster-admin profile |
-| The Datalab service account | Every configured profile and each instance's built-in cluster-admin profile; request its scope |
-| An identity with an assigned `vclusters_<instance>_<group>` role | The group's configured namespace and Kubernetes role |
-
-`groups` defines additional profiles with `view`, `edit`, or `admin` access.
-The provider grants their client roles to both Datalab groups and the service account. Optional
-OAuth scopes select which assigned roles appear in Datalab client tokens.
-Roles are specific to an instance. See [token exchange](authentication.md#user-token-exchange)
-for a token limited to one selected profile.
-
-A separately named profile can use `namespace: "*"` and `role: cluster-admin`.
-It grants cluster-wide access to all Datalab members. The reserved built-in
-`cluster-admin` profile is also granted to both groups and the service account.
+All Datalab members and its service account receive every configured profile,
+including each instance's built-in `cluster-admin`. Additional profiles select
+a namespace and `view`, `edit`, or `admin` role, or explicitly grant cluster
+administration. See [groups and roles](authentication.md#groups-and-roles) for
+the assignments and [token scopes](authentication.md#oauth-scopes-and-direct-login)
+for permission selection.
 
 A downloaded profile selects the endpoint and default namespace. It neither
 grants access nor reduces permissions already present in the caller's token.
-The `cluster-admin` profile cannot elevate a namespace caller, and a namespace
-profile cannot restrict a caller who already has the admin role.
-
-The API requires an instance role. Assigning `ws_admin` alone does not grant
-virtual API access.
+Select a narrower token through device login step 4 or token exchange before
+delegating access.
 
 ## Download a profile
 
@@ -102,8 +88,6 @@ own login or delegated token; he needs no host credentials.
 | --- | --- | --- |
 | Human device login | `s-joe-vc0.kubeconfig` | Datalab OAuth client secret; browser login identifies the user |
 | Delegated access | `s-joe-vc0-namespace-demo.kubeconfig` | An exchanged user access token for the selected profile |
-
-The download commands require a ready profile and resolve its Secret from status.
 
 ## Human access
 
@@ -183,10 +167,8 @@ The browser can run on another device. After approval, kubectl continues.
 The authorization check returns `yes` for a user whose token contains the
 built-in administrator role and whose binding is ready.
 
-The downloaded administrator profile explicitly requests
-`openid offline_access s-joe:vclusters_vc0_cluster-admin`. Its token contains
-only that profile role. It does not select human workspace roles, `ws_api`,
-other instances, or namespace profiles.
+The profile requests `openid offline_access s-joe:vclusters_vc0_cluster-admin`,
+so its token selects only that permission role.
 
 ### 4. Select another assigned user role
 
@@ -226,14 +208,9 @@ The user or platform service follows the
 access token as `subject_token`. Select scope `s-joe:vclusters_vc0_namespace-demo`
 and audience `s-joe` for this example.
 
-The OAuth scope is `s-joe:vclusters_vc0_namespace-demo`; the corresponding
-Keycloak client role is `vclusters_vc0_namespace-demo`. Exchange can select
-only a role the user holds. Before passing on the result, the issuing service
-must check that `resource_access.s-joe.roles` contains that role and omits
-administrator and unrelated profile roles. `ws_api` appears only if its own
-scope was also requested.
-The token keeps the human user's subject. Selecting a kubeconfig alone does
-not restrict a token with wider permissions.
+The issuing service must verify that `resource_access.s-joe.roles` contains
+only `vclusters_vc0_namespace-demo` for this request. The token must retain the
+human user's subject.
 
 Give the recipient the returned JWT access token through a private file.
 Keep the client secret, original user token, and refresh token with the user
@@ -290,10 +267,8 @@ gives its remaining lifetime when issued. The helper uses `exp` for
 `ExecCredential.expirationTimestamp`. When the token expires, obtain a new
 exchange result and replace the token file. The recipient has no refresh token.
 
-For a long-running agent, a trusted user or service must obtain replacements
-and update the file. The agent needs only the selected profile and access
-token. The token-only helper does not read the login or client-secret caches.
-Keep those caches private to the user who performs login.
+For a long-running caller, a trusted user or service must obtain replacements
+and update the file. The token-only helper uses no login or client-secret cache.
 
 Issued tokens can retain access after role removal or logout. See
 [Token revocation](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#token-revocation)
@@ -301,12 +276,8 @@ for the controls and their limits.
 
 ## Machine access
 
-The provider grants every configured vcluster profile, including built-in
-cluster-admin, to the existing Datalab service account. Do not add this account
-to a human group. Request the exact profile scope with client credentials;
-unscoped machine tokens contain no workspace permission roles. Obtain the
-token before using the downloaded profile. Client credentials represent the
-service account and do not preserve a human user's identity.
+Request the selected profile scope with client credentials. This represents
+the Datalab service account. Obtain its token before using the downloaded profile.
 
 Obtain the Datalab client secret from the source in `status.oauth2` through
 the platform's credential tools. The source Secret is
@@ -318,10 +289,8 @@ client_id=s-joe
 scope=s-joe:vclusters_vc0_namespace-demo
 ```
 
-Save the returned access token in a private file and use
-`DATALAB_ACCESS_TOKEN_FILE` as shown above. Additional profiles accept only an
-access token file. The built-in `cluster-admin` helper uses a client secret for
-user device login. Request machine tokens separately as shown above.
+Save the returned access token in a private file. Use it with the selected
+profile through `DATALAB_ACCESS_TOKEN_FILE`, as in delegated access step 3.
 
 ## Login lifetime and local credential storage
 

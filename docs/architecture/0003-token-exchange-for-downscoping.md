@@ -294,4 +294,3 @@ described in [ADR-001](0001-use-the-datalab-crd-as-the-workspace-contract.md#use
   and use them against the virtual API. Namespace access must work, cluster
   access must fail, unassigned roles must stay absent, and exchange with the
   `ws_access` or `ws_admin` scope must fail.
-- Selecting a kubeconfig profile alone does not reduce a token's permissions.

@@ -112,8 +112,11 @@ restart keeps the `emptyDir` test data; replacing its Pod discards it. This setu
 is for the dedicated test cluster.
 
 The runner reapplies the checked charts and image pins before the tests.
-Successful service profiles remove their test resources; failed profiles keep
-them for diagnosis. To keep a successful service profile, set its variable to `1`:
+Successful service profiles attempt to remove their test resources; failed
+profiles keep them for diagnosis. Data browser and registry cleanup timeouts
+currently print a warning without failing the profile. Check that their
+Datalabs and namespaces are gone before rerunning. To keep a successful service
+profile, set its variable to `1`:
 
 | Profile | Variable |
 | --- | --- |
@@ -141,9 +144,10 @@ them for diagnosis. To keep a successful service profile, set its variable to `1
 
 Fixtures use profile-named Secrets and enable the services they test. Deployed
 providers, functions, and service containers must have readiness and liveness
-probes and become ready before their service checks run. Network
-and data browser checks restore shared environment settings; S3 and vCluster set their own
-Gateway and identity settings.
+probes and become ready before their service checks run. Profiles apply or
+patch shared EnvironmentConfigs. Cleanup does not restore all prior values.
+S3 and vCluster also set Gateway and identity settings; use
+a dedicated test cluster without unrelated workspaces.
 
 ## Network and service checks
 

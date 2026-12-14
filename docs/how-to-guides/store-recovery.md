@@ -5,6 +5,7 @@ directing applications to it. Check that the host has the required
 [snapshot infrastructure](installation.md#volume-snapshots).
 This procedure changes store resources directly in the Datalab service namespace;
 it needs host permissions beyond updating the Datalab resource.
+Use Bash, kubectl, and jq with the selected host context.
 
 ## PostgreSQL
 
@@ -112,22 +113,133 @@ kubectl -n s-joe get volumesnapshot your-valkey-snapshot -o yaml
 ```
 
 Check `status.readyToUse`, `status.restoreSize`, and `spec.source.persistentVolumeClaimName`
-to confirm the recovery point belongs to the intended store. Create a new PVC
-in the same namespace, with the source StorageClass and sufficient capacity.
-Set its `spec.dataSource` to that `VolumeSnapshot` in API group
-`snapshot.storage.k8s.io`. Store entries have no `restoreFrom` field; this is
-an operator-managed recovery PVC.
+to confirm the recovery point belongs to the intended store. Read its source
+PVC's StorageClass and the source StatefulSet's image:
 
-Validate `/data/dump.rdb` with `valkey-check-rdb` from the source Valkey image.
-Start an isolated Valkey process, bound to loopback, with that PVC mounted at
-`/data`, `--dir /data`, and `--appendonly no` to load the saved RDB. Valkey normally
-prefers AOF files, which can represent a different recovery boundary. On the
-restored PVC, remove the old `appendonlydir`, then use `CONFIG SET appendonly yes`
-to build a new AOF. In `INFO persistence`, wait for `aof_rewrite_in_progress:0`
-and `aof_last_bgrewrite_status:ok`. Check known keys, then restart with AOF
-enabled and read those keys again. Keep the recovered PVC after the check;
-removing a diagnostic Pod need not remove its data. Never change the source PVC
-during recovery. See
+```bash
+snapshot=your-valkey-snapshot
+source_pvc="$(kubectl -n s-joe get volumesnapshot "$snapshot" \
+  -o jsonpath='{.spec.source.persistentVolumeClaimName}')"
+kubectl -n s-joe get pvc "$source_pvc" \
+  -o jsonpath='{.spec.storageClassName}{"\n"}'
+kubectl -n s-joe get statefulset valkey-cache \
+  -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+```
+
+For store `cache`, save the following as `valkey-recovered.yaml`. Set the
+snapshot name, source image and StorageClass, and a size at least as large as
+`status.restoreSize`. Use new resource names if these already exist.
+Store entries have no `restoreFrom` field; this PVC is managed by the operator.
+
+```yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: valkey-recovered
+  namespace: s-joe
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: __SOURCE_STORAGE_CLASS__
+  resources:
+    requests:
+      storage: "__RESTORE_SIZE__"
+  dataSource:
+    apiGroup: snapshot.storage.k8s.io
+    kind: VolumeSnapshot
+    name: __VALKEY_SNAPSHOT__
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: valkey-recovered
+  namespace: s-joe
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+  - name: valkey
+    image: __SOURCE_VALKEY_IMAGE__
+    command: [sh, -ec, "sleep 3600"]
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: [ALL]
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits: {cpu: '1', memory: 512Mi}
+    volumeMounts:
+    - name: data
+      mountPath: /data
+  volumes:
+  - name: data
+    persistentVolumeClaim:
+      claimName: valkey-recovered
+```
+
+Apply the resources and wait for the recovery Pod:
+
+```bash
+kubectl apply -f valkey-recovered.yaml
+kubectl -n s-joe wait pod/valkey-recovered --for=condition=Ready --timeout=10m
+```
+
+Use a key and expected value known to exist before the snapshot. Replace
+`__KNOWN_KEY__` and `__EXPECTED_VALUE__` below. This check uses only the new
+PVC. It loads the RDB first because old AOF files can contain a different
+recovery point, then builds a new AOF and tests a restart:
+
+```bash
+kubectl -n s-joe exec -i valkey-recovered -- sh -e <<'EOF'
+valkey-check-rdb /data/dump.rdb
+rm -rf /data/appendonlydir
+start_valkey() {
+  valkey-server --bind 127.0.0.1 --dir /data --appendonly "$1" --save '' \
+    --daemonize yes --logfile /tmp/valkey.log --pidfile /tmp/valkey.pid
+  for attempt in $(seq 1 30); do
+    if valkey-cli ping >/dev/null 2>&1; then break; fi
+    sleep 1
+  done
+  test "$(valkey-cli ping)" = PONG
+}
+trap 'valkey-cli shutdown nosave' EXIT
+start_valkey no
+test "$(valkey-cli --raw GET '__KNOWN_KEY__')" = '__EXPECTED_VALUE__'
+valkey-cli SET recovery-check:marker restored
+valkey-cli CONFIG SET appendonly yes
+for attempt in $(seq 1 120); do
+  info="$(valkey-cli INFO persistence | tr -d '\r')"
+  if printf '%s\n' "$info" | grep -qx 'aof_rewrite_in_progress:0' &&
+     printf '%s\n' "$info" | grep -qx 'aof_rewrite_scheduled:0' &&
+     printf '%s\n' "$info" | grep -qx 'aof_last_bgrewrite_status:ok'; then break; fi
+  sleep 1
+done
+printf '%s\n' "$info" | grep -qx 'aof_rewrite_in_progress:0'
+printf '%s\n' "$info" | grep -qx 'aof_rewrite_scheduled:0'
+printf '%s\n' "$info" | grep -qx 'aof_last_bgrewrite_status:ok'
+valkey-cli shutdown
+start_valkey yes
+test "$(valkey-cli --raw GET '__KNOWN_KEY__')" = '__EXPECTED_VALUE__'
+test "$(valkey-cli --raw GET recovery-check:marker)" = restored
+printf 'Recovery and AOF restart passed\n'
+EOF
+```
+
+After the check passes, remove the diagnostic Pod and keep the recovered PVC:
+
+```bash
+kubectl -n s-joe delete pod valkey-recovered
+```
+
+This does not replace `spec.stores.cache` or its published connection. Before
+using the recovered data, configure a service with authentication, connection
+credentials, and backups. Never change the source PVC during recovery. See
 [Valkey persistence](https://valkey.io/topics/persistence/).
 
 ## Named volumes

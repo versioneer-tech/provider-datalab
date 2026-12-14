@@ -127,15 +127,15 @@ to containers without the corresponding resource settings.
 | `iam.s3ExportsScopeRef` | Not set | Shared `s3_exports` scope: resource `name` and optional `namespace`. |
 | `iam.exportLoginClientId` | Not set | Existing separate login client for [export STAC identity metadata](../how-to-guides/s3-exports.md#use-stac-access-metadata). Requires `iam.s3ExportsScopeRef` and a client configured for that scope; does not create the client. |
 | `iam.namespace` | `keycloak` | Namespace selected by IAM egress rules. |
-| `iam.issuerURL` | Not set | Public OIDC issuer for browser and virtual cluster access. |
+| `iam.issuerURL` | Not set | Public OIDC issuer; required for permanent browser exposure and virtual clusters. |
 | `iam.internalURL` | Not set | Token and signing-key URL; required for permanent browser exposure. |
 | `iam.redirectURIs` | `[]` | Additional OAuth redirect URIs. The browser's `/oauth2/callback` URI is always included. Add a localhost callback only when needed. |
 | `iam.webOrigins` | `[]` | Additional browser origins. The Datalab HTTPS origin is always included. |
 | `iam.extraAudiences` | `[]` | Additional audiences for tokens issued by the Datalab client. The Datalab audience is always included. |
 | `ingress.enabled` | `false` | Public browser and registry Ingress. |
-| `ingress.class` | Empty | Ingress class for public services. |
-| `ingress.domain` | `default` | Public host suffix for services. |
-| `ingress.secret` | Empty | TLS Secret; must be set for browser Ingress. |
+| `ingress.class` | Empty | Required when Ingress exposure is enabled. |
+| `ingress.domain` | Not set | Required host suffix for public services and virtual APIs, with either routing method. |
+| `ingress.secret` | Empty | TLS Secret; required when Ingress exposure is enabled. |
 | `ingress.annotations` | `{}` | Annotations on service Ingress objects. |
 | `httpRoute.enabled` | `false` | Public browser and registry Gateway routes. |
 | `httpRoute.enableS3` | `false` | Permit the read-only S3 endpoint; requires `httpRoute.enabled`, the data browser, and explicit `spec.s3.exports`. |

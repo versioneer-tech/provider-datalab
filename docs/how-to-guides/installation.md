@@ -87,6 +87,19 @@ need the `admissionregistration.k8s.io/v1` MutatingAdmissionPolicy APIs. See
 Application owners install their controllers and workloads through the virtual
 API. Use [Volumes](volumes.md) to check persistent volumes after setup.
 
+Install only the prerequisites for the features you offer:
+
+| Feature | Required platform setup |
+| --- | --- |
+| Data browser | Input storage Secret, reachable S3 endpoint, and [Ingress or Gateway routing](#service-addresses) for browser login. |
+| First-workload tutorial | Data browser prerequisites, [Gateway listeners](#service-addresses), HTTPS identity, allowed StorageClasses, and [host admission APIs and RBAC](vcluster.md#host-requirements). No snapshot service is needed. |
+| PostgreSQL | [CloudNativePG](#postgresql-controller) and provider RBAC. |
+| Valkey | A StorageClass for its data PVC; no database operator. |
+| Volume or store backups | [Snapshot infrastructure](#volume-snapshots) and a matching snapshot class. PostgreSQL also needs a [retention policy](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#postgresql-retention-with-kyverno). |
+| OCI registry | A bucket named after the Datalab and [storage permissions](#5-supply-storage-credentials). |
+| HTTP exports | Data browser routing and [declared export sources](s3-exports.md#configure-an-export). |
+| S3 client access | HTTP export prerequisites and [S3 Gateway routing](s3-exports.md#enable-the-endpoint). |
+
 ### Get release files
 
 Download the release's `source.tar.gz` asset for the dependency manifests,
@@ -247,8 +260,10 @@ The last three lookups require matching `datalabs.versioneer.at/name` labels.
 See [lookup rules](../reference-guides/environmentconfig.md#lookup-order).
 
 Use `default` for shared cluster values and `datalab` for settings
-specific to this Composition. This example defines shared identity, storage,
-and optional public routing:
+specific to this Composition. This example supplies identity, storage, network,
+and Gateway settings for the data browser and first-workload tutorial.
+It uses an existing StorageClass named `workspace-storage` and the
+[Gateway below](#service-addresses):
 
 ```yaml
 apiVersion: apiextensions.crossplane.io/v1beta1
@@ -263,9 +278,14 @@ data:
     issuerURL: https://identity.acme.com/realms/acme
     internalURL: http://keycloak.keycloak:8080/realms/acme
   ingress:
-    enabled: true
+    enabled: false
     domain: lab.acme.com
-    secret: wildcard-tls
+  httpRoute:
+    enabled: true
+    parentName: default
+    parentNamespace: contour
+    sectionName: workspaces-https
+    httpSectionName: workspaces-http
   oauth2Proxy:
     upstreamTimeout: 3600s
   storage:
@@ -274,6 +294,10 @@ data:
     region: eu-central-1
     forcePathStyle: "true"
     secretNamespace: datalab
+  volumes:
+    storageClasses:
+      allowed: [workspace-storage]
+      default: workspace-storage
   network:
     externalEgressCIDRs:
     - 0.0.0.0/0
@@ -289,7 +313,9 @@ data:
     excludePolicies: []
 ```
 
-Replace the network ranges, endpoints, and DNS names before applying it.
+Replace the network ranges, endpoints, DNS names, and StorageClass with your
+platform's values. Configure the Gateway and its DNS records before creating
+a workspace.
 Save the resource as `datalab-environment.yaml`, then apply it:
 
 ```bash
@@ -312,14 +338,14 @@ path-style S3 requests.
 For browser downloads, use an object-storage endpoint that recipients can reach.
 The data browser returns signed storage URLs for file downloads.
 
-The registry needs a bucket with the same name as the Datalab and permission
+The examples use `s-joe-bucket` for Joe's data. The optional registry instead
+needs a bucket named `s-joe`, matching the Datalab name, and permission
 to read, write, list, delete, and use multipart uploads. Distribution uses its
 standard object layout without an extra prefix or PVC. Disabling the registry
 retains its S3 objects. The registry is disabled by default. Set
 `registry.enabled: true` only when the platform provides this storage.
 
-S3 exports can select other existing buckets. The source credentials must
-permit reads of each declared source; Joe's base example uses `s-joe-bucket`.
+S3 exports can select any existing bucket that the source credentials can read.
 
 For a manual setup, create the Secret with your credential values:
 
@@ -370,17 +396,7 @@ installation, and [volume persistence](volumes.md).
 
 ## Optional configuration
 
-The following settings extend the shared environment from [step 4](#4-set-the-shared-environment). Configure service routes before giving users access.
-
-| Capability | Additional setup |
-| --- | --- |
-| Public data browser or registry | [Ingress or Gateway routing](#service-addresses) and TLS. |
-| Virtual clusters | [Host APIs, RBAC, HTTPS issuer, allowed StorageClasses, and Gateway](vcluster.md#platform-settings). |
-| Named volume bindings | Host mutating admission APIs, plus volume and virtual cluster setup. |
-| PostgreSQL | [CloudNativePG](#postgresql-controller) and provider RBAC. |
-| CSI backups or recovery | [Snapshot APIs, controller, CSI driver, and snapshot class](#volume-snapshots). |
-| PostgreSQL snapshot retention | A platform retention policy; the [supplied example uses Kyverno](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#postgresql-retention-with-kyverno). Kyverno is optional for other setups. |
-| Read-only S3 exports | Gateway exposure, identity, and [explicit exports](s3-exports.md#configure-an-export). |
+Use the following sections to configure routing, PostgreSQL, or backups.
 
 ### Service addresses
 
@@ -396,29 +412,76 @@ use the data browser route with either exposure method.
 With neither exposure method enabled, use port-forwarding to the `package-r`
 Service. The registry is available only inside the cluster.
 
-For Ingress, supply `ingress.secret` in each Datalab service namespace. Use
-your platform's certificate tools to create it. Gateway routes use the
-Gateway's TLS settings.
+The EnvironmentConfig in step 4 refers to this Gateway. Save it as
+`datalab-gateway.yaml`. Replace `__GATEWAY_CLASS__` with the installed
+controller's GatewayClass. Create TLS Secret `contour/wildcard-tls` with a
+certificate for `*.lab.acme.com`, and point that wildcard DNS name to the
+Gateway address. The `contour` namespace must already exist.
 
-For Gateway API exposure, replace the example's `ingress.enabled: true` with
-`false` and add:
+```yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: default
+  namespace: contour
+spec:
+  gatewayClassName: __GATEWAY_CLASS__
+  listeners:
+  - name: workspaces-http
+    hostname: '*.lab.acme.com'
+    port: 80
+    protocol: HTTP
+    allowedRoutes:
+      namespaces:
+        from: All
+      kinds:
+      - kind: HTTPRoute
+  - name: workspaces-https
+    hostname: '*.lab.acme.com'
+    port: 443
+    protocol: HTTPS
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - name: wildcard-tls
+    allowedRoutes:
+      namespaces:
+        from: All
+      kinds:
+      - kind: HTTPRoute
+```
+
+Apply it and check the controller's status:
+
+```bash
+kubectl apply -f datalab-gateway.yaml
+kubectl -n contour wait gateway/default --for=condition=Programmed --timeout=5m
+kubectl -n contour describe gateway default
+```
+
+Both listeners must accept HTTPRoutes from Datalab service namespaces. This
+example permits routes from all namespaces; use host RBAC to restrict who can
+create routes. For virtual APIs, the controller must also support
+[backend TLS and streaming](vcluster.md#host-requirements).
+For the optional read-only S3 endpoint, see [S3 endpoint setup](s3-exports.md#enable-the-endpoint).
+
+For browser and registry access through Ingress instead, replace the routing
+settings in step 4 with these values. Use your installed IngressClass and
+supply TLS Secret `wildcard-tls` in each Datalab service namespace:
 
 ```yaml
 data:
-  httpRoute:
+  ingress:
     enabled: true
-    parentName: default
-    parentNamespace: contour
-    sectionName: workspaces-https
-    httpSectionName: workspaces-http
-    timeouts:
-      request: 3600s
-      backendRequest: 3600s
+    class: nginx
+    domain: lab.acme.com
+    secret: wildcard-tls
+  httpRoute:
+    enabled: false
 ```
 
-The Gateway needs HTTP and TLS-terminating HTTPS listeners and must accept
-routes from service namespaces. It manages the service certificate.
-For the optional read-only S3 endpoint, see [S3 endpoint setup](s3-exports.md#enable-the-endpoint).
+Virtual APIs and external S3 require Gateway routing; use the Gateway path
+for those features.
 
 #### Large file transfers
 
@@ -462,14 +525,6 @@ without rebuilding a package.
 <a id="network-rules"></a>
 <a id="secret-exports"></a>
 <a id="network-access"></a>
-
-Use the reference for [service defaults](../reference-guides/environmentconfig.md#runtime-and-service-defaults),
-[quotas](../reference-guides/environmentconfig.md#resource-quotas-and-container-defaults),
-[identity and routing](../reference-guides/environmentconfig.md#identity-and-endpoints),
-[storage](../reference-guides/environmentconfig.md#storage-and-managed-stores), and
-[network rules](../reference-guides/environmentconfig.md#network-rules).
-Detailed network access controls remain in
-[SECURITY.md](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#network-access).
 
 ### PostgreSQL controller
 

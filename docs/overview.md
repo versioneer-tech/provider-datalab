@@ -58,8 +58,9 @@ API; those have their own lifecycle and need separate backup arrangements.
 Declared read-only [S3 exports](how-to-guides/s3-exports.md) select a storage
 bucket and prefix. They provide HTTP shares and optional S3 access, with
 addresses in `status.exports`.
-Private exports require an export-role token; public exports permit anonymous
-reads. Workspace membership alone does not grant export access.
+Private exports require the export's role; public exports permit anonymous
+reads. Members receive private-export roles automatically; other recipients
+need a role grant. API tokens must select the export role.
 
 Managed services publish metadata in `status.connections`. Credentials stay in
 the referenced Secrets. A Secret binding copies a selected connection Secret
@@ -77,11 +78,26 @@ instance's built-in cluster administrator profile. Additional namespace profiles
 select narrower tokens or delegated access; they do not divide members into
 separate trust groups.
 
-A profile contains connection settings. The caller's token and Kubernetes RBAC
-determine its permissions. Selecting a namespace profile does not reduce
-permissions already present in a broader token. The
+Use the [access guide](how-to-guides/vcluster-access.md#roles-and-profiles) to
+select a profile and token. The
 [security policy](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#deployment-boundary)
 defines the platform controls and their limits.
+
+## Resource lifecycle
+
+| Action | What remains | What stops or is removed |
+| --- | --- | --- |
+| Replace an application Pod | Its PVCs and stored files. | Files in the Pod's writable layer; `emptyDir` data when the Pod is replaced. |
+| Hibernate a virtual cluster | Control-plane and workload PVCs, named volumes, managed stores, and backup schedules. | The virtual API and synced Pods. Controllers recreate their Pods after resume; standalone Pods need recreation. |
+| Remove a volume binding | The named host PVC and its backups, while declared in `spec.volumes`. | The virtual PV and PVC records, after consumers release them. |
+| Remove a virtual cluster | Other instances, managed stores, and declared named volumes with their backups. | Its control plane and control-plane PVC. Application-created PVC retention depends on the application's configuration and host reclaim policy. |
+| Remove a store | Other stores and named volumes. | That store's managed resources; Valkey also deletes its data PVC. PostgreSQL storage follows CloudNativePG and host reclaim settings. |
+| Remove a named volume | Completed snapshots in the Datalab namespace. | Its host PVC, backup schedule, and backup permissions. Automatic retention stops. |
+| Delete a Datalab | External source buckets are outside the Datalab's ownership. | Its host service namespace and managed resources. PVC and snapshot deletion can remove data; take an independent backup first. |
+
+See [volume deletion and recovery](how-to-guides/volumes.md#remove-storage),
+[store removal](how-to-guides/usage_concepts.md#store-removal), and
+[virtual cluster removal](how-to-guides/vcluster.md#removal) before deleting resources.
 
 Continue with [Create a workspace](how-to-guides/create-workspace.md),
 [Configure virtual clusters](how-to-guides/vcluster.md),

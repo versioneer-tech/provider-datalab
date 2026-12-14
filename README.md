@@ -17,13 +17,13 @@ The platform operator manages the host cluster and shared services.
 
 ## Documentation
 
-Use the [documentation site](https://provider-datalab.versioneer.at/),
-[installation guide](docs/how-to-guides/installation.md), and
-[API reference](docs/reference-guides/api.md).
+Use the [documentation site](https://provider-datalab.versioneer.at/).
 Select your installed package version in the documentation site's version menu.
 The [overview](docs/overview.md) explains the host and virtual APIs.
+Platform operators start with [Installation](docs/how-to-guides/installation.md).
 For application access, use [Access a virtual cluster](docs/how-to-guides/vcluster-access.md)
 and [Run your first workload](docs/tutorials/first-workload.md).
+Use the [API reference](docs/reference-guides/api.md) to look up resource fields.
 
 <a id="get-started"></a>
 <a id="cluster-prerequisites"></a>
@@ -96,13 +96,9 @@ Regenerate the API reference after an XRD change:
 uv run --locked python scripts/build-api-docs.py
 ```
 
-File checks reject a stale reference. Release documentation uses the same generator.
+File checks reject a stale reference.
 
 ### Checks
-
-Review documentation for the affected behavior and reader paths. Check that
-names, examples, prerequisites, and limits match the source and that a reader
-can complete the task. Automated checks cover all maintained documentation.
 
 Select the required checks for a pull request:
 
@@ -110,18 +106,12 @@ Select the required checks for a pull request:
 uv run --locked python scripts/ci-checks.py --base origin/main
 ```
 
-Use the actual PR base when known. `docs_only=true` requires file/documentation
-checks. Otherwise run the full units, applicable integration, and the
-[candidate security checks](SECURITY.md#local-candidate-checks). Markdown,
-documentation images, and `mkdocs.yml` can qualify as docs only. Dependency or
-unknown files, an empty comparison, or a missing base select all checks.
-The comparison includes committed, staged, unstaged, and untracked changes.
-Draft PRs defer cluster tests until marked ready. Manual CI runs and release
-calls select everything. The final CI status is `required_checks`. See the
-[release procedure](SECURITY.md#candidate-and-publication) for release validation.
-
-Use the same commands locally and in CI. Run file checks first, then units
-before integration:
+Use the actual PR base when known. The comparison includes committed, staged,
+unstaged, and untracked changes. `docs_only=true` requires file/documentation
+checks. Otherwise run full units, applicable integration, and
+[candidate security checks](SECURITY.md#local-candidate-checks). Unknown files,
+an empty comparison, or a missing base select all checks.
+Use these commands locally and in CI, in this order:
 
 | Command | What it checks |
 | --- | --- |
@@ -130,21 +120,23 @@ before integration:
 | `uv run --locked bash tests/unit.bash` | All units, render fixtures, admission rules, and real Keycloak login and token exchange. Needs Docker. |
 | `uv run --locked bash tests/integration/run.bash all --kind` | Eight service profiles and S3 access controls on the dedicated Kind cluster. Run after units pass. |
 
-File checks keep each run's reports under `build/file-security/` and build the
-documentation in `build/docs-check/`. Use `uv run --locked mkdocs serve` to preview documentation.
-For another Kubernetes target, use the explicit connection and storage options
-in the [integration guide](tests/integration/README.md).
+File checks save reports under `build/file-security/` and the site in
+`build/docs-check/`. Preview it with `uv run --locked mkdocs serve`.
+Check changed guides for usable steps, consistent names, and accurate limits.
+For another Kubernetes target, use the [integration guide](tests/integration/README.md).
 
 On Kind, the full integration run also checks a Configuration package from the
 Crossplane offline cache. To check a saved candidate, add
 `--candidate <directory>/datalab.xpkg`. The runner verifies its digest,
 installation status, and installed Composition.
 
-The full unit command checks test dependency updates and vulnerabilities before
-running fixtures. Reports stay under `build/test-dependencies/`. Review findings
-and check failures before using the fixtures. Test-only findings are advisory;
-they do not approve a production candidate. Run `uv run --locked bash tests/dependencies.bash`
-for these reports alone. Focused and fast unit commands omit this network check.
+The full unit command checks test dependency updates and vulnerabilities first.
+Reports stay under `build/test-dependencies/`; test-only findings are advisory.
+Review them before using fixtures. Run `uv run --locked bash tests/dependencies.bash`
+for reports alone. Focused and fast commands omit this network check.
+
+Draft PRs defer cluster tests. Manual and release calls select all checks.
+The final CI status is `required_checks`; see [CI and release policy](SECURITY.md#build-and-release-checks).
 
 See the test documentation for [focused unit and S3 checks](tests/README.md#focused-checks),
 [fixture maintenance](tests/README.md#fixtures), and
@@ -155,8 +147,8 @@ required full checks for a runtime change.
 
 Declare Python dependencies in [pyproject.toml](pyproject.toml). The root
 [uv.lock](uv.lock) covers build tools, docs, and tests. The `docs`, `tools`, and
-`test` groups sync by default. The virtual cluster HTTP probe has a separate
-export for its PostgreSQL client dependency.
+`test` groups sync by default.
+The virtual cluster HTTP probe has a separate export for its PostgreSQL client dependency.
 
 After an input change, refresh the lock and its hashed requirements exports:
 
@@ -168,19 +160,13 @@ uv sync --locked
 
 File checks reject a stale lock or export. Requirements files serve container
 builds and scoped security inventories; do not edit them directly.
-
-Review the resolved packages and install behavior, then run the relevant checks. See the
-[dependency policy](SECURITY.md#dependency-updates-and-tool-installation).
-
-Dependabot checks the root Python lock, Actions, and hooks monthly, and template
-images daily. A weekly report covers fixed tools and external inputs. Test images
-and Go modules are checked when the full tests run. Run
-`uv run --locked python scripts/check-image-updates.py` to report image updates in the other
-source formats. Use `--reports <new-directory>` for another run. Scan and test
-replacement images before changing their pins. `scripts/components.json` holds
-shared platform image pins and checked URLs for charts and bootstrap manifests.
+Review resolved packages and install behavior, then run the selected checks.
+See the [dependency policy](SECURITY.md#dependency-updates-and-tool-installation)
+for schedules and update review. Run `uv run --locked python scripts/check-image-updates.py`
+for the image report; use `--reports <new-directory>` to save another run.
+`scripts/components.json` holds shared platform pins and checked download URLs;
 `scripts/components.py` verifies downloaded bytes before installation.
-Update the lock and source image defaults together, then run all checks.
+Update the pins with affected source defaults, then run all checks.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for pull request guidance.
 

@@ -9,9 +9,8 @@ Joe can declare the export himself with self-service access to update his
 Datalab. Shared Gateway and login settings are platform setup. Granting John's
 role also requires Keycloak role-mapping permission: Joe can do this if that
 permission is delegated to him, or the platform operator can do it for him.
-John obtains a token through the configured login application or a service
-performing user-token exchange. The service-account examples at the end are
-for workspace automation; they are not John's login procedure.
+John opens the HTTP share and signs in, or obtains an access token for API and
+S3 requests. The service-account examples at the end are for workspace automation.
 
 Start with an existing [workspace](create-workspace.md). Check that its storage
 credentials can read the source bucket, then configure the endpoint and role
@@ -93,11 +92,11 @@ spec:
       public:
         public: true
         source:
-          bucket: s-joe
+          bucket: s-joe-bucket
           prefix: public/
 ```
 
-This example shares every object under `s3://s-joe/public/`. A catalog does
+This example shares every object under `s3://s-joe-bucket/public/`. A catalog does
 not restrict which files can be read. Keep private files outside all public
 export sources. Different export names can select the same source; each name
 has its own visibility and, when private, its own role.
@@ -138,7 +137,8 @@ the client `s-joe`. This gives him read access to that export. It does not
 make him a member of Joe's workspace. See [Authentication](authentication.md)
 for login and scope configuration.
 
-Before John starts, configure a login application for the
+For browser access, John signs in through the share's generated login page.
+For API or S3 access, configure a login application for the
 [shared export scope](authentication.md#s3-exports-through-another-login-client),
 or a service that performs [user-token exchange](authentication.md#user-token-exchange).
 These components run separately from Provider Datalab. Give John the application's
@@ -165,17 +165,20 @@ When external S3 is enabled, assets also have S3 alternate locations; use
 
 ### Read a protected share
 
-For Joe's private `vienna` export, [grant John access](#grant-john-access)
-and obtain his token through the configured login application or exchange
-service. The token must contain audience `s-joe` and role `s3_vienna` under
-`resource_access.s-joe.roles`. Workspace membership alone does not grant access.
-
-Open the share URL to sign in through the identity service. An existing login
-is reused. The browser session still requires the export role. Export sessions
+For Joe's private `vienna` export, [grant John access](#grant-john-access),
+then open its `http.shareUrl`. Follow the generated identity sign-in page;
+no separate token application is needed for browser access. An existing login
+is reused. The browser session requires `s3_vienna`. Export sessions
 expire after five minutes. Open the share URL again to renew the session.
 
-For API requests, send `Authorization: Bearer <access_token>` on each catalog
-and asset request. Without a token or valid export session, API requests return
+Workspace members receive private-export roles automatically. External
+recipients need a separate role grant. API tokens must select the role and
+contain the Datalab audience, regardless of workspace membership.
+
+For API requests, obtain a token through the configured login application or
+exchange service. It must contain audience `s-joe` and role `s3_vienna` under
+`resource_access.s-joe.roles`. Send `Authorization: Bearer <access_token>` on
+each catalog and asset request. Without a token or valid export session, API requests return
 401; only the share page starts browser login.
 Use Bash, Python 3, and curl to read the private Collection:
 

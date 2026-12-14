@@ -2,27 +2,15 @@
 
 <a id="additional-services"></a>
 
-These examples show how applications use the virtual API, connection Secrets,
-and storage. Dask and MLflow use their own deployment instructions; their
-sections below are integration notes. The PostgreSQL section includes a
-diagnostic Pod manifest.
+Use a [Secret binding](connections.md#bind-a-connection) to deliver service
+credentials into an application's virtual namespace. This guide includes a
+runnable PostgreSQL diagnostic Pod and connection checks for existing Dask and
+MLflow deployments. It does not install Dask or MLflow.
 
-Install applications through a [virtual cluster profile](vcluster-access.md). Use a
-namespace profile for ordinary workloads and an administrator profile for
-controllers or CRDs. The commands below use the downloaded profile explicitly:
-
-```bash
-kubectl --kubeconfig ./s-joe-vc0.kubeconfig get namespace demo
-```
-
-Use your own profile filename and ensure that it permits access to `demo`.
-All application commands below use this virtual API. Apply Datalab changes
-through the host API as described in [Create a workspace](create-workspace.md).
-
-Request the needed [managed stores](usage_concepts.md#postgresql),
-[connection bindings](connections.md), and [persistent volumes](volumes.md)
-through the Datalab resource. Then deploy your application image and
-configuration through the virtual API.
+The commands use Datalab `s-joe`, virtual cluster `vc0`, namespace `demo`, and
+profile `s-joe-vc0.kubeconfig`. Use a profile with access to `demo`; installing
+controllers or CRDs needs virtual cluster administration. Application commands
+use the virtual API. Apply Datalab changes through the host API.
 
 ## Connect to storage and PostgreSQL
 
@@ -118,7 +106,7 @@ named `mlflow` in `demo` on port 5000:
 ```bash
 mlflow server \
   --backend-store-uri sqlite:////mlflow/mlflow.db \
-  --artifacts-destination s3://s-joe/mlruns \
+  --artifacts-destination s3://s-joe-bucket/mlruns \
   --host 0.0.0.0 \
   --port 5000 \
   --workers 1
@@ -222,7 +210,8 @@ kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo delete pod postgres-check
 
 ## Keep or remove a service
 
-Before retaining an application, agree with the platform team on storage,
-backups, monitoring, maintenance, and deletion. Application-created PVCs need
-their own backup policy. [Named Datalab volumes](volumes.md) provide host PVCs
-and optional snapshot schedules with a separate lifecycle.
+Delete an application through the virtual API. Check its PVC retention policy
+before deleting a StatefulSet or namespace. Application-created PVCs need their
+own backups; [named Datalab volumes](volumes.md) have separate backup and
+deletion rules. Managed stores remain until their entries are removed from the
+Datalab; see [store removal](usage_concepts.md#store-removal).
