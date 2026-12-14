@@ -266,7 +266,7 @@ separately in `status.oauth2`.
 
 | Symptom | Check next |
 | --- | --- |
-| `Synced=False` | Read the condition message for missing EnvironmentConfig fields, provider permissions, or APIs. Check provider and function health in [installation checks](installation.md#7-check-the-installation). |
+| `Synced=False` | Read the condition message for missing EnvironmentConfig fields, provider permissions, or APIs. Check provider and function health in [installation checks](installation.md#8-check-the-installation). |
 | `Ready=False` after `Synced=True` | Inspect Pods and events in host namespace `s-joe`. Check scheduling, image pulls, storage, and the affected service's readiness. |
 | A PVC stays Pending | Check its StorageClass and events. `WaitForFirstConsumer` needs a workload mount; a quota or provisioning error needs operator action. |
 | Browser login fails | Check the issuer, callback URL, DNS, TLS, and the selected Ingress or Gateway route. See [service addresses](installation.md#service-addresses). |

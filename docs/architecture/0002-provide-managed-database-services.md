@@ -1,6 +1,6 @@
 # ADR-002: Provide Managed Database Services
 
-> Written: 10.12.2025. Revised: 25.11.2026.
+> Written: 10.12.2025. Revised: 14.12.2026.
 
 ## Status
 
@@ -28,6 +28,15 @@ Kubernetes manages the single-instance Valkey StatefulSet. Services belong to
 the Datalab and continue to run when an application stops. `status.connections`
 reports connection metadata and credential Secret references.
 
+CloudNativePG supplies database initialization, database and role management,
+and coordinated snapshots. The composition uses its native resources instead
+of implementing PostgreSQL operations itself.
+
+Valkey needs one server and a data PVC in the supplied configuration. A
+StatefulSet keeps its Pod identity and storage connection stable without a
+separate database operator. The provider manages its credentials and backup Job;
+it does not configure Valkey replication or automatic failover.
+
 ### Keep user configuration small
 
 Users select a service type, name its instance and logical databases or key
@@ -35,8 +44,12 @@ prefixes, and set the data storage size. PostgreSQL, Valkey, and named volumes
 use `backups: true` to enable CSI snapshots. Backups default to disabled and
 need no backup volume size.
 
-CloudNativePG coordinates cold PostgreSQL snapshots. Valkey pauses writes and
-saves its RDB file before snapshot capture. Named volumes use CSI snapshots;
+Use [cold PostgreSQL snapshots](https://cloudnative-pg.io/docs/1.30/backup/#cold-and-hot-backups)
+to recover the captured database state without a separate WAL archive. This
+uses the platform's CSI snapshot infrastructure. The single PostgreSQL instance
+is unavailable during capture, and recovery is limited to the snapshot point.
+Valkey pauses writes and saves its RDB file before snapshot capture.
+Named volumes use CSI snapshots;
 applications must arrange any required flush or write pause. The
 [backup guide](../how-to-guides/usage_concepts.md#backups) defines schedules,
 retention, and recovery. A data volume alone is not a backup.
@@ -58,8 +71,10 @@ backup tools or database operator resources.
 
 ### Define the guarantees for each offered service
 
-The single-instance services and CSI snapshots do not provide high availability
-or recovery after loss of the host cluster. Retention after Datalab deletion
+The supplied single-instance services do not provide high availability.
+Recovery after host-cluster loss requires usable backup storage and separately
+preserved Kubernetes metadata and credentials. The provider does not keep an
+independent copy of this recovery material. Retention after Datalab deletion
 needs an independent backup.
 
 ## Consequences

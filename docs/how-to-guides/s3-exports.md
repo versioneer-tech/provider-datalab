@@ -25,9 +25,8 @@ For writes, use storage credentials:
 - Admins and members of a different workspace use its credentials when Joe
   grants that workspace access to his bucket.
 
-A bucket grant can be read-only, read-write, or write-only. A read-only grant
-does not permit writes. These storage permissions are separate from John's
-export role. Manage them through the storage backend or
+A bucket grant can be read-only, read-write, or write-only. These storage
+permissions are separate from John's export role. Manage them through the storage backend or
 [Provider Storage](https://provider-storage.versioneer.at/).
 
 ## Configure an export

@@ -42,7 +42,7 @@ spec:
 ```
 
 Use existing Keycloak usernames. For object-storage services, create the
-Datalab's [input storage Secret](docs/how-to-guides/installation.md#5-supply-storage-credentials).
+Datalab's [input storage Secret](docs/how-to-guides/installation.md#6-supply-storage-credentials).
 Follow [Managed services](docs/how-to-guides/usage_concepts.md) for
 services and backups, or [Virtual clusters](docs/how-to-guides/vcluster.md)
 for Kubernetes workloads. Complete examples are in [examples/base](examples/base).
@@ -55,10 +55,10 @@ The [template guide](templates/README.md) explains the build and resource layout
 
 ### Setup
 
-Use Python from [.python-version](.python-version) and Git. The full unit suite
-also needs Docker and Go from [.go-version](.go-version). Cluster tests need
-OpenSSL. The tool installer supports Linux AMD64; its versions and checksums
-are in [scripts/tools.json](scripts/tools.json).
+Use Python from [.python-version](.python-version), Go from [.go-version](.go-version),
+and Git. Setup builds `crdoc` with Go. The full unit suite also needs Docker;
+cluster tests need OpenSSL. The tool installer supports Linux AMD64; its
+versions and checksums are in [scripts/tools.json](scripts/tools.json).
 
 Set up [uv](https://docs.astral.sh/uv/) and the project from the repository root:
 

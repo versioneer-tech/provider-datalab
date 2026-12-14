@@ -54,10 +54,6 @@ spec:
   vclusters:
     vc0:
       storage: 5Gi
-      groups:
-      - name: namespace-demo
-        namespace: demo
-        role: edit
       volumeBindings:
       - name: demo
         target:
@@ -85,8 +81,8 @@ kubectl --context "${host_context}" -n s-joe get pvc volume-demo
 ```
 
 Check `Synced=True`, `Ready=True`, and the `vc0` connections in `status.connections`.
-The `namespace-demo` profile must report `ready: true`. The PVC can still be
-Pending before a consumer exists. If provisioning fails, use
+The built-in `cluster-admin` profile must report `ready: true`. The PVC can
+still be Pending before a consumer exists. If provisioning fails, use
 [the provisioning checks](../how-to-guides/usage_concepts.md#check-provisioning).
 
 ## 3. Sign in through the virtual API
@@ -95,8 +91,6 @@ Follow the [human access steps](../how-to-guides/vcluster-access.md#human-access
 to download `s-joe-vc0.kubeconfig` and the client secret through the host API.
 Complete steps 1–3 there: sign in as Joe, approve device login, and check
 authorization. This tutorial uses Joe's built-in administrator profile.
-To select a narrower token for later work, use
-[namespace device login](../how-to-guides/vcluster-access.md#4-select-another-assigned-user-role).
 
 ```bash
 kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo get pvc demo
@@ -152,3 +146,6 @@ to retain the host data. Removing that volume entry deletes its host PVC.
 See [Remove storage](../how-to-guides/volumes.md#remove-storage) before deleting
 the volume or Datalab. Named volumes, application-created PVCs, and control-plane
 storage have separate lifecycles.
+
+For later work, add a [namespace profile](../how-to-guides/vcluster.md) and
+[select its role during device login](../how-to-guides/vcluster-access.md#4-select-another-assigned-user-role).

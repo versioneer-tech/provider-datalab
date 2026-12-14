@@ -15,8 +15,8 @@ Use this path when the platform already provides:
 - Namespaced ProviderConfigs, Keycloak credentials, and the
   [prepared identity realm](#2-install-provider-dependencies).
 - [EnvironmentConfigs](#4-set-the-shared-environment) for identity, network,
-  and storage settings, plus the [routing and controllers](#optional-configuration)
-  required by the services you enable.
+  and storage settings, plus [service routes](#service-addresses) and any
+  [controllers](#optional-configuration) required by the services you enable.
 
 Select the host kubeconfig and context for kubectl. Save this resource as
 `configuration.yaml`:
@@ -42,7 +42,7 @@ kubectl wait --for=condition=Healthy --timeout=10m -f configuration.yaml
 
 The package installs the Datalab resource definition and composition. Providers,
 functions, RBAC, and EnvironmentConfigs remain under platform management.
-After installation, supply any required [storage credentials](#5-supply-storage-credentials)
+After installation, supply any required [storage credentials](#6-supply-storage-credentials)
 and [create a Datalab](create-workspace.md).
 
 ## Prepare the platform
@@ -62,30 +62,10 @@ also uses curl, tar, and sha256sum. The quick install needs only kubectl.
 Use Crossplane 2.4.3 or later in the v2 series, as required by the
 [package metadata](https://github.com/versioneer-tech/provider-datalab/blob/main/crossplane.yaml),
 and Keycloak 26.8.1 or later. The CNI must enforce Kubernetes NetworkPolicy.
-The data browser and optional registry need an S3-compatible object store.
-
-PostgreSQL requires CloudNativePG. Valkey uses a native StatefulSet and needs
-no store operator. Install the [PostgreSQL controller](#postgresql-controller) before requesting PostgreSQL;
-enabled backups also need the [snapshot prerequisites](#volume-snapshots).
 
 Use Kubernetes `1.36` for the complete Datalab feature set and the supported
 CloudNativePG range. CloudNativePG `1.30` also tests Kubernetes `1.37`, but does
 not list it as supported. See its [support table](https://cloudnative-pg.io/docs/1.30/supported_releases/).
-
-Public routes need an Ingress or Gateway API controller. Gateway browser exposure
-uses HTTPRoute with HTTP and TLS-terminating HTTPS listeners. External
-PostgreSQL access uses `TLSRoute` in `gateway.networking.k8s.io/v1` and direct
-TLS with SNI.
-
-For `spec.vclusters`, apply the supplied provider RBAC and configure an HTTPS
-issuer, allowed StorageClasses, and an HTTPS Gateway listener. The package runs
-vCluster OSS with the Kubernetes image pinned in the
-[control-plane template](https://github.com/versioneer-tech/provider-datalab/blob/main/templates/vcluster/statefulset.yaml). The host needs
-ValidatingAdmissionPolicy and BackendTLSPolicy support. Volume bindings also
-need the `admissionregistration.k8s.io/v1` MutatingAdmissionPolicy APIs. See
-[virtual cluster setup](vcluster.md#platform-settings).
-Application owners install their controllers and workloads through the virtual
-API. Use [Volumes](volumes.md) to check persistent volumes after setup.
 
 Install only the prerequisites for the features you offer:
 
@@ -93,12 +73,16 @@ Install only the prerequisites for the features you offer:
 | --- | --- |
 | Data browser | Input storage Secret, reachable S3 endpoint, and [Ingress or Gateway routing](#service-addresses) for browser login. |
 | First-workload tutorial | Data browser prerequisites, [Gateway listeners](#service-addresses), HTTPS identity, allowed StorageClasses, and [host admission APIs and RBAC](vcluster.md#host-requirements). No snapshot service is needed. |
-| PostgreSQL | [CloudNativePG](#postgresql-controller) and provider RBAC. |
+| PostgreSQL | [CloudNativePG](#postgresql-controller) and provider RBAC. External access also needs a Gateway serving `TLSRoute` in `gateway.networking.k8s.io/v1` and a client with direct TLS and SNI. |
 | Valkey | A StorageClass for its data PVC; no database operator. |
+| Named volumes | An allowed StorageClass in [EnvironmentConfig](../reference-guides/environmentconfig.md#storage-and-managed-stores). Bindings also need the [host mutating admission APIs](vcluster.md#host-requirements). |
 | Volume or store backups | [Snapshot infrastructure](#volume-snapshots) and a matching snapshot class. PostgreSQL also needs a [retention policy](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#postgresql-retention-with-kyverno). |
-| OCI registry | A bucket named after the Datalab and [storage permissions](#5-supply-storage-credentials). |
+| OCI registry | A bucket named after the Datalab and [storage permissions](#6-supply-storage-credentials). |
 | HTTP exports | Data browser routing and [declared export sources](s3-exports.md#configure-an-export). |
 | S3 client access | HTTP export prerequisites and [S3 Gateway routing](s3-exports.md#enable-the-endpoint). |
+
+The provider runs vCluster OSS with the Kubernetes image pinned in the
+[control-plane template](https://github.com/versioneer-tech/provider-datalab/blob/main/templates/vcluster/statefulset.yaml).
 
 ### Get release files
 
@@ -325,80 +309,9 @@ kubectl apply -f datalab-environment.yaml
 Configure the [identity prerequisites](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#identity-prerequisites)
 before users access the services.
 
-### 5. Supply storage credentials
+<a id="service-addresses"></a>
 
-Create the object-storage bucket and credentials through your platform's
-storage process or [Provider Storage](https://provider-storage.versioneer.at/).
-Provider Datalab reads an existing input Secret with the same name as the Datalab.
-
-The Secret must exist in `storage.secretNamespace` and contain
-`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. The storage identity must
-permit bucket listing with `s3:ListAllMyBuckets`. The endpoint must support
-path-style S3 requests.
-For browser downloads, use an object-storage endpoint that recipients can reach.
-The data browser returns signed storage URLs for file downloads.
-
-The examples use `s-joe-bucket` for Joe's data. The optional registry instead
-needs a bucket named `s-joe`, matching the Datalab name, and permission
-to read, write, list, delete, and use multipart uploads. Distribution uses its
-standard object layout without an extra prefix or PVC. Disabling the registry
-retains its S3 objects. The registry is disabled by default. Set
-`registry.enabled: true` only when the platform provides this storage.
-
-S3 exports can select any existing bucket that the source credentials can read.
-
-For a manual setup, create the Secret with your credential values:
-
-```bash
-kubectl -n datalab create secret generic s-joe \
-  --from-literal=AWS_ACCESS_KEY_ID='<KEY_ID>' \
-  --from-literal=AWS_SECRET_ACCESS_KEY='<SECRET>'
-```
-
-Use the platform's Secret tools for shared installations. Keep live
-credentials out of Git.
-
-### 6. Create a Datalab
-
-Follow [Create a workspace](create-workspace.md) to apply the input storage
-Secret when needed, create the Datalab, and check its readiness. If step 5
-already supplied the Secret, omit it from that guide's manifest. Return here
-to check the provider installation.
-
-### 7. Check the installation
-
-Check that provider and function revisions are healthy and that the
-Datalab reports `Synced=True` and `Ready=True`:
-
-```bash
-kubectl get providers.pkg.crossplane.io
-kubectl get providerrevisions.pkg.crossplane.io
-kubectl get functions.pkg.crossplane.io
-kubectl get functionrevisions.pkg.crossplane.io
-kubectl get configurations.pkg.crossplane.io
-kubectl get configurationrevisions.pkg.crossplane.io
-kubectl get datalabs -n workspace
-```
-
-If reconciliation fails, read the Datalab conditions and events. Check that
-the required APIs are served. The provider APIs used here are namespaced:
-
-```bash
-kubectl api-resources --api-group=kubernetes.m.crossplane.io
-kubectl api-resources --api-group=keycloak.m.crossplane.io
-kubectl api-resources --api-group=gateway.networking.k8s.io
-kubectl api-resources --api-group=postgresql.cnpg.io
-```
-
-Verify the data browser address, storage access, and each requested service before
-giving users access. For virtual clusters, also check user login, application
-installation, and [volume persistence](volumes.md).
-
-## Optional configuration
-
-Use the following sections to configure routing, PostgreSQL, or backups.
-
-### Service addresses
+### 5. Configure service addresses
 
 Enable either `ingress.enabled` or `httpRoute.enabled` for public service
 access. Using both stops reconciliation. On each Datalab's
@@ -483,7 +396,86 @@ data:
 Virtual APIs and external S3 require Gateway routing; use the Gateway path
 for those features.
 
-#### Large file transfers
+<a id="5-supply-storage-credentials"></a>
+
+### 6. Supply storage credentials
+
+Create the object-storage bucket and credentials through your platform's
+storage process or [Provider Storage](https://provider-storage.versioneer.at/).
+Provider Datalab reads an existing input Secret with the same name as the Datalab.
+
+The Secret must exist in `storage.secretNamespace` and contain
+`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. The storage identity must
+permit bucket listing with `s3:ListAllMyBuckets`. The endpoint must support
+path-style S3 requests.
+For browser downloads, use an object-storage endpoint that recipients can reach.
+The data browser returns signed storage URLs for file downloads.
+
+The examples use `s-joe-bucket` for Joe's data. The optional registry instead
+needs a bucket named `s-joe`, matching the Datalab name, and permission
+to read, write, list, delete, and use multipart uploads. Distribution uses its
+standard object layout without an extra prefix or PVC. Disabling the registry
+retains its S3 objects. The registry is disabled by default. Set
+`registry.enabled: true` only when the platform provides this storage.
+
+S3 exports can select any existing bucket that the source credentials can read.
+
+For a manual setup, create the Secret with your credential values:
+
+```bash
+kubectl -n datalab create secret generic s-joe \
+  --from-literal=AWS_ACCESS_KEY_ID='<KEY_ID>' \
+  --from-literal=AWS_SECRET_ACCESS_KEY='<SECRET>'
+```
+
+Use the platform's Secret tools for shared installations. Keep live
+credentials out of Git.
+
+<a id="6-create-a-datalab"></a>
+
+### 7. Create a Datalab
+
+Follow [Create a workspace](create-workspace.md) to apply the input storage
+Secret when needed, create the Datalab, and check its readiness. If step 6
+already supplied the Secret, omit it from that guide's manifest. Return here
+to check the provider installation.
+
+<a id="7-check-the-installation"></a>
+
+### 8. Check the installation
+
+Check that provider and function revisions are healthy and that the
+Datalab reports `Synced=True` and `Ready=True`:
+
+```bash
+kubectl get providers.pkg.crossplane.io
+kubectl get providerrevisions.pkg.crossplane.io
+kubectl get functions.pkg.crossplane.io
+kubectl get functionrevisions.pkg.crossplane.io
+kubectl get configurations.pkg.crossplane.io
+kubectl get configurationrevisions.pkg.crossplane.io
+kubectl get datalabs -n workspace
+```
+
+If reconciliation fails, read the Datalab conditions and events. Check that
+the required APIs are served. The provider APIs used here are namespaced:
+
+```bash
+kubectl api-resources --api-group=kubernetes.m.crossplane.io
+kubectl api-resources --api-group=keycloak.m.crossplane.io
+kubectl api-resources --api-group=gateway.networking.k8s.io
+kubectl api-resources --api-group=postgresql.cnpg.io
+```
+
+Verify the data browser address, storage access, and each requested service before
+giving users access. For virtual clusters, also check user login, application
+installation, and [volume persistence](volumes.md).
+
+## Optional configuration
+
+Use the following sections for transfer settings, PostgreSQL, and backups.
+
+### Large file transfers
 
 `ingress.annotations` applies to both browser and registry Ingress objects. Set
 upload limits and timeouts in the selected controller. The composition does
