@@ -145,7 +145,7 @@ spec:
                   secretKeyRef:
                     key: AWS_REGION
                     name: s-john-storage
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.0-rc.1@sha256:3c048db02a4cd196cc895618f4cb773dd35f120ef3168f239ff4c5f73e323957
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.0@sha256:b4ec80224f0681638fd00d42a0ac04d73cbd22cb7713c9e5211cbc6464938f95
               imagePullPolicy: IfNotPresent
               livenessProbe:
                 httpGet:
@@ -426,7 +426,7 @@ spec:
                 value: /tmp
               - name: PACKAGE_R_DATABASE
                 value: /state/package-r.db
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.0-rc.1@sha256:3c048db02a4cd196cc895618f4cb773dd35f120ef3168f239ff4c5f73e323957
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.0@sha256:b4ec80224f0681638fd00d42a0ac04d73cbd22cb7713c9e5211cbc6464938f95
               imagePullPolicy: IfNotPresent
               name: prepare-database
               resources:
@@ -461,7 +461,7 @@ spec:
                 value: /tmp
               - name: PACKAGE_R_DATABASE
                 value: /state/package-r.db
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.0-rc.1@sha256:3c048db02a4cd196cc895618f4cb773dd35f120ef3168f239ff4c5f73e323957
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.0@sha256:b4ec80224f0681638fd00d42a0ac04d73cbd22cb7713c9e5211cbc6464938f95
               imagePullPolicy: IfNotPresent
               name: prepare-default-user
               resources:
@@ -496,7 +496,7 @@ spec:
                 value: /tmp
               - name: PACKAGE_R_DATABASE
                 value: /state/package-r.db
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.0-rc.1@sha256:3c048db02a4cd196cc895618f4cb773dd35f120ef3168f239ff4c5f73e323957
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.0@sha256:b4ec80224f0681638fd00d42a0ac04d73cbd22cb7713c9e5211cbc6464938f95
               imagePullPolicy: IfNotPresent
               name: prepare-user-0
               resources:
@@ -537,7 +537,7 @@ spec:
                 value: /tmp
               - name: PACKAGE_R_DATABASE
                 value: /state/package-r.db
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.0-rc.1@sha256:3c048db02a4cd196cc895618f4cb773dd35f120ef3168f239ff4c5f73e323957
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.0@sha256:b4ec80224f0681638fd00d42a0ac04d73cbd22cb7713c9e5211cbc6464938f95
               imagePullPolicy: IfNotPresent
               name: prepare-share-0
               resources:

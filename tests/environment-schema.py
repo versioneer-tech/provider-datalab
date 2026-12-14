@@ -4,6 +4,7 @@
 """Validate Datalab input with the Kubernetes schema validator."""
 
 import json
+import re
 from pathlib import Path
 import runpy
 import subprocess
@@ -35,6 +36,21 @@ def main():
             "spec": {"users": [], **fields},
         })
     resources.extend(yaml.safe_load(path.read_text()) for path in sorted(Path("examples/base").glob("00*-lab.yaml")))
+    documentation_count = 0
+    for path in [Path("README.md"), *sorted(Path("docs").rglob("*.md"))]:
+        for match in re.finditer(r"^```(?:yaml|yml)[ \t]*\n(.*?)^```[ \t]*$", path.read_text(), re.M | re.S):
+            if "kind: Datalab" not in match[1]:
+                continue
+            for item in yaml.safe_load_all(match[1]):
+                # Guides also contain partial spec blocks that need an existing Datalab.
+                if (isinstance(item, dict) and item.get("kind") == "Datalab"
+                        and item.get("metadata", {}).get("name") and "users" in (item.get("spec") or {})):
+                    resources.append(item)
+                    documentation_count += 1
+    for index, value in enumerate(("a" * 63, "a" * 64, "team.example", "0team", "default", "kube-team")):
+        expected[value] = index in (0, 3), None
+        resources.append({"apiVersion": "versioneer.at/v1", "kind": "Datalab",
+                          "metadata": {"name": value, "namespace": "workspace"}, "spec": {"users": []}})
     volume_cases = [
         (True, {"recovered-analysis": {"restoreFrom": "saved-analysis"}}, None),
         (True, {"analysis": {}}, None),
@@ -101,14 +117,14 @@ def main():
         )
     assert result.returncode == 1, (result.stdout, result.stderr)
     report = json.loads(result.stdout[result.stdout.index("{"):])
-    assert report["summary"]["total"] == len(expected), report
+    assert report["summary"]["total"] == len(resources), report
     assert report["summary"]["missingSchemas"] == 0, report
     for item in report["resources"]:
         accepted, field = expected[item["name"]]
         assert item["status"] == ("valid" if accepted else "invalid"), item
-        if not accepted:
+        if not accepted and field is not None:
             assert any(error["field"] == field for error in item["errors"]), item
-    print("PASS environment names, volume contracts, backup switches, and all base examples", flush=True)
+    print(f"PASS Datalab and environment names, volume contracts, backup switches, all base examples, and {documentation_count} complete documentation examples", flush=True)
 
 
 if __name__ == "__main__":

@@ -34,19 +34,19 @@ wait_for_postgres() {
   local cluster
   for cluster in pg0 pg1; do
     kube wait "cluster.postgresql.cnpg.io/postgres-${cluster}" --namespace "${POSTGRES_NAMESPACE}" \
-      --for=create --timeout=15m
+      --for=create --timeout=15m || return 1
     kube wait "cluster.postgresql.cnpg.io/postgres-${cluster}" --namespace "${POSTGRES_NAMESPACE}" \
-      --for=condition=Ready --timeout=15m
+      --for=condition=Ready --timeout=15m || return 1
     wait_for_connection_secret "${DATALAB_NAME}-postgres-${cluster}" "${DATALAB_NAME}" 900 \
-      host port user password databases verify_url
+      host port user password databases verify_url || return 1
   done
   kube wait databases.postgresql.cnpg.io --all --namespace "${POSTGRES_NAMESPACE}" \
-    --for=jsonpath='{.status.applied}'=true --timeout=5m
+    --for=jsonpath='{.status.applied}'=true --timeout=5m || return 1
   kube wait "datalabs.versioneer.at/${DATALAB_NAME}" --namespace "${WORKSPACE_NAMESPACE}" \
-    --for=condition=Ready --timeout=5m
+    --for=condition=Ready --timeout=5m || return 1
   kube get cluster.postgresql.cnpg.io/postgres-pg1 --namespace "${POSTGRES_NAMESPACE}" -o json \
-    | jq -e '(.spec | has("backup") | not)' >/dev/null
-  verify_workload_probes "${POSTGRES_NAMESPACE}"
+    | jq -e '(.spec | has("backup") | not)' >/dev/null || return 1
+  verify_workload_probes "${POSTGRES_NAMESPACE}" || return 1
   printf 'PASS PostgreSQL without backups is ready\n'
 }
 
@@ -55,17 +55,17 @@ run_postgres_probe() {
   local url_key="${2:-${POSTGRES_URL_KEY}}"
 
   kube wait networkpolicy/allow-internal-ingress --namespace "${POSTGRES_NAMESPACE}" \
-    --for=create --timeout=5m
+    --for=create --timeout=5m || return 1
   log 'Running an in-cluster write/read probe through the Datalab Secret'
-  resource_budget
+  resource_budget || return 1
   kube delete "pod/${PROBE_NAME}" --namespace "${WORKSPACE_NAMESPACE}" \
-    --ignore-not-found --wait=true
+    --ignore-not-found --wait=true || return 1
   render_template "${MANIFEST_DIR}/postgres/client.yaml" \
     PROBE_NAME "${PROBE_NAME}" \
     PROBE_NAMESPACE "${WORKSPACE_NAMESPACE}" \
     CLIENT_IMAGE "${POSTGRES_CLIENT_IMAGE}" \
     CONNECTION_SECRET "${secret_name}" \
-    POSTGRES_URL_KEY "${url_key}" | kube apply -f -
+    POSTGRES_URL_KEY "${url_key}" | kube apply -f - || return 1
 
   wait_for_probe "${WORKSPACE_NAMESPACE}" "${PROBE_NAME}"
 }

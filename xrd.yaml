@@ -22,6 +22,11 @@ spec:
           type: object
           x-kubernetes-preserve-unknown-fields: true
           description: A Datalab is a tenant-facing, namespaced composite resource. It defines membership, data services, and virtual clusters.
+          x-kubernetes-validations:
+          - rule: 'size(self.metadata.name) <= 63 && self.metadata.name.matches("^[a-z0-9]([a-z0-9-]*[a-z0-9])?$")'
+            message: Datalab names must be lowercase DNS labels of 1-63 characters.
+          - rule: 'self.metadata.name != "default" && !self.metadata.name.startsWith("kube-")'
+            message: Datalab names must not use Kubernetes system namespaces.
           required:
             - spec
           properties:
@@ -295,7 +300,7 @@ spec:
                         items:
                           type: string
                           minLength: 1
-                        description: PostgreSQL database names, or Valkey key prefixes without the final colon. Defaults to one name, default. Names share the instance credentials; Valkey prefixes are not an access boundary.
+                        description: PostgreSQL database names, or Valkey key prefixes without the final colon. Defaults to one name, default. PostgreSQL names must produce distinct connection URL keys after lowercasing and replacing punctuation with underscores. Names share the instance credentials; Valkey prefixes are not an access boundary.
                       storage:
                         type: string
                         pattern: '^\+?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+|[numkMGTPE]|[KMGTPE]i)?$'

@@ -5,7 +5,7 @@
 
 import json
 
-from render import arguments, environment, load, manifest, ready_resources, render
+from render import arguments, environment, load, manifest, ready_resources, render, requirements
 
 
 def main():
@@ -55,17 +55,31 @@ def main():
     assert set(entries["public"]["s3"]) == {"ready", "endpointUrl", "bucket", "region"}
     assert set(entries["rgb"]["s3"]) == {"ready", "endpointUrl", "bucket", "region", "signingId"}
     assert entries["rgb"]["s3"]["signingId"] == "s-joe.s3.rgb"
+    native_inputs = requirements(env, "tests/observed/001-lab.yaml", source)
     observed = ready_resources(first)
     for _ in range(3):
-        current = render(args, env, source=source, observed=observed, include_composite=True)
+        native = requirements(native_inputs, observed, source)
+        current = render(args, env, source=source, observed=observed, include_composite=True,
+                         required_resources=native)
+        assert {"data-deployment-s-joe", "data-s3-deployment-s-joe", "data-route-s-joe",
+                "data-export-config-s-joe", "data-s3-profiles-s-joe"} <= current.keys()
         if all(entry["ready"] for entry in current["composite"]["status"]["exports"]):
             break
         observed = ready_resources(current)
     assert all(entry["ready"] for entry in current["composite"]["status"]["exports"]), current["composite"]["status"]["exports"]
+    stale = ready_resources(current)
+    without_runtime = [item for item in native if not (item.get("kind") == "Secret"
+                       and item["metadata"].get("name") == "s-joe-storage")]
+    missing = render(args, env, source=source, observed=stale, include_composite=True,
+                     required_resources=without_runtime)
+    assert not {"data-deployment-s-joe", "data-s3-deployment-s-joe"} & missing.keys()
+    assert not any(entry["ready"] or entry["http"]["ready"] or entry["s3"]["ready"]
+                   for entry in missing["composite"]["status"]["exports"])
     for observed_resource in observed:
         if observed_resource["metadata"].get("annotations", {}).get("crossplane.io/composition-resource-name", "").startswith("keycloak-"):
             observed_resource["status"]["conditions"] = []
-    pending = render(args, env, source=source, observed=observed, include_composite=True)
+    pending = render(args, env, source=source, observed=observed, include_composite=True,
+                     required_resources=native)
     entries = {entry["name"]: entry for entry in pending["composite"]["status"]["exports"]}
     assert entries["public"]["ready"] and not entries["rgb"]["ready"]
     print("PASS distinct shares and aliases publish only observed access readiness")

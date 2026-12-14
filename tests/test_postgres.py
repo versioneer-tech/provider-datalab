@@ -10,6 +10,14 @@ from helpers import load_helpers
 
 
 class PostgresConnectionTests(unittest.TestCase):
+    def test_database_names_cannot_overwrite_published_url_keys(self):
+        validate = load_helpers('_validate_datalab_names')['_validate_datalab_names']
+        metadata = {'name': 'test-team', 'namespace': 'workspace'}
+        for names in (['Sales Data', 'sales-data'], ['app', 'APP'], ['app', 'app']):
+            with self.subTest(names=names), self.assertRaisesRegex(ValueError, 'distinct connection URL keys'):
+                validate(metadata, {'stores': {'pg0': {'type': 'postgres', 'names': names}}}, {})
+        validate(metadata, {'stores': {'pg0': {'type': 'postgres', 'names': ['Sales Data', 'other']}}}, {})
+
     def test_connection_normalization_encodes_credentials_and_uses_the_shared_service(self):
         normalize = load_helpers('_postgres_connection_data')['_postgres_connection_data']
         values = {'username': 'postgres', 'password': 'test:@/?# password', 'dbname': 'app/db'}

@@ -35,7 +35,7 @@ def compose(req, rsp):
         conditions = (body.get("status") or {}).get("conditions") or []
         desired = rsp.desired.resources.get(key)
         planned = _to_dict(desired.resource) if desired else {}
-        if planned and (body.get("spec") or {}).get("forProvider", {}).get("manifest") != (planned.get("spec") or {}).get("forProvider", {}).get("manifest"):
+        if not planned or (body.get("spec") or {}).get("forProvider", {}).get("manifest") != (planned.get("spec") or {}).get("forProvider", {}).get("manifest"):
             return False
         return (not body.get("metadata", {}).get("deletionTimestamp")
                 and any(item.get("type") == "Ready" and item.get("status") == "True" for item in conditions)

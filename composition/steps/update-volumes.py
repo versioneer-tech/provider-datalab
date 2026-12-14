@@ -82,7 +82,7 @@ def compose(req, rsp):
                      "phase": observed.get("status", {}).get("phase") or "Pending"}
 
         if volume.get("backups") is True:
-            backup_name = "volume-snapshot-" + name
+            backup_name = _resource_name("volume-snapshot-" + name, limit=52)
             resources = _render_template(
                 req, "volumes/backup", target=namespace, pvc_name=pvc_name, volume_name=name,
                 backup_name=backup_name, snapshot_class=snapshot_class, max_snapshots=str(int(max_snapshots)),

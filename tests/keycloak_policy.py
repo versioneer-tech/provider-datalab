@@ -129,6 +129,8 @@ def verify_keycloak_policy(resources, image=None, export_resources=None):
 
     def call(path, values=None, token=None, body=None, method=None):
         data = urlencode(values).encode() if values is not None else None
+        if callable(token):
+            token = token()
         headers = {'Authorization': 'Bearer ' + token} if token else {}
         if body is not None:
             data = json.dumps(body).encode(); headers['Content-Type'] = 'application/json'
@@ -173,12 +175,21 @@ def verify_keycloak_policy(resources, image=None, export_resources=None):
                     raise RuntimeError('The local Keycloak test server did not start:\n'
                                        + logs.stdout + logs.stderr)
                 time.sleep(1)
-            status, admin = call('/realms/master/protocol/openid-connect/token', {
-                'grant_type': 'password', 'client_id': 'admin-cli', 'username': 'test-admin', 'password': 'test-admin-password'})
-            assert status == 200, 'Local Keycloak test administration failed'
+            admin = {}
+
+            def admin_token():
+                if not admin or claims(admin['access_token'])['exp'] <= time.time() + 10:
+                    status, value = call('/realms/master/protocol/openid-connect/token', {
+                        'grant_type': 'password', 'client_id': 'admin-cli',
+                        'username': 'test-admin', 'password': 'test-admin-password'})
+                    assert status == 200, 'Local Keycloak test administration failed'
+                    admin.update(value)
+                return admin['access_token']
+
+            admin_token()
             if export_resources is not None:
                 from keycloak_s3 import verify_s3_exports
-                verify_s3_exports(call, claims, admin['access_token'], export_resources)
+                verify_s3_exports(call, claims, admin_token, export_resources)
             member_login = {'grant_type': 'password', 'client_id': login_client_id,
                             'username': 'test-member', 'password': 'test-password', 'scope': 'openid'}
             status, unscoped = call(endpoint, member_login)
@@ -186,23 +197,23 @@ def verify_keycloak_policy(resources, image=None, export_resources=None):
             assert not claims(unscoped['access_token']).get('resource_access'), 'Group membership bypassed role scopes'
             admin_path = '/admin/realms/test-refresh/clients'
             status, workspace_clients = call(admin_path + '?' + urlencode({'clientId': client_id}),
-                                            token=admin['access_token'])
+                                            token=admin_token)
             assert status == 200 and len(workspace_clients) == 1, 'The workspace client was not found'
             workspace_path = admin_path + '/' + workspace_clients[0]['id']
             representations = {}
             for role in role_names.values():
-                status, representation = call(workspace_path + '/roles/' + role, token=admin['access_token'])
+                status, representation = call(workspace_path + '/roles/' + role, token=admin_token)
                 assert status == 200, 'The workspace role was not found'
                 representations[role] = representation
             permitted_roles = [representations[role] for role in ('ws_access', 'ws_api', 'ws_admin')]
-            status, account = call(workspace_path + '/service-account-user', token=admin['access_token'])
+            status, account = call(workspace_path + '/service-account-user', token=admin_token)
             assert status == 200
             account_path = '/admin/realms/test-refresh/users/' + account['id'] + '/role-mappings/clients/' + workspace_clients[0]['id']
-            status, _ = call(account_path, token=admin['access_token'],
+            status, _ = call(account_path, token=admin_token,
                              body=[representations[role] for role in sorted(account_roles)], method='POST')
             assert status == 204, 'The composed service-account grants were not applied'
             mapping_path = admin_path + '/' + login_client_id + '/scope-mappings/clients/' + workspace_clients[0]['id']
-            status, _ = call(mapping_path, token=admin['access_token'], body=permitted_roles, method='POST')
+            status, _ = call(mapping_path, token=admin_token, body=permitted_roles, method='POST')
             assert status == 204, 'The separate client role scope mappings were not added'
             status, scoped = call(endpoint, member_login)
             assert status == 200, 'Login after role scope mapping failed'
@@ -210,7 +221,7 @@ def verify_keycloak_policy(resources, image=None, export_resources=None):
             assert {name: set(value['roles']) for name, value in access.items()} == {
                 client_id: {'ws_access', 'ws_api'}
             }, 'Role scopes lost member grants or included administrator, profile, or unrelated workspace roles'
-            status, login_client = call(admin_path + '/' + login_client_id, token=admin['access_token'])
+            status, login_client = call(admin_path + '/' + login_client_id, token=admin_token)
             assert status == 200 and login_client['fullScopeAllowed'] is False
             print('PASS separate login needs explicit role scopes and includes only held workspace roles', flush=True)
             credentials = {'client_id': client_id, 'client_secret': 'test-secret'}
@@ -228,7 +239,7 @@ def verify_keycloak_policy(resources, image=None, export_resources=None):
             assert not claims(identity_only['access_token']).get('resource_access', {}).get(client_id, {}).get('roles'), (
                 'Offline access emitted a workspace role without a permission scope')
             policies['policies'][0]['enabled'] = True
-            status, _ = call('/admin/realms/test-refresh/client-policies/policies', token=admin['access_token'], body=policies)
+            status, _ = call('/admin/realms/test-refresh/client-policies/policies', token=admin_token, body=policies)
             assert status == 204, 'Local test policy activation failed'
             status, refreshed = call(endpoint, {**credentials, 'grant_type': 'refresh_token', 'refresh_token': human['refresh_token']})
             assert status == 200, 'The exchange policy rejected human refresh'
@@ -337,7 +348,7 @@ def verify_keycloak_policy(resources, image=None, export_resources=None):
                 payload = claims(source_token['access_token'])
                 assert payload['resource_access'][client_id]['roles'] == [namespace_role]
                 mapping = '/admin/realms/test-refresh/users/' + payload['sub'] + '/role-mappings/clients/' + workspace_clients[0]['id']
-                status, _ = call(mapping, token=admin['access_token'],
+                status, _ = call(mapping, token=admin_token,
                                  body=[representations[namespace_role]], method='DELETE')
                 assert status == 204, (label, 'Could not remove the test role grant', status)
                 try:
@@ -351,7 +362,7 @@ def verify_keycloak_policy(resources, image=None, export_resources=None):
                                    'input_role': namespace_role, 'requested_roles': [namespace_role],
                                    'roles': [], 'rejected': False})
                 finally:
-                    status, _ = call(mapping, token=admin['access_token'],
+                    status, _ = call(mapping, token=admin_token,
                                      body=[representations[namespace_role]], method='POST')
                     assert status == 204
             destination = Path('build/permission-scenarios.json')

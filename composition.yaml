@@ -136,6 +136,43 @@ spec:
                 raise ValueError("httpRoute.timeouts.backendRequest must not exceed request; use request: 0s for no request timeout.")
             return timeouts
 
+        def _stores(spec, kind):
+            return {name: {**config, "names": config.get("names") or ["default"]}
+                    for name, config in (spec.get("stores") or {}).items()
+                    if isinstance(config, dict) and config.get("type") == kind}
+
+        def _postgres_url_key(database):
+            return re.sub(r"[^A-Za-z0-9]", "_", database).lower() + "_url"
+
+        def _validate_datalab_names(metadata, spec, environment):
+            name = metadata["name"]
+            if len(name) > 63 or not re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?", name):
+                raise ValueError("Datalab names must be lowercase DNS labels of 1-63 characters.")
+            if name == (metadata.get("namespace") or "default") or name == "default" or name.startswith("kube-"):
+                raise ValueError("The Datalab service namespace must differ from its claim namespace and Kubernetes system namespaces.")
+            for store, config in _stores(spec, "postgres").items():
+                keys = [_postgres_url_key(database) for database in config["names"]]
+                if len(set(keys)) != len(keys):
+                    raise ValueError(f"PostgreSQL stores.{store}.names must produce distinct connection URL keys; case and punctuation can map to the same key.")
+
+            ingress = environment.get("ingress") or {}
+            route = environment.get("httpRoute") or {}
+            domain = _safe_str(ingress.get("domain"))
+            exposed = _boolish(ingress.get("enabled")) or _boolish(route.get("enabled"))
+            services = (_boolish((environment.get("packageR") or {}).get("enabled", True))
+                        or _boolish((environment.get("registry") or {}).get("enabled", False)))
+            hosts = [name] if spec.get("vclusters") or (exposed and services) else []
+            postgres_route = (environment.get("database") or {}).get("tlsRoute") or {}
+            if all(postgres_route.get(key) for key in ("parentName", "parentNamespace", "sectionName")):
+                hosts.extend(f"{store}-{name}" for store in _stores(spec, "postgres"))
+            for host in hosts:
+                hostname = f"{host}.{domain}" if domain else host
+                if len(hostname) > 253 or any(
+                    len(label) > 63 or not re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?", label)
+                    for label in hostname.split(".")
+                ):
+                    raise ValueError("Generated service hostnames must use DNS labels of at most 63 characters and at most 253 characters in total; shorten the Datalab name, store name, or ingress.domain.")
+
         def _s3_exports(spec):
             exports = (spec.get("s3") or {}).get("exports") or {}
             if not isinstance(exports, dict) or len(exports) > 20:
@@ -197,13 +234,15 @@ spec:
         def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
             if not set_response_ttl(req, rsp, 60):
                 return
+            xr = _to_dict(req.observed.composite.resource)
+            context = _to_dict(req.context)
+            environment = context.get("apiextensions.crossplane.io/environment", {}) or {}
             try:
-                exports = _s3_exports((_to_dict(req.observed.composite.resource).get("spec") or {}))
+                _validate_datalab_names(xr["metadata"], xr.get("spec") or {}, environment)
+                exports = _s3_exports(xr.get("spec") or {})
             except ValueError as error:
                 response.fatal(rsp, str(error))
                 return
-            context = _to_dict(req.context)
-            environment = context.get("apiextensions.crossplane.io/environment", {}) or {}
             data = environment.get("packageR") or {}
             data_enabled = data.get("enabled")
             if data_enabled is None:
@@ -864,6 +903,9 @@ spec:
                     for name, config in (spec.get("stores") or {}).items()
                     if isinstance(config, dict) and config.get("type") == kind}
 
+        def _postgres_url_key(database):
+            return re.sub(r"[^A-Za-z0-9]", "_", database).lower() + "_url"
+
         def _postgres_connection_data(data, cluster, namespace):
             from urllib.parse import quote
 
@@ -899,7 +941,6 @@ spec:
         # SPDX-License-Identifier: Apache-2.0
 
         import json
-        import re
         from urllib.parse import quote, urlsplit, urlunsplit
 
         from crossplane.function.proto.v1 import run_function_pb2 as fnv1
@@ -982,7 +1023,7 @@ spec:
                 else:
                     continue
                 # Keep the published keys used by existing per-service consumers.
-                key = re.sub(r"[^A-Za-z0-9]", "_", database).lower() + "_url"
+                key = _postgres_url_key(database)
                 values[key] = url
                 if external:
                     parts = urlsplit(url)
@@ -1023,7 +1064,7 @@ spec:
                             secret_name=secret_name,
                             namespace=namespace,
                             name=name,
-                            connection_name=connection_name,
+                            connection_name=_resource_name(connection_name),
                             key=key,
                             values=values,
                         )
@@ -2399,7 +2440,6 @@ spec:
         import hashlib as _hashlib
         import ipaddress as _ipaddress
         import json as _json
-        from crossplane.function import response
 
 
         def _string_list(value):
@@ -2418,12 +2458,6 @@ spec:
             spec = xr.get("spec") or {}
             xr_name = meta["name"]
             xr_namespace = meta.get("namespace") or "default"
-            if xr_name == xr_namespace or xr_name == "default" or xr_name.startswith("kube-"):
-                response.fatal(
-                    rsp,
-                    "The Datalab service namespace must differ from its claim namespace and Kubernetes system namespaces.",
-                )
-                return
             env = _to_dict(req.context).get(
                 "apiextensions.crossplane.io/environment", {}
             )
@@ -5477,7 +5511,7 @@ spec:
                              "phase": observed.get("status", {}).get("phase") or "Pending"}
 
                 if volume.get("backups") is True:
-                    backup_name = "volume-snapshot-" + name
+                    backup_name = _resource_name("volume-snapshot-" + name, limit=52)
                     resources = _render_template(
                         req, "volumes/backup", target=namespace, pvc_name=pvc_name, volume_name=name,
                         backup_name=backup_name, snapshot_class=snapshot_class, max_snapshots=str(int(max_snapshots)),
@@ -6610,7 +6644,7 @@ spec:
             context = _to_dict(req.context)
             environment = context.get("apiextensions.crossplane.io/environment", {}) or {}
             images = environment.get("images") or {}
-            package_r_image = _safe_str(images.get("packageR")) or "ghcr.io/versioneer-tech/package-r:vnext.1.4.0-rc.1@sha256:3c048db02a4cd196cc895618f4cb773dd35f120ef3168f239ff4c5f73e323957"
+            package_r_image = _safe_str(images.get("packageR")) or "ghcr.io/versioneer-tech/package-r:vnext.1.4.0@sha256:b4ec80224f0681638fd00d42a0ac04d73cbd22cb7713c9e5211cbc6464938f95"
             rclone_image = _safe_str(images.get("rclone")) or "rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134"
             oauth2_proxy_image = _safe_str(images.get("oauth2Proxy")) or "quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"
             data_config = environment.get("packageR") or {}
@@ -10015,7 +10049,7 @@ spec:
                 conditions = (body.get("status") or {}).get("conditions") or []
                 desired = rsp.desired.resources.get(key)
                 planned = _to_dict(desired.resource) if desired else {}
-                if planned and (body.get("spec") or {}).get("forProvider", {}).get("manifest") != (planned.get("spec") or {}).get("forProvider", {}).get("manifest"):
+                if not planned or (body.get("spec") or {}).get("forProvider", {}).get("manifest") != (planned.get("spec") or {}).get("forProvider", {}).get("manifest"):
                     return False
                 return (not body.get("metadata", {}).get("deletionTimestamp")
                         and any(item.get("type") == "Ready" and item.get("status") == "True" for item in conditions)

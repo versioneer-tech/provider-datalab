@@ -2,11 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import json
-import re
 from urllib.parse import quote, urlsplit, urlunsplit
 
 from crossplane.function.proto.v1 import run_function_pb2 as fnv1
-from composition.helpers import _b64get_any, _extract_data, _postgres_connection_data, _store_resource_name, _stores, _to_dict
+from composition.helpers import _b64get_any, _extract_data, _postgres_connection_data, _postgres_url_key, _resource_name, _store_resource_name, _stores, _to_dict
 from composition.render import _render_template
 
 
@@ -87,7 +86,7 @@ def _postgres_values(data, name, store, config, env):
         else:
             continue
         # Keep the published keys used by existing per-service consumers.
-        key = re.sub(r"[^A-Za-z0-9]", "_", database).lower() + "_url"
+        key = _postgres_url_key(database)
         values[key] = url
         if external:
             parts = urlsplit(url)
@@ -126,7 +125,7 @@ def compose(req, rsp):
                     secret_name=secret_name,
                     namespace=namespace,
                     name=name,
-                    connection_name=connection_name,
+                    connection_name=_resource_name(connection_name),
                     key=key,
                     values=values,
                 )

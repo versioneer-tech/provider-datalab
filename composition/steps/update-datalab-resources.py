@@ -4,7 +4,6 @@
 import hashlib as _hashlib
 import ipaddress as _ipaddress
 import json as _json
-from crossplane.function import response
 from composition.helpers import _boolish, _safe_str, _to_dict
 from composition.render import _render_template
 
@@ -23,12 +22,6 @@ def compose(req, rsp):
     spec = xr.get("spec") or {}
     xr_name = meta["name"]
     xr_namespace = meta.get("namespace") or "default"
-    if xr_name == xr_namespace or xr_name == "default" or xr_name.startswith("kube-"):
-        response.fatal(
-            rsp,
-            "The Datalab service namespace must differ from its claim namespace and Kubernetes system namespaces.",
-        )
-        return
     env = _to_dict(req.context).get(
         "apiextensions.crossplane.io/environment", {}
     )

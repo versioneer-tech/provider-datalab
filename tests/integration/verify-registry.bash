@@ -35,9 +35,9 @@ apply_registry_datalab() {
 
 wait_for_registry() {
   log 'Waiting for the registry in the Datalab service namespace'
-  registry_runtime_namespace="$(wait_for_runtime_namespace "${DATALAB_NAME}")"
-  kube wait deployment/registry --namespace "${registry_runtime_namespace}" --for=create --timeout=10m
-  kube rollout status deployment/registry --namespace "${registry_runtime_namespace}" --timeout=10m
+  registry_runtime_namespace="$(wait_for_runtime_namespace "${DATALAB_NAME}")" || return 1
+  kube wait deployment/registry --namespace "${registry_runtime_namespace}" --for=create --timeout=10m || return 1
+  kube rollout status deployment/registry --namespace "${registry_runtime_namespace}" --timeout=10m || return 1
   verify_workload_probes "${registry_runtime_namespace}"
 }
 
@@ -62,7 +62,7 @@ find_registry_service() {
           | @tsv
         ]
         | first // ""
-      ')"
+      ')" || return 1
     if ((SECONDS >= deadline)); then
       printf 'No registry Service appeared in namespace %s within five minutes.\n' \
         "${runtime_namespace}" >&2
@@ -80,7 +80,7 @@ run_registry_probe() {
   if ! service_data="$(find_registry_service "${runtime_namespace}")"; then
     return 1
   fi
-  IFS=$'\t' read -r service_name service_ip service_port <<<"${service_data}"
+  IFS=$'\t' read -r service_name service_ip service_port <<<"${service_data}" || return 1
   if ! kube rollout status "deployment/${service_name}" \
     --namespace "${runtime_namespace}" --timeout=5m; then
     return 1
@@ -95,7 +95,7 @@ run_registry_probe() {
       --namespace "${WORKSPACE_NAMESPACE}" -o json | jq -r '
         [.status.connections[]? | select(.type == "registry" and .name == "primary" and .ready)
           | .secretRef.name] | first // ""
-      ')"
+      ')" || return 1
     if ((SECONDS >= deadline)); then
       printf 'The registry connection did not become ready within five minutes.\n' >&2
       return 1
@@ -106,7 +106,7 @@ run_registry_probe() {
 
   log 'Running an authenticated registry blob write/read probe'
   kube delete "pod/${PROBE_NAME}" --namespace "${WORKSPACE_NAMESPACE}" \
-    --ignore-not-found --wait=true
+    --ignore-not-found --wait=true || return 1
   if ! render_template "${MANIFEST_DIR}/registry/client.yaml" \
     PROBE_NAME "${PROBE_NAME}" \
     PROBE_NAMESPACE "${WORKSPACE_NAMESPACE}" \

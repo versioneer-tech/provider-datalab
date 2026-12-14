@@ -24,8 +24,8 @@ Snapshot checks require a matching StorageClass and VolumeSnapshotClass with
 `Delete` policy, the snapshot APIs, and snapshot management permissions. The
 probe checks access for the test identity, Crossplane, and the Kubernetes
 provider. Supply `--snapshot-class` to enable it. Without that option, snapshot
-checks are skipped on existing targets; the volume and Valkey profiles are
-skipped in full. With that option, failed snapshot
+checks are skipped on existing targets; the volume profile is skipped in full.
+Valkey still checks service access and connection publication. With that option, failed snapshot
 prerequisites stop the run.
 After setup, volume tests check the generated backup ServiceAccount's access.
 Other PVCs, Secrets, snapshot contents, class changes, and snapshots in another

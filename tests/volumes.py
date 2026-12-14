@@ -69,6 +69,20 @@ def main():
     assert manifest(changed, key("analysis", "backup", "cronjob"))["spec"]["schedule"] == "0 */6 * * *"
     print("PASS enabled host volumes get scheduled backups with a default limit of two snapshots")
 
+    boundary = deepcopy(source)
+    names = ["v" * 36, "v" * 40, "v" * 39 + "w"]
+    boundary["spec"]["volumes"] = {name: {"backups": True} for name in names}
+    bounded = render(args, env, boundary, [])
+    jobs = [manifest(bounded, key(name, "backup", "cronjob")) for name in names]
+    assert jobs[0]["metadata"]["name"] == "volume-snapshot-" + names[0]
+    assert len({job["metadata"]["name"] for job in jobs}) == len(names)
+    for name, backup in zip(names, jobs):
+        assert len(backup["metadata"]["name"]) <= 52
+        account = backup["spec"]["jobTemplate"]["spec"]["template"]["spec"]["serviceAccountName"]
+        assert account == manifest(bounded, key(name, "backup", "account"))["metadata"]["name"]
+        assert account == manifest(bounded, key(name, "backup", "role"))["metadata"]["name"]
+    print("PASS maximum-length volume names have distinct bounded backup names and matching permissions")
+
     sleeping = deepcopy(source)
     sleeping["spec"]["vclusters"] = {"vc0": {"hibernated": True}}
     independent = render(args, env, sleeping, [])

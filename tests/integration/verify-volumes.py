@@ -216,16 +216,28 @@ def main():
     print("PASS backup retention preserves current recovery points and unrelated snapshots", flush=True)
 
     probe("analysis", "printf after-backup > /data/marker; sync")
-    volumes({"recovered": {"storage": restore_storage, "backups": True, "restoreFrom": recovery["metadata"]["name"]}})
-    present("pvc/volume-recovered")
-    present("cronjob/volume-snapshot-recovered")
-    assert probe("recovered", "cat /data/marker") == "snapshot-value"
-    probe("recovered", "printf restored-only > /data/marker; sync")
+    restored_volume = "recovered-" + "a" * 30
+    volumes({restored_volume: {"storage": restore_storage, "backups": True, "restoreFrom": recovery["metadata"]["name"]}})
+    present("pvc/volume-" + restored_volume)
+
+    def restored_schedule():
+        return next((job for job in json.loads(kube("get", "cronjobs", "-o", "json"))["items"]
+                     if job["spec"]["jobTemplate"]["spec"]["template"]["metadata"].get("labels", {}).get(
+                         "datalabs.versioneer.at/volume-backup") == restored_volume), None)
+
+    schedule = wait_for(restored_schedule, "The maximum-length volume did not get a backup schedule")
+    schedule_name = schedule["metadata"]["name"]
+    assert len(schedule_name) <= 52
+    assert schedule["spec"]["jobTemplate"]["spec"]["template"]["spec"]["serviceAccountName"] == schedule_name
+    present("serviceaccount/" + schedule_name)
+    present("role/" + schedule_name)
+    assert probe(restored_volume, "cat /data/marker") == "snapshot-value"
+    probe(restored_volume, "printf restored-only > /data/marker; sync")
     assert probe("analysis", "cat /data/marker") == "after-backup"
     assert get("pvc/volume-analysis")["metadata"]["uid"] == uid
-    volumes({"recovered": None})
-    wait_for(lambda: get("pvc/volume-recovered") is None and get("cronjob/volume-snapshot-recovered") is None
-             and get("serviceaccount/volume-snapshot-recovered") is None, "Restored volume removal did not finish")
+    volumes({restored_volume: None})
+    wait_for(lambda: get("pvc/volume-" + restored_volume) is None and get("cronjob/" + schedule_name) is None
+             and get("serviceaccount/" + schedule_name) is None, "Restored volume removal did not finish")
     assert get("cronjob/volume-snapshot-analysis") is not None
     assert get("pvc/volume-analysis")["metadata"]["uid"] == uid
     assert status(2)["backup"] == entry["backup"]

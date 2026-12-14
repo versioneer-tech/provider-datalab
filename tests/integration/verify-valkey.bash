@@ -20,6 +20,7 @@ readonly CONNECTION_SECRET="${DATALAB_NAME}-${store_type}-verify"
 readonly PROBE_NAME="${DATALAB_NAME}"
 readonly STORE_NAMESPACE="${DATALAB_NAME}"
 probe_value=""
+VALKEY_SNAPSHOTS=false
 
 apply_store_datalab() {
   log "Applying the ${store_type} verification Datalab"
@@ -70,20 +71,20 @@ import base64, json, sys
 value = json.loads(base64.b64decode(sys.stdin.read()))
 assert value == {"sessions": "sessions:", "jobs": "jobs:"}
 print(value["sessions"], value["jobs"])
-')"
-  read -r valkey_prefix valkey_other_prefix <<<"${prefixes}"
+')" || return 1
+  read -r valkey_prefix valkey_other_prefix <<<"${prefixes}" || return 1
   kube wait networkpolicy/allow-internal-ingress --namespace "${STORE_NAMESPACE}" \
-    --for=create --timeout=5m
+    --for=create --timeout=5m || return 1
   log "Running an in-cluster ${store_type} write/read probe"
   kube delete "pod/${PROBE_NAME}" --namespace "${WORKSPACE_NAMESPACE}" \
-    --ignore-not-found --wait=true
+    --ignore-not-found --wait=true || return 1
   render_template "${MANIFEST_DIR}/${store_type}/client.yaml" \
     PROBE_NAME "${PROBE_NAME}" \
     PROBE_NAMESPACE "${WORKSPACE_NAMESPACE}" \
     CLIENT_IMAGE "${CLIENT_IMAGE}" \
     KEY_PREFIX "${valkey_prefix}" OTHER_KEY_PREFIX "${valkey_other_prefix}" \
     PROBE_VALUE "${probe_value}" \
-    CONNECTION_SECRET "${CONNECTION_SECRET}" | kube apply -f -
+    CONNECTION_SECRET "${CONNECTION_SECRET}" | kube apply -f - || return 1
 
   wait_for_probe "${WORKSPACE_NAMESPACE}" "${PROBE_NAME}"
 }
@@ -111,7 +112,7 @@ set_valkey_backups() {
 verify_valkey_backup() {
   set_valkey_backups true || return 1
   kube wait cronjob/valkey-verify-backup --namespace "${STORE_NAMESPACE}" \
-    --for=create --timeout=5m
+    --for=create --timeout=5m || return 1
   local claim
   claim="$(kube get pod/valkey-verify-0 --namespace "${STORE_NAMESPACE}" -o json | python3 -c '
 import json, sys
@@ -120,7 +121,7 @@ volumes = {v["name"]: v.get("persistentVolumeClaim", {}).get("claimName") for v 
 claims = {volumes.get(m["name"]) for c in pod["spec"]["containers"] for m in c.get("volumeMounts", []) if m["mountPath"] == "/data"}
 assert len(claims) == 1 and None not in claims
 print(next(iter(claims)))
-')"
+')" || return 1
   check_volume_backup_access "${STORE_NAMESPACE}" "${claim}" valkey-verify-backup || return 1
   python3 "${INTEGRATION_DIR}/verify-valkey.py" \
     --kubeconfig "${PROVIDER_DATALAB_KUBECONFIG}" --context "${KUBECTL_CONTEXT}" \
@@ -166,7 +167,7 @@ cleanup_successful_verification() {
 
 main() {
   require_cluster
-  snapshot_tests_available verify-valkey || return 0
+  if snapshot_tests_available verify-valkey; then VALKEY_SNAPSHOTS=true; fi
   require_command openssl
   probe_value="$(openssl rand -hex 12)"
   apply_store_datalab
@@ -182,7 +183,7 @@ main() {
   fi
   python3 "${INTEGRATION_DIR}/verify-service-connections.py" \
     --kubeconfig "${PROVIDER_DATALAB_KUBECONFIG}" --context "${KUBECTL_CONTEXT}" --namespace "${WORKSPACE_NAMESPACE}" --datalab "${DATALAB_NAME}"
-  if ! verify_valkey_backup; then
+  if [[ "${VALKEY_SNAPSHOTS}" == true ]] && ! verify_valkey_backup; then
     show_store_diagnostics
     printf 'Valkey backup verification resources were kept for diagnosis.\n' >&2
     exit 1

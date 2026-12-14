@@ -4,6 +4,8 @@
 """Check integration target selection and capability probes."""
 
 import runpy
+import base64
+import json
 import shlex
 import subprocess
 import unittest
@@ -17,6 +19,93 @@ from helpers import ROOT
 
 
 class HarnessTests(unittest.TestCase):
+    def test_service_helpers_propagate_mandatory_failures_inside_conditionals(self):
+        prefixes = base64.b64encode(json.dumps({'sessions': 'sessions:', 'jobs': 'jobs:'}).encode()).decode()
+        setup = '''
+set -euo pipefail
+POSTGRES_NAMESPACE=test-runtime
+DATALAB_NAME=test-team
+WORKSPACE_NAMESPACE=test-workspace
+CONNECTION_SECRET=test-connection
+POSTGRES_URL_KEY=verify_url
+STORE_NAMESPACE=test-runtime
+store_type=valkey
+PROBE_NAME=test-probe
+MANIFEST_DIR=/test-manifests
+CLIENT_IMAGE=test-image
+POSTGRES_CLIENT_IMAGE=test-image
+probe_value=test-value
+log() { :; }
+verify_workload_probes() { [[ "$fault" != probes ]]; }
+wait_for_connection_secret() { [[ "$fault" != connection ]]; }
+wait_for_runtime_namespace() { [[ "$fault" != discovery ]] || return 1; printf test-runtime; }
+resource_budget() { [[ "$fault" != budget ]]; }
+render_template() { [[ "$fault" != render ]] || return 1; printf '{}'; }
+wait_for_probe() { [[ "$fault" != probe ]]; }
+jq() { local body; body="$(cat)"; [[ "$body" != *'"backup":'* ]]; }
+kube() {
+  [[ "$fault" != "kube-$1" ]] || return 1
+  if [[ "$1" == get && "$2" == cluster.* ]]; then
+    if [[ "$fault" == backup ]]; then printf '%s' '{"spec":{"backup":{}}}'; else printf '{}'; fi
+  elif [[ "$1" == get && "$2" == secret/* ]]; then
+    if [[ "$fault" == prefixes ]]; then printf invalid-base64; else printf '%s' "$fixture_prefixes"; fi
+  elif [[ "$1" == apply ]]; then
+    cat >/dev/null
+  fi
+}
+fault="$1"
+fixture_prefixes="$2"
+'''
+        cases = (
+            ('postgres', 'wait_for_postgres', ('kube-wait', 'kube-get', 'connection', 'backup', 'probes')),
+            ('postgres', 'run_postgres_probe', ('kube-wait', 'budget', 'kube-delete', 'render', 'kube-apply', 'probe')),
+            ('registry', 'wait_for_registry', ('discovery', 'kube-wait', 'kube-rollout', 'probes')),
+            ('valkey', 'run_store_probe', ('kube-get', 'prefixes', 'kube-wait', 'kube-delete', 'render', 'kube-apply', 'probe')),
+        )
+        for service, name, faults in cases:
+            source = (ROOT / f'tests/integration/verify-{service}.bash').read_text()
+            body = source.split(name + '() {\n', 1)[1].split('\n}\n', 1)[0]
+            script = setup + '\n' + name + '() {\n' + body + '\n}\nif ! ' + name + '; then exit 1; fi\n'
+            for fault in ('none', *faults):
+                with self.subTest(service=service, helper=name, fault=fault):
+                    result = subprocess.run(['bash', '-c', script, 'test', fault, prefixes],
+                                            capture_output=True, text=True, timeout=10)
+                    self.assertEqual(result.returncode, 0 if fault == 'none' else 1, result.stdout + result.stderr)
+
+    def test_valkey_service_checks_continue_without_optional_snapshots(self):
+        source = (ROOT / 'tests/integration/verify-valkey.bash').read_text()
+        body = source.split('main() {\n', 1)[1].split('\n}\n', 1)[0]
+        script = '''
+set -euo pipefail
+VALKEY_SNAPSHOTS=false
+INTEGRATION_DIR=/test-integration
+PROVIDER_DATALAB_KUBECONFIG=/test/cluster
+KUBECTL_CONTEXT=test-context
+WORKSPACE_NAMESPACE=workspace
+DATALAB_NAME=test-valkey
+require_cluster() { :; }
+require_command() { :; }
+openssl() { printf test-marker; }
+apply_store_datalab() { printf 'apply\\n'; }
+wait_for_store() { printf 'ready\\n'; }
+run_store_probe() { printf 'service probe\\n'; }
+python3() { printf 'connections\\n'; }
+verify_valkey_backup() { printf 'backup probe\\n'; }
+cleanup_successful_verification() { printf 'cleanup\\n'; }
+show_store_diagnostics() { printf 'unexpected diagnostics\\n'; }
+snapshot_result="$1"
+snapshot_tests_available() { return "$snapshot_result"; }
+'''
+        script += '\nmain() {\n' + body + '\n}\nmain\n'
+        for result_code in ('0', '1'):
+            with self.subTest(snapshot_result=result_code):
+                result = subprocess.run(['bash', '-c', script, 'test', result_code],
+                                        capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn('service probe\nconnections\n', result.stdout)
+                self.assertIn('cleanup', result.stdout)
+                self.assertEqual('backup probe' in result.stdout, result_code == '0')
+
     def test_browser_only_requests_wait_for_the_browser_rollout(self):
         source = (ROOT / 'tests/integration/verify-s3.bash').read_text()
         body = source.split('verify_disabled_s3() {\n', 1)[1].split('\n}\n', 1)[0]
@@ -224,6 +313,7 @@ export PROVIDER_DATALAB_CLUSTER=existing
 export PROVIDER_DATALAB_KUBECONFIG=/test/selected.kubeconfig
 unset PROVIDER_DATALAB_CONTEXT
 source "$1"
+require_command() { :; }
 kube() { printf 'unexpected Kubernetes call\\n'; }
 require_cluster
 '''

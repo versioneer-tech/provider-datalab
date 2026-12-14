@@ -69,6 +69,12 @@ Its referenced Secret supplies `host`, `port`, `user`, `password`, `dbname`,
 The additional `<datalab>-postgres-pg0` Secret in the claim namespace supplies
 `dev_url` and `prod_url`. When the platform enables an external TLSRoute,
 it also supplies `dev_url_external` and `prod_url_external`.
+URL keys use lowercase database names with punctuation replaced by underscores.
+Names in one instance must produce distinct keys; `Sales Data` and `sales-data`
+cannot be declared together. With an external TLSRoute, the combined
+`<store>-<datalab>` hostname label must fit in 63 characters, and the complete
+hostname must fit in 253 characters. Shorten either name or the platform domain
+if provisioning reports an invalid hostname.
 External connections require a client that supports direct TLS with SNI.
 
 ### Connect from a workload

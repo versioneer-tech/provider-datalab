@@ -12,17 +12,20 @@ from composition.helpers import (
     _safe_str,
     _s3_exports,
     _to_dict,
+    _validate_datalab_names,
 )
 
 
 def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
+    xr = _to_dict(req.observed.composite.resource)
+    context = _to_dict(req.context)
+    environment = context.get("apiextensions.crossplane.io/environment", {}) or {}
     try:
-        exports = _s3_exports((_to_dict(req.observed.composite.resource).get("spec") or {}))
+        _validate_datalab_names(xr["metadata"], xr.get("spec") or {}, environment)
+        exports = _s3_exports(xr.get("spec") or {})
     except ValueError as error:
         response.fatal(rsp, str(error))
         return
-    context = _to_dict(req.context)
-    environment = context.get("apiextensions.crossplane.io/environment", {}) or {}
     data = environment.get("packageR") or {}
     data_enabled = data.get("enabled")
     if data_enabled is None:

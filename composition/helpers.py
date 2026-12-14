@@ -173,6 +173,40 @@ def _stores(spec, kind):
             if isinstance(config, dict) and config.get("type") == kind}
 
 
+def _postgres_url_key(database):
+    return re.sub(r"[^A-Za-z0-9]", "_", database).lower() + "_url"
+
+
+def _validate_datalab_names(metadata, spec, environment):
+    name = metadata["name"]
+    if len(name) > 63 or not re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?", name):
+        raise ValueError("Datalab names must be lowercase DNS labels of 1-63 characters.")
+    if name == (metadata.get("namespace") or "default") or name == "default" or name.startswith("kube-"):
+        raise ValueError("The Datalab service namespace must differ from its claim namespace and Kubernetes system namespaces.")
+    for store, config in _stores(spec, "postgres").items():
+        keys = [_postgres_url_key(database) for database in config["names"]]
+        if len(set(keys)) != len(keys):
+            raise ValueError(f"PostgreSQL stores.{store}.names must produce distinct connection URL keys; case and punctuation can map to the same key.")
+
+    ingress = environment.get("ingress") or {}
+    route = environment.get("httpRoute") or {}
+    domain = _safe_str(ingress.get("domain"))
+    exposed = _boolish(ingress.get("enabled")) or _boolish(route.get("enabled"))
+    services = (_boolish((environment.get("packageR") or {}).get("enabled", True))
+                or _boolish((environment.get("registry") or {}).get("enabled", False)))
+    hosts = [name] if spec.get("vclusters") or (exposed and services) else []
+    postgres_route = (environment.get("database") or {}).get("tlsRoute") or {}
+    if all(postgres_route.get(key) for key in ("parentName", "parentNamespace", "sectionName")):
+        hosts.extend(f"{store}-{name}" for store in _stores(spec, "postgres"))
+    for host in hosts:
+        hostname = f"{host}.{domain}" if domain else host
+        if len(hostname) > 253 or any(
+            len(label) > 63 or not re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?", label)
+            for label in hostname.split(".")
+        ):
+            raise ValueError("Generated service hostnames must use DNS labels of at most 63 characters and at most 253 characters in total; shorten the Datalab name, store name, or ingress.domain.")
+
+
 def _postgres_connection_data(data, cluster, namespace):
     from urllib.parse import quote
 

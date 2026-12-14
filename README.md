@@ -41,6 +41,9 @@ spec:
   users: [joe]
 ```
 
+This example requests no virtual cluster, managed store, or named volume.
+The data browser is enabled by default and needs the input storage Secret.
+
 Use existing Keycloak usernames. For object-storage services, create the
 Datalab's [input storage Secret](docs/how-to-guides/installation.md#6-supply-storage-credentials).
 Follow [Managed services](docs/how-to-guides/usage_concepts.md) for

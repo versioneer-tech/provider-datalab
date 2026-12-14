@@ -278,7 +278,7 @@ Existing backend bucket and optional object-key prefix.
         <td><b>names</b></td>
         <td>[]string</td>
         <td>
-          PostgreSQL database names, or Valkey key prefixes without the final colon. Defaults to one name, default. Names share the instance credentials; Valkey prefixes are not an access boundary. Minimum items: 1. Maximum items: 100.<br/>
+          PostgreSQL database names, or Valkey key prefixes without the final colon. Defaults to one name, default. PostgreSQL names must produce distinct connection URL keys after lowercasing and replacing punctuation with underscores. Names share the instance credentials; Valkey prefixes are not an access boundary. Minimum items: 1. Maximum items: 100.<br/>
           <br/>
             <i>Default</i>: [default]<br/>
         </td>

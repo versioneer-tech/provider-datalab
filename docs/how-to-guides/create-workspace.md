@@ -11,7 +11,9 @@ any public service route used below.
 Use the claim namespace and Keycloak realm configured during
 [installation](installation.md). Select an existing username in that realm.
 Choose a Datalab name that is unique across the host cluster and differs from
-the claim namespace.
+the claim namespace. Use 1–63 lowercase letters, digits, or hyphens, starting
+and ending with a letter or digit. Do not use `default` or a
+name starting with `kube-`.
 
 The input storage Secret must have the same name as the Datalab: `s-joe`
 in this example. Its namespace is `storage.secretNamespace` (`datalab` here),

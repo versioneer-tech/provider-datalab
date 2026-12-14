@@ -13,6 +13,25 @@ from helpers import HELPER_SOURCE, load_helpers
 
 
 class HelperTests(unittest.TestCase):
+    def test_datalab_names_and_complete_hostnames_fit_namespace_and_dns_limits(self):
+        validate = load_helpers('_validate_datalab_names')['_validate_datalab_names']
+        for name in ('a' * 64, 'team.example', 'default', 'kube-team', 'workspace'):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                validate({'name': name, 'namespace': 'workspace'}, {}, {})
+        validate({'name': '0team', 'namespace': 'workspace'}, {}, {})
+        metadata = {'name': 'a' * 32, 'namespace': 'workspace'}
+        spec = {'stores': {'b' * 30: {'type': 'postgres'}}}
+        environment = {'ingress': {'domain': 'example.test'}, 'database': {'tlsRoute': {
+            'parentName': 'gateway', 'parentNamespace': 'gateway', 'sectionName': 'postgres'}}}
+        validate(metadata, spec, environment)
+        spec['stores'] = {'b' * 32: {'type': 'postgres'}}
+        with self.assertRaisesRegex(ValueError, 'Generated service hostnames'):
+            validate(metadata, spec, environment)
+        spec['stores'] = {'pg0': {'type': 'postgres'}}
+        for domain in ('a' * 64 + '.test', '.test', '.'.join(['a' * 63] * 4)):
+            with self.subTest(domain=domain), self.assertRaisesRegex(ValueError, 'Generated service hostnames'):
+                validate(metadata, spec, {**environment, 'ingress': {'domain': domain}})
+
     def token(self, stored=None, old=None, pending=()):
         namespace = load_helpers("_b64get_any")
         namespace.update(secrets=secrets, require_secret=lambda *args: stored or {}, _to_dict=lambda value: value)

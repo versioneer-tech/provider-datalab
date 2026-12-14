@@ -58,6 +58,9 @@ def check_postgres_users(args, env, observed, resources):
     assert [database["spec"]["name"] for database in databases] == ["Sales Data"]
     assert re.fullmatch(r"[a-z0-9-]+", databases[0]["metadata"]["name"])
     assert special["connection-s-jim-postgres-pg0"]["stringData"]["sales_data_url"].endswith("/Sales%20Data")
+    ambiguous = deepcopy(unusual)
+    ambiguous["spec"]["stores"]["pg0"]["names"] = ["Sales Data", "sales-data"]
+    render(args, env, ambiguous, observed, error="distinct connection URL keys")
     account_secrets = [body["spec"]["forProvider"]["manifest"] for body in special.values()
                       if body.get("kind") == "Object" and body.get("spec", {}).get("forProvider", {}).get("manifest", {}).get("type") == "kubernetes.io/basic-auth"]
     assert len(account_secrets) == 1
@@ -122,7 +125,9 @@ def check_names(args, env, observed):
         "v" * 63: {"type": "valkey", "storage": "1Gi", "backups": True},
         "p" * 63: {"type": "postgres", "storage": "1Gi", "backups": True},
     }
-    long_resources = render(args, env, longest, observed)
+    internal = deepcopy(env)
+    internal["data"]["database"].pop("tlsRoute", None)
+    long_resources = render(args, internal, longest, observed)
     schedules = [body["spec"]["forProvider"]["manifest"] for body in long_resources.values()
                  if body.get("kind") == "Object" and body["spec"]["forProvider"]["manifest"]["kind"] in ("CronJob", "ScheduledBackup")]
     assert len(schedules) == 2
@@ -130,6 +135,11 @@ def check_names(args, env, observed):
     assert all(len(job["metadata"]["name"] + "-20000101000000") <= 63
                for job in schedules if job["kind"] == "ScheduledBackup")
     print("PASS maximum-length store names produce valid backup schedule names", flush=True)
+    for body in long_resources.values():
+        if body.get("kind") == "Secret":
+            assert all(len(value) <= 63 for value in body["metadata"].get("labels", {}).values())
+    if env["data"].get("database", {}).get("tlsRoute"):
+        render(args, env, longest, observed, error="Generated service hostnames")
 
 
 def check_password_replacement(args, env, observed):

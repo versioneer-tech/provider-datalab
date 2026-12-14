@@ -206,7 +206,7 @@ render_template() {
   shift
   local rendered placeholder value
 
-  rendered="$(<"${source}")"
+  rendered="$(<"${source}")" || return 1
   while (($#)); do
     if (($# < 2)); then
       printf 'Template variable has no value for %s.\n' "${source}" >&2
