@@ -270,10 +270,12 @@ and policy are ready. There is no platform opt-in setting.
 Keycloak 26.8.1 or later is required. Default identity scopes must contain no
 role grants or role mappers.
 
-### Use the virtual API for workload access
+<a id="use-the-virtual-api-for-workload-access"></a>
 
-Workload clients authenticate to the virtual Kubernetes API with the existing
-Keycloak token and configured vcluster role. Kubernetes RBAC authorizes
+### Use the virtual cluster's Kubernetes API for workload access
+
+Workload clients authenticate to the virtual cluster's Kubernetes API with the
+existing Keycloak token and configured vcluster role. Kubernetes RBAC authorizes
 resource operations, Pod discovery, and `pods/portforward`. A namespace-profile
 token can forward ports where its role permits; it does not need `ws_access`.
 A `ws_api`-only service account cannot access the virtual cluster.
@@ -291,6 +293,6 @@ described in [ADR-001](0001-use-the-datalab-crd-as-the-workspace-contract.md#use
 - The platform must provide identity-only default scopes. A service account
   with `ws_api` alone cannot access a virtual cluster.
 - Render tests check configuration. Live tests must inspect issued user tokens
-  and use them against the virtual API. Namespace access must work, cluster
-  access must fail, unassigned roles must stay absent, and exchange with the
-  `ws_access` or `ws_admin` scope must fail.
+  and use them against the virtual cluster's Kubernetes API. Namespace access
+  must work, cluster access must fail, unassigned roles must stay absent, and
+  exchange with the `ws_access` or `ws_admin` scope must fail.

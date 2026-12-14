@@ -8,7 +8,7 @@ files and uses them to connect.
 
 <a id="api-access"></a>
 
-The virtual API for `vc0` is:
+The Kubernetes API endpoint for virtual cluster `vc0` is:
 
 ```text
 https://s-joe.lab.acme.com/.vc0

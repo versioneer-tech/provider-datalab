@@ -72,9 +72,9 @@ The connection reports the target instance, namespace, Kubernetes role,
 and readiness. Its Secret contains a kubeconfig without a stored
 user access token. The caller supplies a token with the selected role.
 
-The virtual API validates the token and maps only that instance's profile
-roles into Kubernetes groups. RBAC permits operations in the configured
-namespace. Removing a profile removes its managed grants and binding. A
+The virtual cluster's Kubernetes API validates the token and maps only that
+instance's profile roles into Kubernetes groups. RBAC permits operations in
+the configured namespace. Removing a profile removes its managed grants and binding. A
 hibernated or resuming cluster does not report a ready connection.
 
 ## Consequences
@@ -83,8 +83,9 @@ hibernated or resuming cluster does not report a ready connection.
   connections use dots between the same components.
 - A namespace token must work in its namespace and fail for cluster-wide
   operations and other profiles.
-- Validation must inspect issued tokens and test the virtual API. Rendered
-  mapper configuration alone does not prove restricted access.
+- Validation must inspect issued tokens and test the virtual cluster's
+  Kubernetes API. Rendered mapper configuration alone does not prove restricted
+  access.
 
 The [configuration guide](../how-to-guides/vcluster.md) describes workspace setup;
 the [access guide](../how-to-guides/vcluster-access.md) describes client use.

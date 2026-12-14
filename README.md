@@ -19,7 +19,8 @@ The platform operator manages the host cluster and shared services.
 
 Use the [documentation site](https://provider-datalab.versioneer.at/).
 Select your installed package version in the documentation site's version menu.
-The [overview](docs/overview.md) explains the host and virtual APIs.
+The [overview](docs/overview.md) explains the host and virtual clusters and their
+Kubernetes APIs.
 Platform operators start with [Installation](docs/how-to-guides/installation.md).
 For application access, use [Access a virtual cluster](docs/how-to-guides/vcluster-access.md)
 and [Run your first workload](docs/tutorials/first-workload.md).

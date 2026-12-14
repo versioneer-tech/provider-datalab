@@ -209,10 +209,12 @@ grants after each check, and requests exact profile scopes. It checks
 namespace access, denied escalation, role downgrade, and revocation of tokens
 that have not expired. Downloaded helpers must return the caller token unchanged.
 
-Storage checks create an application PVC through the virtual API and mount it in ordinary Pods. Workload
-replacement, vCluster hibernation, and control-plane restart must keep the
+Storage checks create an application PVC through the virtual cluster's
+Kubernetes API and mount it in ordinary Pods. Workload replacement, vCluster
+hibernation, and control-plane restart must keep the
 same claim and files. Oversized virtual Pods must report host CPU and memory
-quota rejection. Controller installation uses only the virtual API.
+quota rejection. Controller installation uses only the virtual cluster's
+Kubernetes API.
 
 Named-volume checks mount a Datalab host PVC through an explicit binding.
 Virtual claim replacement and binding removal must keep file contents, the host

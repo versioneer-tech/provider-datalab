@@ -35,8 +35,8 @@ administration. `ws_api` permits service credential access through the
 That API is a separate platform component; Provider Datalab does not install it.
 Configure its audience only when integrating it into your platform.
 
-Virtual APIs and private exports require their own roles. `ws_admin` or
-`ws_api` alone does not authorize either.
+Virtual cluster access and private exports require their own roles.
+`ws_admin` or `ws_api` alone does not authorize either.
 
 | Managed group or account | Assigned Datalab client roles |
 | --- | --- |
@@ -236,8 +236,9 @@ Reconciliation removes a deleted or renamed profile's scopes and managed grants.
 Instance deletion removes its profiles too. Issued JWTs can retain claims until
 expiry; see [revocation](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#token-revocation).
 For [delegated access](vcluster-access.md#delegated-access), give the recipient
-the selected profile and exchanged access token. The virtual API maps `sub`
-to the username and profile roles to `datalab:<datalab>:<role>` groups for RBAC.
+the selected profile and exchanged access token. The virtual cluster's
+Kubernetes API maps `sub` to the username and profile roles to
+`datalab:<datalab>:<role>` groups for RBAC.
 
 ### Role selection scenarios
 
@@ -256,7 +257,8 @@ to the username and profile roles to `datalab:<datalab>:<role>` groups for RBAC.
 
 ## Credential Secrets and machine access
 
-Workload clients use the [virtual API and Kubernetes RBAC](vcluster-access.md#api-access).
+Workload clients use the [virtual cluster's Kubernetes API and Kubernetes
+RBAC](vcluster-access.md#api-access).
 They do not need the runtime OAuth Secret below. See
 [Workload access](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#workload-access) for the network boundary.
 
@@ -275,9 +277,10 @@ roles, including virtual cluster administration. Restrict Secret reads to
 authorized callers. Client credentials always represent that account; request
 each required profile or API scope explicitly.
 
-Virtual API profile Secrets contain public settings and no credentials. See
-[virtual API access](vcluster-access.md#api-access) for credential files. Permission to
-download a profile is separate from permission to read service credentials.
+Virtual cluster connection profile Secrets contain public settings and no
+credentials. See [virtual cluster access](vcluster-access.md#api-access) for
+credential files. Permission to download a profile is separate from permission
+to read service credentials.
 
 ## OAuth2 discovery
 

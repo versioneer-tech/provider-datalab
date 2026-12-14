@@ -134,7 +134,7 @@ to containers without the corresponding resource settings.
 | `iam.extraAudiences` | `[]` | Additional audiences for tokens issued by the Datalab client. The Datalab audience is always included. |
 | `ingress.enabled` | `false` | Public browser and registry Ingress. |
 | `ingress.class` | Empty | Required when Ingress exposure is enabled. |
-| `ingress.domain` | Not set | Required host suffix for public services and virtual APIs, with either routing method. |
+| `ingress.domain` | Not set | Required host suffix for public services and Kubernetes APIs of virtual clusters, with either routing method. |
 | `ingress.secret` | Empty | TLS Secret; required when Ingress exposure is enabled. |
 | `ingress.annotations` | `{}` | Annotations on service Ingress objects. |
 | `httpRoute.enabled` | `false` | Public browser and registry Gateway routes. |
@@ -296,7 +296,7 @@ platform controls when needed.
 
 The DNS rule lets the data browser and registry resolve storage hosts and lets
 workloads resolve their vCluster Service. Same-namespace rules permit access
-to the Datalab's virtual API.
+to the Kubernetes APIs of the Datalab's virtual clusters.
 
 ### External and internal ranges
 
@@ -304,8 +304,8 @@ Exclude host Pod and Service CIDRs from external egress to protect other teams.
 Use explicit internal rules for backends in other namespaces; see
 [Network access](#network-access) and the [network settings](#network-rules).
 With external egress disabled, same-namespace traffic, required service DNS,
-and the Datalab's virtual API remain allowed. Standard NetworkPolicy cannot
-express ordered deny rules or DNS-name rules.
+and the Kubernetes APIs of the Datalab's virtual clusters remain allowed.
+Standard NetworkPolicy cannot express ordered deny rules or DNS-name rules.
 
 ### Service policies
 
@@ -314,7 +314,7 @@ express ordered deny rules or DNS-name rules.
 | Data browser | Internal packageR on TCP 8888; permanent access on TCP 4180, or TCP 8083 with declared export shares. |
 | S3 | Gateway on TCP 8080. Browser and S3 proxies reach IAM on TCP 8080 in `iam.namespace`. |
 | Registry | TCP 5000; the health listener stays private. |
-| Virtual API | Gateway on TCP 8443, plus required control-plane and DNS traffic. |
+| Virtual cluster's Kubernetes API | Gateway on TCP 8443, plus required control-plane and DNS traffic. |
 | Named-volume backups | DNS and API TCP 443/6443; no source PVC mount. |
 
 Object-storage traffic follows the Datalab's egress rules. Set `iam.namespace`

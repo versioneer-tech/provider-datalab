@@ -609,7 +609,7 @@ Current observed state of the datalab.
         <td><b><a href="#datalabstatusconnectionsindex">connections</a></b></td>
         <td>[]object</td>
         <td>
-          Service and virtual API connection metadata. Managed service and custom connections are ready when their published Secret in the Datalab namespace matches the available source. Readiness does not confirm delivery into a virtual cluster or caller authorization.<br/>
+          Connection metadata for services and virtual clusters. Managed service and custom connections are ready when their published Secret in the Datalab namespace matches the available source. Readiness does not confirm delivery into a virtual cluster or caller authorization.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -659,7 +659,7 @@ Current observed state of the datalab.
         <td><b>name</b></td>
         <td>string</td>
         <td>
-          Service instance name, primary for storage or registry, a custom Secret name, or vclusters.&lt;instance&gt;.&lt;group&gt; for a virtual API profile.<br/>
+          Service instance name, primary for storage or registry, a custom Secret name, or vclusters.&lt;instance&gt;.&lt;group&gt; for a virtual cluster connection profile.<br/>
         </td>
         <td>true</td>
       </tr><tr>
@@ -673,7 +673,7 @@ Current observed state of the datalab.
         <td><b><a href="#datalabstatusconnectionsindexsecretref">secretRef</a></b></td>
         <td>object</td>
         <td>
-          Secret with service credentials or public virtual API settings. Read its name and namespace from this reference.<br/>
+          Secret with service credentials or public virtual cluster connection settings. Read its name and namespace from this reference.<br/>
         </td>
         <td>true</td>
       </tr><tr>
@@ -689,14 +689,14 @@ Current observed state of the datalab.
         <td><b>endpoint</b></td>
         <td>string</td>
         <td>
-          Service or virtual API address. Managed stores can use separate host and port values in their connection Secrets.<br/>
+          Address of the service or the virtual cluster's Kubernetes API. Managed stores can use separate host and port values in their connection Secrets.<br/>
         </td>
         <td>false</td>
       </tr><tr>
         <td><b>group</b></td>
         <td>string</td>
         <td>
-          Virtual API profile name; present for vcluster connections.<br/>
+          Virtual cluster connection profile name; present for vcluster connections.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -724,7 +724,7 @@ Current observed state of the datalab.
         <td><b>role</b></td>
         <td>string</td>
         <td>
-          Kubernetes ClusterRole granted to the virtual API profile.<br/>
+          Kubernetes ClusterRole granted to the virtual cluster connection profile.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -740,7 +740,7 @@ Current observed state of the datalab.
 ### Datalab.status.connections[index].secretRef
 <sup><sup>[↩ Parent](#datalabstatusconnectionsindex)</sup></sup>
 
-Secret with service credentials or public virtual API settings. Read its name and namespace from this reference.
+Secret with service credentials or public virtual cluster connection settings. Read its name and namespace from this reference.
 
 <table>
     <thead>

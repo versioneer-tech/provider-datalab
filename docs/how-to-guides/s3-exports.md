@@ -177,8 +177,12 @@ contain the Datalab audience, regardless of workspace membership.
 For API requests, obtain a token through the configured login application or
 exchange service. It must contain audience `s-joe` and role `s3_vienna` under
 `resource_access.s-joe.roles`. Send `Authorization: Bearer <access_token>` on
-each catalog and asset request. Without a token or valid export session, API requests return
-401; only the share page starts browser login.
+each catalog and asset request. Without a token or valid export session, API
+requests return 401. Opening a protected share, catalog, or direct download in
+a browser starts login and returns to the complete original path and query
+string, including `?presign&followRedirect`. Browser navigation is identified
+by `Sec-Fetch-Mode: navigate`, or HTML acceptance when Fetch Metadata is absent.
+Requests with explicit authentication credentials do not start login.
 Use Bash, Python 3, and curl to read the private Collection:
 
 ```bash

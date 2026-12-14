@@ -115,14 +115,14 @@ Virtual clusters share host nodes and the kernel. Virtual workloads can use
 the credentials, volumes, permissions, and network access available to their Pods.
 
 A downloaded profile selects an endpoint and namespace; it grants no access.
-Caller token roles and Kubernetes RBAC control virtual API access. The platform
+Caller token roles and Kubernetes RBAC control virtual cluster access. The platform
 team also owns node access, DNS, quotas, cloud IAM, backup, retention, and audit.
 Check these controls together before granting access.
 
 | Access | Guidance |
 | --- | --- |
 | Browser and machine identity | [Authentication](docs/how-to-guides/authentication.md) |
-| Virtual APIs and profiles | [Virtual API access](docs/how-to-guides/vcluster-access.md#api-access) |
+| Virtual clusters and connection profiles | [Virtual cluster access](docs/how-to-guides/vcluster-access.md#api-access) |
 | Credentials and workloads | [Credential access](#credential-access), [Workload access](#workload-access) |
 | Traffic | [Network policies](#network-policies) |
 | Files available without sign-in | [Public sharing](docs/how-to-guides/usage_concepts.md#sharing-data-with-the-world) |
@@ -189,8 +189,8 @@ A service that exchanges tokens for users must:
 
 ## Token revocation
 
-Virtual APIs validate JWTs locally. Issued tokens can remain usable until
-expiry after role removal, logout, client-secret rotation, or
+Each virtual cluster's Kubernetes API validates JWTs locally. Issued tokens can
+remain usable until expiry after role removal, logout, client-secret rotation, or
 [source-token revocation](https://www.keycloak.org/securing-apps/token-exchange#_revocation).
 
 To stop access before expiry, remove the profile or its required RBAC binding

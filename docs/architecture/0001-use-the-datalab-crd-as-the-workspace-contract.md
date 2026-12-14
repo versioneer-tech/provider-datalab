@@ -11,7 +11,7 @@ Accepted.
 A team needs persistent files, credentials, networking, virtual Kubernetes
 clusters, and optional services. The platform needs a stable contract for
 these resources. Applications need control of their own installation and
-runtime lifecycle through the virtual Kubernetes API.
+runtime lifecycle through the virtual cluster's Kubernetes API.
 
 ## Decision
 
@@ -35,7 +35,8 @@ are required for separate team trust boundaries.
 
 Crossplane owns the generated host resources, virtual cluster configuration,
 identity settings, and declared storage. Application owners install CRDs,
-controllers, RBAC, templates, pools, and runtime images through the virtual API.
+controllers, RBAC, templates, pools, and runtime images through the virtual
+cluster's Kubernetes API.
 Their installer needs suitable virtual permissions; it needs no host credentials.
 
 Provider Datalab installs no application controller or default runtime. A

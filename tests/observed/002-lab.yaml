@@ -50,10 +50,10 @@ status:
 apiVersion: kubernetes.m.crossplane.io/v1alpha1
 kind: Object
 metadata:
-  name: valkey-observe-auth-secret-s-jim-cache
+  name: observe-valkey-auth-secret-s-jim-cache
   namespace: default
   annotations:
-    crossplane.io/composition-resource-name: valkey-observe-auth-secret-s-jim-cache
+    crossplane.io/composition-resource-name: observe-valkey-auth-secret-s-jim-cache
 status:
   conditions:
     - type: Ready

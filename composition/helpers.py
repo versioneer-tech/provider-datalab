@@ -418,6 +418,18 @@ def _http_export_gateway(name, exports, hostname):
         lines.extend(f'    "{key}" "{value}";' for key, value in sorted(values.items()))
         lines.append("  }")
     lines.extend([
+        '  map "$request_method:$http_sec_fetch_mode:$http_accept" $export_browser_navigation {',
+        "    default 0;",
+        '    "~^GET:navigate:" 1;',
+        '    "~*^GET::(?:[^,]*,)*\\s*text/html(?:\\s*;|\\s*,|$)" 1;',
+        "  }",
+        '  map "$export_browser_navigation:$uri" $export_signin_allowed {',
+        "    default 0;",
+        '    "~^1:" 1;',
+        '    "~^0:/share/" 1;',
+        "  }",
+    ])
+    lines.extend([
         "  server {", "    listen 8083;",
         "    location = /_ready { proxy_pass http://127.0.0.1:4181/ready; }",
         "    location = /_live { return 200; }",
@@ -447,7 +459,7 @@ def _http_export_gateway(name, exports, hostname):
         "      proxy_pass http://127.0.0.1:4181;", "    }",
         "    location @export_signin {",
         '      if ($http_authorization != "") { return 401; }',
-        '      if ($uri !~ "^/share/") { return 401; }',
+        '      if ($export_signin_allowed = 0) { return 401; }',
         f"      proxy_set_header Host {hostname};",
         "      proxy_set_header X-Forwarded-Proto https;",
         f"      proxy_set_header X-Auth-Request-Redirect https://{hostname}$request_uri;",

@@ -5,10 +5,11 @@ You are the platform operator and want to give him a Datalab with one virtual
 cluster and a persistent volume. Joe can also create it himself if the platform
 grants him self-service access to manage Datalabs.
 
-Create the workspace and download its connection files through the host API.
-Then sign in as Joe and write a file through the virtual API. Replace the Pod
-and check that the file remains. If you perform both parts, keep the host and
-virtual contexts separate. This checks persistence, not backup recovery.
+Create the workspace and download its connection files through the host
+cluster's Kubernetes API. Then connect to the virtual cluster as Joe, create a
+Pod, and write a file on its mounted volume. Replace the Pod and check that the
+file remains. If you perform both parts, keep the host and virtual cluster
+contexts separate. This checks persistence, not backup recovery.
 
 ## Before you start
 
@@ -85,7 +86,9 @@ The built-in `cluster-admin` profile must report `ready: true`. The PVC can
 still be Pending before a consumer exists. If provisioning fails, use
 [the provisioning checks](../how-to-guides/usage_concepts.md#check-provisioning).
 
-## 3. Sign in through the virtual API
+<a id="3-sign-in-through-the-virtual-api"></a>
+
+## 3. Connect to the virtual cluster as Joe
 
 Follow the [human access steps](../how-to-guides/vcluster-access.md#human-access)
 to download `s-joe-vc0.kubeconfig` and the client secret through the host API.
@@ -98,7 +101,8 @@ kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo auth can-i create pods
 ```
 
 The authorization check must return `yes`. The PVC is present; its phase can
-remain Pending until the Pod starts. Further commands use only this virtual API.
+remain Pending until the Pod starts. Further commands use only `vc0`'s
+Kubernetes API, selected by `s-joe-vc0.kubeconfig`.
 
 ## 4. Write a file
 

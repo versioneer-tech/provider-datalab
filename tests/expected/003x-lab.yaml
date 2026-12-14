@@ -199,7 +199,7 @@ spec:
         template:
           metadata:
             annotations:
-              datalabs.versioneer.at/export-config-checksum: 0e7082e485ebb030a0d28c77bac5f81297dff07de019eba099d8f0751254ce00
+              datalabs.versioneer.at/export-config-checksum: 9eec04d50b15a9ac43e783d1c28e0dd8d22efa55d9089b344cfe8b93ee4ff9e8
               datalabs.versioneer.at/oauth2-cookie-checksum: 0a54310cd42983aaa9388e08066b195548cb42c3e474db950ec352c9c839a63f
               datalabs.versioneer.at/storage-secret-checksum: c9a700bd281e2b015aebd91c419da65c343c5596b038dc7541e2109d94f68ed0
             labels:
@@ -776,6 +776,16 @@ spec:
               default "";
               "reports" "role:s-jane:s3_reports";
             }
+            map "$request_method:$http_sec_fetch_mode:$http_accept" $export_browser_navigation {
+              default 0;
+              "~^GET:navigate:" 1;
+              "~*^GET::(?:[^,]*,)*\s*text/html(?:\s*;|\s*,|$)" 1;
+            }
+            map "$export_browser_navigation:$uri" $export_signin_allowed {
+              default 0;
+              "~^1:" 1;
+              "~^0:/share/" 1;
+            }
             server {
               listen 8083;
               location = /_ready { proxy_pass http://127.0.0.1:4181/ready; }
@@ -808,7 +818,7 @@ spec:
               }
               location @export_signin {
                 if ($http_authorization != "") { return 401; }
-                if ($uri !~ "^/share/") { return 401; }
+                if ($export_signin_allowed = 0) { return 401; }
                 proxy_set_header Host s-jane.lab.acme.com;
                 proxy_set_header X-Forwarded-Proto https;
                 proxy_set_header X-Auth-Request-Redirect https://s-jane.lab.acme.com$request_uri;

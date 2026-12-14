@@ -36,11 +36,12 @@ registry use a separate storage-only Secret in the service namespace.
 Use `spec.volumes` for named PVCs with optional CSI snapshots in the Datalab
 service namespace. They remain when a virtual cluster stops or is removed.
 Add `volumeBindings` to a virtual cluster to expose a named volume as a PVC in
-one virtual namespace. Applications use the virtual API to mount it. See
+one virtual namespace. Application Pods mount that PVC. See
 [Volumes](volumes.md) for bindings, status, restore, and deletion.
 
-Workloads can create their own PVCs through the virtual API. Arrange backups
-for those PVCs separately. Managed databases use the backup settings below.
+Workloads can create their own PVCs through the virtual cluster's Kubernetes
+API. Arrange backups for those PVCs separately. Managed databases use the
+backup settings below.
 
 ## PostgreSQL
 
@@ -296,7 +297,8 @@ kubectl describe datalab s-joe -n workspace
 `Synced=True` means the composition reconciled. `Ready=True` means its
 resources report ready. Read the conditions and events if either is false.
 PVC references, phases, and backup counts are in `status.volumes`.
-Service connections and public virtual API profiles are in `status.connections`.
+Service connections and public virtual cluster profiles are in
+`status.connections`.
 Read each connection through its `secretRef`.
 Export visibility, addresses, and protocol readiness are in `status.exports`.
 
@@ -311,6 +313,6 @@ separately in `status.oauth2`.
 | `Ready=False` after `Synced=True` | Inspect Pods and events in host namespace `s-joe`. Check scheduling, image pulls, storage, and the affected service's [health checks](../reference-guides/health-checks.md). |
 | A PVC stays Pending | Check its StorageClass and events. `WaitForFirstConsumer` needs a workload mount; a quota or provisioning error needs operator action. |
 | Browser login fails | Check the issuer, callback URL, DNS, TLS, and the selected Ingress or Gateway route. See [service addresses](installation.md#service-addresses). |
-| Virtual API denies a request | Check the selected token role, audience, and Kubernetes RBAC in [virtual cluster access](vcluster-access.md#roles-and-profiles). |
+| Virtual cluster's Kubernetes API denies a request | Check the selected token role, audience, and Kubernetes RBAC in [virtual cluster access](vcluster-access.md#roles-and-profiles). |
 | A bound connection Secret is absent | Check source readiness in `status.connections` and target delivery in [Secret bindings](connections.md#bind-a-connection). |
 | An export is ready but a read fails | Check the recipient's export role, source bucket permissions, and catalog path in [S3 exports](s3-exports.md). |

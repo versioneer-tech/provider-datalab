@@ -34,7 +34,7 @@ The PVC uses filesystem volume mode and `ReadWriteOnce`.
 workloads; without that setting, the first allowed class applies.
 The request counts toward the Datalab's host storage quota.
 
-To use the volume through a virtual API, add a binding as shown below.
+To mount the volume in a virtual cluster's Pods, add a binding as shown below.
 
 ## Check status
 

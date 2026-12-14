@@ -50,6 +50,7 @@ tokens also cannot outlive their source token unless the requester client
 enables **Allow exchange token expiration after subject token expiration**.
 See [Keycloak token exchange](https://www.keycloak.org/securing-apps/token-exchange#_standard-token-exchange-details).
 
-The virtual API validates JWTs locally, so an issued token can remain usable
-until expiry after logout or client-secret rotation. Removing its profile or
-RBAC binding can stop access sooner for all callers that use it.
+The virtual cluster's Kubernetes API validates JWTs locally, so an issued token
+can remain usable until expiry after logout or client-secret rotation.
+Removing its profile or RBAC binding can stop access sooner for all callers
+that use it.

@@ -178,6 +178,23 @@ def main():
         assert error.code in (401, 403), error.code
     else:
         raise AssertionError('A private HTTP export accepted an anonymous request')
+    download = endpoint + '/api/public/share/' + virtual_bucket + '/' + quote(key, safe='/') + '?presign&followRedirect'
+    for headers, expected in (
+            ({'Sec-Fetch-Mode': 'navigate'}, (302,)),
+            ({'Accept': 'text/html'}, (302,)),
+            ({'Sec-Fetch-Mode': 'cors', 'Accept': 'text/html'}, (401,)),
+            ({'Sec-Fetch-Mode': 'navigate', 'Authorization': 'Bearer invalid'}, (401, 403))):
+        try:
+            opener.open(urllib.request.Request(download, headers=headers), timeout=15)
+        except urllib.error.HTTPError as error:
+            assert error.code in expected, (headers.keys(), error.code)
+            if error.code == 302:
+                assert error.headers['Location'].startswith(args.issuer + '/'), error.headers['Location']
+            else:
+                assert not error.headers.get('Location'), 'An API or invalid token request started login'
+        else:
+            raise AssertionError('A private download bypassed authentication')
+    print('PASS direct browser downloads start login; API and invalid token requests stay denied', flush=True)
     print('PASS anonymous public HTTP/S3 reads, private bearer downloads, and unsigned access restrictions', flush=True)
 
     def show(method, path, response, body):

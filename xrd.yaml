@@ -470,7 +470,7 @@ spec:
                         description: Whether the observed client and source Secret are ready and their credentials match.
                 connections:
                   type: array
-                  description: Service and virtual API connection metadata. Managed service and custom connections are ready when their published Secret in the Datalab namespace matches the available source. Readiness does not confirm delivery into a virtual cluster or caller authorization.
+                  description: Connection metadata for services and virtual clusters. Managed service and custom connections are ready when their published Secret in the Datalab namespace matches the available source. Readiness does not confirm delivery into a virtual cluster or caller authorization.
                   x-kubernetes-list-type: map
                   x-kubernetes-list-map-keys: [type, name]
                   items:
@@ -479,7 +479,7 @@ spec:
                     properties:
                       name:
                         type: string
-                        description: Service instance name, primary for storage or registry, a custom Secret name, or vclusters.<instance>.<group> for a virtual API profile.
+                        description: Service instance name, primary for storage or registry, a custom Secret name, or vclusters.<instance>.<group> for a virtual cluster connection profile.
                       type:
                         type: string
                         description: Connection service or profile type. Select it together with name.
@@ -494,16 +494,16 @@ spec:
                         description: Virtual cluster instance name; present for vcluster connections.
                       group:
                         type: string
-                        description: Virtual API profile name; present for vcluster connections.
+                        description: Virtual cluster connection profile name; present for vcluster connections.
                       targetNamespace:
                         type: string
                         description: Default virtual namespace for the profile, or '*' for cluster administration.
                       role:
                         type: string
-                        description: Kubernetes ClusterRole granted to the virtual API profile.
+                        description: Kubernetes ClusterRole granted to the virtual cluster connection profile.
                       endpoint:
                         type: string
-                        description: Service or virtual API address. Managed stores can use separate host and port values in their connection Secrets.
+                        description: Address of the service or the virtual cluster's Kubernetes API. Managed stores can use separate host and port values in their connection Secrets.
                       region:
                         type: string
                         description: S3 region, when configured.
@@ -512,7 +512,7 @@ spec:
                         description: Whether this connection's source and required resources are current and ready. This does not confirm caller authorization or delivery into a virtual cluster.
                       secretRef:
                         type: object
-                        description: Secret with service credentials or public virtual API settings. Read its name and namespace from this reference.
+                        description: Secret with service credentials or public virtual cluster connection settings. Read its name and namespace from this reference.
                         required: [name, namespace]
                         properties:
                           name:

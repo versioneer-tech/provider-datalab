@@ -354,10 +354,11 @@ kubectl apply -f datalab-environment.yaml
 
 Enable either `ingress.enabled` or `httpRoute.enabled` for public service
 access. Using both stops reconciliation. On each Datalab's
-hostname, `/v2/` serves the registry and other paths serve the data browser. Virtual API
-routes use their instance path, such as `/.vc0`. With `httpRoute.enableS3`,
-declared exports also use the read-only S3 service on the same host. Private
-S3 reads require signed requests with an access token; public exports accept
+hostname, `/v2/` serves the registry and other paths serve the data browser.
+Each virtual cluster's Kubernetes API uses its instance path, such as `/.vc0`.
+With `httpRoute.enableS3`, declared exports also use the read-only S3 service
+on the same host. Private S3 reads require signed requests with an access token;
+public exports accept
 unsigned requests at their bucket paths. Declared [HTTP shares](s3-exports.md)
 use the data browser route with either exposure method.
 
@@ -413,8 +414,8 @@ kubectl -n contour describe gateway default
 
 Both listeners must accept HTTPRoutes from Datalab service namespaces. This
 example permits routes from all namespaces; use host RBAC to restrict who can
-create routes. For virtual APIs, the controller must also support
-[backend TLS and streaming](vcluster.md#host-requirements).
+create routes. To expose each virtual cluster's Kubernetes API, the controller
+must also support [backend TLS and streaming](vcluster.md#host-requirements).
 For the optional read-only S3 endpoint, see [S3 endpoint setup](s3-exports.md#enable-the-endpoint).
 
 For browser and registry access through Ingress instead, replace the routing
@@ -432,8 +433,8 @@ data:
     enabled: false
 ```
 
-Virtual APIs and external S3 require Gateway routing; use the Gateway path
-for those features.
+Access to a virtual cluster's Kubernetes API and external S3 requires Gateway
+routing; use the Gateway path for those features.
 
 <a id="5-supply-storage-credentials"></a>
 

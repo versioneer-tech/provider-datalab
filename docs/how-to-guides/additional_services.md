@@ -10,7 +10,8 @@ MLflow deployments. It does not install Dask or MLflow.
 The commands use Datalab `s-joe`, virtual cluster `vc0`, namespace `demo`, and
 profile `s-joe-vc0.kubeconfig`. Use a profile with access to `demo`; installing
 controllers or CRDs needs virtual cluster administration. Application commands
-use the virtual API. Apply Datalab changes through the host API.
+use the virtual cluster's Kubernetes API. Apply Datalab changes through the
+host API.
 
 ## Connect to storage and PostgreSQL
 
@@ -36,7 +37,8 @@ spec:
           name: postgres-credentials
 ```
 
-After applying the bindings, check the target Secrets through the virtual API:
+After applying the bindings, check the target Secrets through the virtual
+cluster's Kubernetes API:
 
 ```bash
 kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo wait --for=create \
@@ -116,7 +118,8 @@ Use a `Recreate` Deployment strategy so only one Pod writes the SQLite database.
 For a shared service, configure database and artifact backups.
 Clients can use the server's artifact proxy without storage credentials.
 
-For a Service named `mlflow` in `demo`, connect through the virtual API:
+For a Service named `mlflow` in `demo`, connect through the virtual cluster's
+Kubernetes API:
 
 ```bash
 kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo \
@@ -210,8 +213,9 @@ kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo delete pod postgres-check
 
 ## Keep or remove a service
 
-Delete an application through the virtual API. Check its PVC retention policy
-before deleting a StatefulSet or namespace. Application-created PVCs need their
-own backups; [named Datalab volumes](volumes.md) have separate backup and
+Delete an application through the virtual cluster's Kubernetes API. Check its
+PVC retention policy before deleting a StatefulSet or namespace.
+Application-created PVCs need their own backups; [named Datalab volumes](volumes.md)
+have separate backup and
 deletion rules. Managed stores remain until their entries are removed from the
 Datalab; see [store removal](usage_concepts.md#store-removal).

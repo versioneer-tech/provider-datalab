@@ -2,7 +2,7 @@
 
 Provider Datalab gives teams a Kubernetes workspace with identity, networking,
 and storage configured by the platform. Application owners can deploy their
-own software and controllers through a virtual Kubernetes API.
+own software and controllers through their virtual cluster's Kubernetes API.
 
 A virtual machine provides an operating system to work with; a hosted
 JupyterLab session provides a prepared application environment. Provider
@@ -26,7 +26,7 @@ follow [Installation](how-to-guides/installation.md).
 **Use an existing workspace:** Follow
 [virtual cluster access](how-to-guides/vcluster-access.md) for profile downloads
 and authentication. Continue with
-[the first-workload tutorial](tutorials/first-workload.md).
+[Connect applications to workspace services](how-to-guides/additional_services.md).
 
 | What you want to do | Start here |
 | --- | --- |

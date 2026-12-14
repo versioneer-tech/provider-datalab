@@ -8,7 +8,7 @@ the Datalab, or as the platform operator. Check that the host's
 [platform settings](#platform-settings), including Gateway and storage, are
 configured. The examples use Datalab `s-joe`, instance `vc0`, and domain
 `lab.acme.com`; replace them with your platform's values. A working data
-browser route alone does not establish virtual API access.
+browser route alone does not establish virtual cluster access.
 
 Declare each virtual Kubernetes cluster under `spec.vclusters`. Merge this
 request into the existing Datalab manifest and apply it through the host API:
@@ -41,15 +41,15 @@ Use one Datalab per team and add virtual clusters as needed. Configure
 explicit service Secret bindings for application namespaces. See
 [connection bindings](connections.md#bind-a-connection).
 
-Application owners install controllers and CRDs through the virtual API with
-virtual cluster administration credentials. See [Volumes](volumes.md)
+Application owners install controllers and CRDs through the virtual cluster's
+Kubernetes API with virtual cluster administration credentials. See [Volumes](volumes.md)
 to bind Datalab-owned host storage into a virtual namespace.
 
 ## API access
 
 Use [Access a virtual cluster](vcluster-access.md) to choose human device
 login, delegated access, or machine access. Application commands use that
-virtual API; Datalab changes use the host API.
+virtual cluster's Kubernetes API; Datalab changes use the host API.
 
 <a id="roles-and-profiles"></a>
 <a id="download-a-profile"></a>
@@ -81,12 +81,13 @@ service or custom credentials into a virtual namespace.
 
 Use `spec.vclusters.<instance>.volumeBindings` to mount a named Datalab volume
 from a virtual workload. The provider creates the target virtual namespace and
-PVC; applications mount that PVC through the virtual API. See
+PVC that application Pods can mount. See
 [Bind to a virtual cluster](volumes.md#bind-to-a-virtual-cluster) for the XR and Pod example.
 
 The host PVC and its backups remain when the virtual PVC, binding, or cluster
 is removed, while its `spec.volumes` entry remains. Application-owned PVCs created
-directly through the virtual API keep their own lifecycle and backup requirements.
+directly through the virtual cluster's Kubernetes API keep their own lifecycle
+and backup requirements.
 
 ## Platform settings
 
@@ -119,7 +120,7 @@ workloads follow the environment's network policy. Managed databases in the
 same service namespace are reachable through their generated connection
 endpoints. Cross-namespace backends need an approved `network.internalEgress`
 rule. Virtual clusters share the host namespace and node kernel; their RBAC
-boundaries apply to their virtual APIs.
+boundaries apply to each virtual cluster's Kubernetes API.
 
 ### Storage and control-plane resources
 
@@ -199,11 +200,11 @@ The provider scales the control plane to zero, waits for its Pod to terminate,
 then removes that instance's synced host Pods, including Pending and system
 Pods. Other instances and shared services continue to run.
 
-The virtual API is unavailable and its connections report `ready: false`.
-The provider defers changes that need the virtual API, including individual
-virtual resource removals. Controller definitions, PVCs, storage retention
-policies, and connection names remain. You can remove a hibernated instance or
-its Datalab.
+The virtual cluster's Kubernetes API is unavailable and its connections report
+`ready: false`. The provider defers changes that need that API, including
+individual virtual resource removals. Controller definitions, PVCs, storage
+retention policies, and connection names remain. You can remove a hibernated
+instance or its Datalab.
 
 Set `hibernated` to `false`, its default, to resume with the same control-plane
 PVC. After the API is ready, Deployments,

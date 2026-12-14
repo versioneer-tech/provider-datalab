@@ -136,6 +136,23 @@ stringData:
   user: default
 type: Opaque
 ---
+apiVersion: v1
+data:
+  names: WyJwcm9kIl0=
+  password: TXFab0xYRExRcndQT3V3Z00xZGo2THpPVE9NTA==
+  prefixes: eyJwcm9kIjogInByb2Q6In0=
+  user: ZGVmYXVsdA==
+kind: Secret
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: connection-s-jim-valkey-cache-connection-7b7dab4154-4d94cbe5a4
+  labels:
+    datalabs.versioneer.at/connection: valkey-cache
+    datalabs.versioneer.at/name: s-jim
+  name: s-jim-valkey-cache-connection-7b7dab4154
+  namespace: default
+type: Opaque
+---
 apiVersion: protection.crossplane.io/v1beta1
 kind: Usage
 metadata:
