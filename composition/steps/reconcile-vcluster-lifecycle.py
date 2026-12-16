@@ -142,7 +142,7 @@ def compose(req, rsp):
                         suspended=not running,
                         cleanup_generation=str(int(cleanup_generation if running
                                                    else previous.get(instance, {}).get("cleanupGeneration", 0))),
-                        cleanup_image=(env.get("images") or {}).get("vclusterCleanup") or "python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+                        cleanup_image=(env.get("images") or {}).get("vclusterCleanup") or "python:3.13-alpine@sha256:8451adc2cf05f2fb0c76ef80e3a9f9b6866b1d20137f6d39e9dc955c41cb7f56",
                     )
                     placement = ((env.get("vcluster") or {}).get("scheduling") or {}).get("controlPlane") or {}
                     manifest["spec"]["template"]["spec"].update(placement)

@@ -4094,7 +4094,7 @@ spec:
                 image:
                   registry: ghcr.io
                   repository: loft-sh/kubernetes
-                  tag: v1.36.8@sha256:d225f4838c54f1ae021599a76b332e9ca3f15d39faf5653b0f2d4829dfbe60ce
+                  tag: v1.36.8@sha256:1be6869612bb3d3a1965b61b29753a4fba8465f739a841743b1854c9f88c6ce7
                 imagePullPolicy: ''
                 resources:
                   limits:
@@ -5077,7 +5077,7 @@ spec:
                     claimName: ${data_pvc}
                 initContainers:
                 - name: kubernetes
-                  image: ghcr.io/loft-sh/kubernetes:v1.36.8@sha256:d225f4838c54f1ae021599a76b332e9ca3f15d39faf5653b0f2d4829dfbe60ce
+                  image: ghcr.io/loft-sh/kubernetes:v1.36.8@sha256:1be6869612bb3d3a1965b61b29753a4fba8465f739a841743b1854c9f88c6ce7
                   volumeMounts:
                   - mountPath: /binaries
                     name: binaries
@@ -5098,7 +5098,7 @@ spec:
                 enableServiceLinks: true
                 containers:
                 - name: syncer
-                  image: ghcr.io/loft-sh/vcluster-oss:0.38.0@sha256:d8214360f7c1c62eabce0f15ca39d5a701b95bfb82b4a4bc0e9233f591e7f3d4
+                  image: ghcr.io/loft-sh/vcluster-oss:0.38.1@sha256:bca084cbc79151e26a4f909edb6139e649541c477383ee4a6dd9819ce2ee44c7
                   imagePullPolicy: IfNotPresent
                   livenessProbe:
                     httpGet:
@@ -5523,7 +5523,7 @@ spec:
                         backup_name=backup_name, snapshot_class=snapshot_class, max_snapshots=str(int(max_snapshots)),
                         backup_binding=_resource_name(namespace, backup_name),
                         schedule=config.get("schedule") or "0 1 * * *", backup_script=BACKUP_SCRIPT,
-                        backup_image=(env.get("images") or {}).get("volumeSnapshot") or "python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+                        backup_image=(env.get("images") or {}).get("volumeSnapshot") or "python:3.13-alpine@sha256:8451adc2cf05f2fb0c76ef80e3a9f9b6866b1d20137f6d39e9dc955c41cb7f56",
                     )["resources"]
                     for suffix, manifest in resources.items():
                         emit(_resource_name("volume", namespace, name, "backup", suffix), manifest)
@@ -6041,7 +6041,7 @@ spec:
                                 suspended=not running,
                                 cleanup_generation=str(int(cleanup_generation if running
                                                            else previous.get(instance, {}).get("cleanupGeneration", 0))),
-                                cleanup_image=(env.get("images") or {}).get("vclusterCleanup") or "python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+                                cleanup_image=(env.get("images") or {}).get("vclusterCleanup") or "python:3.13-alpine@sha256:8451adc2cf05f2fb0c76ef80e3a9f9b6866b1d20137f6d39e9dc955c41cb7f56",
                             )
                             placement = ((env.get("vcluster") or {}).get("scheduling") or {}).get("controlPlane") or {}
                             manifest["spec"]["template"]["spec"].update(placement)
@@ -7509,7 +7509,7 @@ spec:
                 port: 53
         data/gateway-container:
           name: gateway
-          image: nginx/nginx-unprivileged:1.30.8-alpine-slim@sha256:bb9e3d088ffe714630d4b7bc8f76dd27dd905b24c4436819069555db5fd81e00
+          image: nginx/nginx-unprivileged:1.30.9-alpine-slim@sha256:2f4941bde3c236817a85477f838e0a327cca4f221a20d01bcd49d5b34153636f
           command:
           - /bin/sh
           args:
@@ -8127,7 +8127,7 @@ spec:
             meta = xr["metadata"]
             name, namespace = meta["name"], meta.get("namespace") or "default"
             env = _to_dict(req.context).get("apiextensions.crossplane.io/environment") or {}
-            registry_image = _safe_str((env.get("images") or {}).get("registry")) or "registry:3.1.2@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c"
+            registry_image = _safe_str((env.get("images") or {}).get("registry")) or "registry:3.1.4@sha256:41d26afe8fcc6a4207477775043700b6a3af939268b9d5b44b8af9bd6aeef2c0"
             if not _boolish((env.get("registry") or {}).get("enabled", False)):
                 return
             runtime_namespace = name
@@ -8266,7 +8266,7 @@ spec:
                     type: RuntimeDefault
                 initContainers:
                 - name: prepare-auth
-                  image: httpd:2.4.71-alpine@sha256:32bd0639bcc4917ef1fd9363a1d9dd2dd9c498565118b062a10d51e43a5c3a24
+                  image: httpd:2.4.72-alpine@sha256:5f1037c652aeef1cba075073b478cccb3427c3926acf939f838f3eba33425b34
                   command:
                   - /bin/sh
                   - -ec
@@ -8575,7 +8575,7 @@ spec:
                     req, "postgres/postgres-cluster", cluster_name=cluster, runtime_namespace=name,
                     storage=storage, database_name=dbnames[0],
                     postgres_image=(env.get("images") or {}).get("postgres")
-                    or "ghcr.io/cloudnative-pg/postgis:17.12-3.7.0-202611231010-standard-trixie@sha256:b053a93d0687b4ee85418447ffb0a9436461c72efef2e316012728b34f2e50cf",
+                    or "ghcr.io/cloudnative-pg/postgis:17.12-3.7.0-202612141012-standard-trixie@sha256:6a73d3e869e5965fa5b5c4bec7735c9f7587bc3b0b31206d6eb4e3ebe965d6dc",
                 )
                 source = require_secret(req, rsp, f"postgres-superuser-{name}-{cluster}",
                                         cluster + "-superuser", name)
@@ -8955,8 +8955,8 @@ spec:
             context = _to_dict(req.context)
             environment = context.get("apiextensions.crossplane.io/environment", {}) or {}
             images = environment.get("images") or {}
-            valkey_image = _safe_str(images.get("valkey")) or "valkey/valkey:9.2.1-alpine@sha256:3ad5a213cb1bc2fd4a113c89b6248a88655a6bf1dda69519d04e03cd3e3d2742"
-            backup_image = _safe_str(images.get("volumeSnapshot")) or "python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+            valkey_image = _safe_str(images.get("valkey")) or "valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a"
+            backup_image = _safe_str(images.get("volumeSnapshot")) or "python:3.13-alpine@sha256:8451adc2cf05f2fb0c76ef80e3a9f9b6866b1d20137f6d39e9dc955c41cb7f56"
             valkey_env = environment.get("cacheStore") or {}
             valkey_storage_class = _safe_str(valkey_env.get("storageClassName") or "")
 

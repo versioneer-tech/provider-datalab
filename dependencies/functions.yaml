@@ -15,7 +15,7 @@ kind: Function
 metadata:
   name: crossplane-contrib-function-auto-ready
 spec:
-  package: xpkg.crossplane.io/crossplane-contrib/function-auto-ready:v0.7.4@sha256:e036ffcff76f2603a003bb0e739bb7ea75e945cf7a59f71c66845b0dd7472558
+  package: xpkg.crossplane.io/crossplane-contrib/function-auto-ready:v0.7.5@sha256:28feeeb3309b63657bb37b1de32956ebf963f44d3bc71a0ce7d042b4a127ec6b
   runtimeConfigRef:
     name: function-auto-ready
 ---

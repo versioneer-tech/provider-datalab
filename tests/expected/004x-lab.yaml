@@ -373,7 +373,7 @@ spec:
               - daemon off;
               command:
               - nginx
-              image: nginx/nginx-unprivileged:1.30.8-alpine-slim@sha256:bb9e3d088ffe714630d4b7bc8f76dd27dd905b24c4436819069555db5fd81e00
+              image: nginx/nginx-unprivileged:1.30.9-alpine-slim@sha256:2f4941bde3c236817a85477f838e0a327cca4f221a20d01bcd49d5b34153636f
               livenessProbe:
                 httpGet:
                   path: /_live
@@ -1100,7 +1100,7 @@ spec:
               - /etc/datalab/s3-runtime/start-gateway.sh
               command:
               - /bin/sh
-              image: nginx/nginx-unprivileged:1.30.8-alpine-slim@sha256:bb9e3d088ffe714630d4b7bc8f76dd27dd905b24c4436819069555db5fd81e00
+              image: nginx/nginx-unprivileged:1.30.9-alpine-slim@sha256:2f4941bde3c236817a85477f838e0a327cca4f221a20d01bcd49d5b34153636f
               livenessProbe:
                 httpGet:
                   path: /_live

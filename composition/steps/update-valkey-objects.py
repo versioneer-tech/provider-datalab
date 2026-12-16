@@ -39,8 +39,8 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
     context = _to_dict(req.context)
     environment = context.get("apiextensions.crossplane.io/environment", {}) or {}
     images = environment.get("images") or {}
-    valkey_image = _safe_str(images.get("valkey")) or "valkey/valkey:9.2.1-alpine@sha256:3ad5a213cb1bc2fd4a113c89b6248a88655a6bf1dda69519d04e03cd3e3d2742"
-    backup_image = _safe_str(images.get("volumeSnapshot")) or "python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+    valkey_image = _safe_str(images.get("valkey")) or "valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a"
+    backup_image = _safe_str(images.get("volumeSnapshot")) or "python:3.13-alpine@sha256:8451adc2cf05f2fb0c76ef80e3a9f9b6866b1d20137f6d39e9dc955c41cb7f56"
     valkey_env = environment.get("cacheStore") or {}
     valkey_storage_class = _safe_str(valkey_env.get("storageClassName") or "")
 

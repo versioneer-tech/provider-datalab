@@ -12,7 +12,7 @@ source "${INTEGRATION_DIR}/lib.bash"
 source "${INTEGRATION_DIR}/postgres.bash"
 source "${INTEGRATION_DIR}/snapshots.bash"
 POSTGRES_SNAPSHOTS=false
-: "${POSTGRES_CLIENT_IMAGE:=ghcr.io/cloudnative-pg/postgis:17.12-3.7.0-202611231010-standard-trixie@sha256:b053a93d0687b4ee85418447ffb0a9436461c72efef2e316012728b34f2e50cf}"
+: "${POSTGRES_CLIENT_IMAGE:=ghcr.io/cloudnative-pg/postgis:17.12-3.7.0-202612141012-standard-trixie@sha256:6a73d3e869e5965fa5b5c4bec7735c9f7587bc3b0b31206d6eb4e3ebe965d6dc}"
 : "${KEEP_POSTGRES_RESOURCES:=0}"
 
 readonly DATALAB_NAME=verify-postgres

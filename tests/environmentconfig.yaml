@@ -10,9 +10,9 @@ metadata:
 data:
   images:
     packageR: ghcr.io/versioneer-tech/package-r:vnext.1.4.1@sha256:3c6625d53046a864458d623183789a6a671ceec1fe9248e0c42ea63ed1d644e2
-    registry: registry:3.1.2
+    registry: registry:3.1.4
     rclone: rclone/rclone:1.76.1
-    valkey: valkey/valkey:9.2.0-alpine
+    valkey: valkey/valkey:9.2.2-alpine
     oauth2Proxy: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
   iam:
     realm: acme
@@ -97,9 +97,9 @@ metadata:
 data:
   images:
     packageR: ghcr.io/versioneer-tech/package-r:vnext.1.4.1@sha256:3c6625d53046a864458d623183789a6a671ceec1fe9248e0c42ea63ed1d644e2
-    registry: registry:3.1.2
+    registry: registry:3.1.4
     rclone: rclone/rclone:1.76.1
-    valkey: valkey/valkey:9.2.0-alpine
+    valkey: valkey/valkey:9.2.2-alpine
     oauth2Proxy: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
   customSecrets:
   - name: apikey-1

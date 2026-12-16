@@ -807,7 +807,7 @@ spec:
             database: dev
             owner: datalab
         enableSuperuserAccess: true
-        imageName: ghcr.io/cloudnative-pg/postgis:17.12-3.7.0-202611231010-standard-trixie@sha256:b053a93d0687b4ee85418447ffb0a9436461c72efef2e316012728b34f2e50cf
+        imageName: ghcr.io/cloudnative-pg/postgis:17.12-3.7.0-202612141012-standard-trixie@sha256:6a73d3e869e5965fa5b5c4bec7735c9f7587bc3b0b31206d6eb4e3ebe965d6dc
         instances: 1
         managed:
           roles:
@@ -2535,7 +2535,7 @@ spec:
                   - python
                   - -B
                   - /opt/backup/valkey-snapshot.py
-                  image: python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+                  image: python:3.13-alpine@sha256:8451adc2cf05f2fb0c76ef80e3a9f9b6866b1d20137f6d39e9dc955c41cb7f56
                   name: backup
                   resources:
                     limits:
@@ -3040,7 +3040,7 @@ spec:
                   secretKeyRef:
                     key: password
                     name: valkey-cache-auth
-              image: valkey/valkey:9.2.0-alpine
+              image: valkey/valkey:9.2.2-alpine
               livenessProbe:
                 exec:
                   command:
@@ -3107,7 +3107,7 @@ spec:
               - wait-for-acl
               - 95e6a457b1a87b860e9d39b10336a5936758584dc889f531e12e86ec0ca180bd
               - /etc/valkey/user.acl
-              image: valkey/valkey:9.2.0-alpine
+              image: valkey/valkey:9.2.2-alpine
               name: wait-for-acl
               resources:
                 limits:
