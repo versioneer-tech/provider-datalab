@@ -39,6 +39,8 @@ class ReleaseChecksTests(unittest.TestCase):
             return {"default_branch": "release/main"}
         if path.endswith("/branches/release%2Fmain"):
             return {"protected": True}
+        if "/compare/" in path:
+            return {"merge_base_commit": {"sha": COMMIT}}
         if "/workflows/pr.yaml/runs?" in path:
             return {"workflow_runs": self.runs}
         if "/workflows/tag.yaml/runs?" in path:
@@ -123,6 +125,17 @@ class ReleaseChecksTests(unittest.TestCase):
                    {"workflow_runs": [{"id": 100}]}]
         with patch.dict(CHECKS["pages"].__globals__, api=unittest.mock.Mock(side_effect=batches)):
             self.assertEqual(len(list(CHECKS["pages"]("runs?head_sha=" + COMMIT, "workflow_runs"))), 101)
+
+    def test_off_branch_commit_and_incomplete_release_attempt_block(self):
+        with patch.dict(CHECKS["require_protected_branch"].__globals__, api=unittest.mock.Mock(side_effect=[
+            {"default_branch": "main"}, {"protected": True}, {"merge_base_commit": {"sha": "b" * 40}},
+        ])), self.assertRaisesRegex(ValueError, "belong to"):
+            CHECKS["require_protected_branch"]("test/project", COMMIT)
+        self.runs = []
+        self.releases = [{**self.run, "id": 2, "status": "in_progress", "run_attempt": 2}]
+        self.jobs.pop("security_checks")
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            self.select()
 
 
 class RequiredChecksTests(unittest.TestCase):

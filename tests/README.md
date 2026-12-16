@@ -98,7 +98,7 @@ these claims. Pending shared bindings must not block native token exchange.
 
 | Files | Checks |
 | --- | --- |
-| `test_security.py` | Release selection, candidate checks, scan failures, image digest vulnerability exceptions, expiry, and tool integrity. |
+| `test_security.py` | Release selection, candidate checks, scan failures, risk acceptance, expiry, and tool integrity. |
 | `test_release.py` | Full CI reuse, waiting, fallback, release retries, branch protection, and required job results. |
 | `ci-checks.py` | Required check selection, including cancelling staged/unstaged edits and unknown or untracked files. |
 | `test_docs.py`, `test_style.py` | Local and repository links, strict site failures, and recursive Action pin checks. |

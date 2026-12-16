@@ -51,16 +51,20 @@ def docs_only(jobs):
     )
 
 
-def require_protected_branch(repository):
+def require_protected_branch(repository, commit=None):
     default_branch = api(f"repos/{repository}")["default_branch"]
     branch = api(f"repos/{repository}/branches/{quote(default_branch, safe='')}")
     if branch.get("protected") is not True:
         raise ValueError("The default branch must be protected before publication")
+    if commit:
+        comparison = api(f"repos/{repository}/compare/{quote(commit, safe='')}...{quote(default_branch, safe='')}")
+        if comparison["merge_base_commit"]["sha"] != commit:
+            raise ValueError("Release commit must belong to the protected default branch")
     return default_branch
 
 
 def select(repository, commit, current_run, wait_seconds, report):
-    branch = require_protected_branch(repository)
+    branch = require_protected_branch(repository, commit)
     # A publication retry can reuse full Tests from an earlier release attempt.
     release_failures = []
     for run in pages(
@@ -77,9 +81,8 @@ def select(repository, commit, current_run, wait_seconds, report):
             if all(jobs.get(name) == "success" for name in FULL):
                 report(f"Reuse full release Tests for `{commit}`: {run['html_url']}/attempts/{attempt}")
                 return False
-            if any(value in {"failure", "cancelled", "timed_out", "action_required"}
-                   for value in jobs.values()):
-                release_failures.append(f"{run['html_url']}/attempts/{attempt}: full Tests failed")
+            if jobs:
+                release_failures.append(f"{run['html_url']}/attempts/{attempt}: full Tests failed or incomplete")
     deadline = time.monotonic() + wait_seconds
     announced = set()
     while True:
@@ -150,7 +153,7 @@ def main():
 
     try:
         if args.check_protection:
-            require_protected_branch(args.repository)
+            require_protected_branch(args.repository, args.commit)
             return
         run_full_ci = select(args.repository, args.commit, args.run_id, args.wait_seconds, report)
     except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:

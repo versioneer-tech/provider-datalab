@@ -170,17 +170,18 @@ these candidates cannot be published.
 3. Check publication, release assets, and versioned documentation. Assess any
    failed scan before retrying.
 
-The [release workflow](.github/workflows/tag.yaml) checks default-branch
-protection. It reuses full Tests for the exact commit from a default-branch
-push, a manual run on that branch, or an earlier release attempt. It waits up
+The [release workflow](.github/workflows/tag.yaml) checks that the commit belongs
+to the protected default branch. It reuses full Tests for the exact commit from
+a default-branch push, a manual run on that branch, or an earlier release attempt. It waits up
 to 90 minutes for active Tests. If no run exists, or only documentation checks
 ran, it calls the shared full Tests workflow at the tagged commit. A successful
 PR run alone does not qualify. Failures, cancellations, unexpected skips, API
 errors, and timeouts block publication without an automatic retry.
 
-After qualification, the workflow rechecks branch protection, builds and scans
-the versioned candidate, retrieves the candidate and reports by artifact ID,
-and verifies their contents and current exception policy. It publishes the
+After qualification, the workflow rechecks branch protection and ancestry.
+It builds and scans the versioned candidate, retrieves the candidate and reports by artifact ID,
+and verifies their contents and current
+[risk acceptances](SECURITY.md#temporary-vulnerability-exceptions). It publishes the
 checked package without rebuilding it and verifies its registry digest.
 Release assets include source, inventories, CycloneDX SBOMs, scan results,
 and checksums. Documentation follows artifacts. Alpha, beta, and RC releases

@@ -6,12 +6,15 @@
 
 import argparse
 import subprocess
+from pathlib import PurePosixPath
 
 
 def documentation_only(paths):
     return bool(paths) and all(
-        path.endswith(".md") or path == "mkdocs.yml" or
-        path.startswith("docs/imgs/") and path.rsplit(".", 1)[-1].lower() in {"png", "jpg", "jpeg", "ico", "svg", "webp"}
+        (path.startswith("docs/") and not path.startswith(("docs/fixtures/", "docs/imgs/screenshots/"))
+         and PurePosixPath(path).suffix.lower() in {".md", ".png", ".jpg", ".jpeg", ".gif", ".ico", ".svg", ".webp"})
+        or path == "tests/README.md"
+        or path.endswith(".md") and ("/" not in path or path.startswith(".github/"))
         for path in paths
     )
 
@@ -39,7 +42,7 @@ def select_checks(base, head=None):
             changed += git("diff", "--cached", "--name-only", "--no-renames", "-z", "--")
             changed += git("diff", "--name-only", "--no-renames", "-z", "--")
             changed += git("ls-files", "--others", "--exclude-standard", "-z")
-    except subprocess.CalledProcessError:
+    except (OSError, subprocess.CalledProcessError):
         return False
     paths = changed.decode("utf-8", "surrogateescape").split("\0")
     return documentation_only([path for path in paths if path])

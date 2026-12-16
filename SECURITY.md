@@ -66,25 +66,24 @@ CI does not verify commit or tag signatures.
 
 ### Scan policy
 
-| Result | Effect |
-| --- | --- |
-| CRITICAL, with or without a fix | Block unless an active image exception applies |
-| HIGH with a fix | Block unless an active image exception applies |
-| HIGH without a fix | Report separately; acceptance needs an owner, reason, mitigation where possible, and review date |
-| MEDIUM, LOW, UNKNOWN | Retain in reports |
-| Unsupported image OS, scanner failure, or missing inventory/report/SBOM | Block |
+CRITICAL and HIGH findings block release until fixed or covered by a current
+risk acceptance. All findings stay in the reports.
 
-Production native audit failures and secret findings also block publication.
-Maintainers must assess failed daily scans.
+Secret findings, unsupported image OS, failed checks, and missing required
+inventories, reports, or SBOMs also block release. Maintainers review failed
+daily scans.
 
 ### Temporary vulnerability exceptions
 
-The [exception policy](scripts/vulnerability-exceptions.json) lists accepted
-image digests, the owner, reason, mitigation, and expiry. Entries with `cves`
-accept only those vulnerabilities. Other entries cover findings discovered
-in the listed images before expiry. An entry can set its own assessment and
-shorter review period. Maintainers must review exceptions before renewal.
-Acceptance does not fix vulnerable packages.
+Each acceptance names the finding, its owner, the reason, and an expiry date.
+Explain the mitigation, or why none is available. Limit acceptance to the
+reviewed image or dependencies.
+
+CI checks the current records and expiry before publication. Acceptance ends
+at the start of the expiry date in UTC. Review it before renewal.
+
+Current records are in the [image policy](scripts/vulnerability-exceptions.json)
+and [dependency policy](scripts/unfixed-high-assessments.json).
 
 ### Daily scans and retention
 

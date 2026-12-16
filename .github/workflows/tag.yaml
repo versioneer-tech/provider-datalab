@@ -61,7 +61,7 @@ jobs:
       - name: Recheck default-branch protection
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/release-checks.py --repository "$GITHUB_REPOSITORY" --check-protection
+        run: python3 scripts/release-checks.py --repository "$GITHUB_REPOSITORY" --commit "$(git rev-parse HEAD)" --check-protection
 
   build_candidate:
     needs: verify_release_commit

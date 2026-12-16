@@ -208,7 +208,7 @@ class VulnerabilityExceptionTests(unittest.TestCase):
         self.review = {"owner": "Test maintainer", "reason": "Temporary acceptance",
                        "mitigation": "Use synthetic data in an isolated test environment", "tracking": "SECURITY.md",
                        "accepted_on": "2026-11-26", "expires_on": "2026-12-26"}
-        self.entry = {"image": self.reference}
+        self.entry = {"image": self.reference, "cves": [self.finding["VulnerabilityID"]]}
 
     def load(self, entries=None, **review):
         self.path.write_text(json.dumps({"schema": 4, **self.review, **review,
@@ -232,10 +232,10 @@ class VulnerabilityExceptionTests(unittest.TestCase):
                 self.assertEqual(result["accepted"][0]["exception"]["owner"], "Test maintainer")
                 self.assertEqual(result["accepted"][0]["exception"]["expires_on"], "2026-12-26")
                 grouped = self.assess({**self.finding, "VulnerabilityID": "CVE-2026-3000"})
-                self.assertEqual(len(grouped["accepted"]), 1)
+                self.assertEqual(len(grouped["blocking"]), 1)
 
-    def test_new_findings_are_accepted_only_for_the_same_image_digest(self):
-        changes = {"VulnerabilityID": "CVE-2026-2000", "PkgName": "other-package", "InstalledVersion": "1.1",
+    def test_listed_advisory_requires_the_same_image_digest(self):
+        changes = {"PkgName": "other-package", "InstalledVersion": "1.1",
                    "PkgIdentifier": {"PURL": "pkg:generic/other-package@1.0"}, "Target": "/usr/bin/other-service",
                    "Severity": "HIGH"}
         for field, value in changes.items():
@@ -294,6 +294,9 @@ class VulnerabilityExceptionTests(unittest.TestCase):
                 self.load([{**self.entry, field: value}])
 
     def test_invalid_or_duplicate_policy_fails(self):
+        with self.assertRaises(ValueError):
+            self.load([{"image": self.reference}])
+        self.assertEqual(self.load(entries=[]), {})
         for field, value in (("owner", ""), ("expires_on", "2026-11-25"), ("accepted_on", "invalid")):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 self.load(**{field: value})
@@ -319,6 +322,9 @@ class VulnerabilityExceptionTests(unittest.TestCase):
         (self.root / "external-00.json").write_text(json.dumps(data))
         policy_hash = SECURITY["checksum"](self.path)
         summary = {"vulnerability_exceptions_sha256": policy_hash, "files": {self.path.name: policy_hash}}
+        assessment_path = SECURITY["UNFIXED_HIGH_ASSESSMENTS"]
+        summary["unfixed_high_assessments_sha256"] = SECURITY["checksum"](assessment_path)
+        summary["files"][assessment_path.name] = summary["unfixed_high_assessments_sha256"]
         verify = SECURITY["verify_scan_policy"]
         with patch.dict(verify.__globals__, {"VULNERABILITY_EXCEPTIONS": self.path}):
             verify(summary, self.root, [{"immutable": self.reference, "usage": "runtime"}], date(2026, 12, 25))
@@ -333,6 +339,68 @@ class VulnerabilityExceptionTests(unittest.TestCase):
             self.path.write_text(self.path.read_text() + "\n")
             with self.assertRaises(ValueError):
                 verify(summary, self.root, [{"immutable": self.reference, "usage": "runtime"}], date(2026, 12, 25))
+
+
+class UnfixedHighAssessmentTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.path = Path(self.temporary.name) / "unfixed-high-assessments.json"
+        self.finding = {"VulnerabilityID": "CVE-2026-1000", "PkgName": "test-package",
+                        "InstalledVersion": "1.0", "Severity": "HIGH"}
+        self.data = report(self.finding)
+        self.entry = {"scope": "source", "dependencies_sha256": SECURITY["dependency_checksum"]("source", self.data),
+                      "advisory": self.finding["VulnerabilityID"], "package": "test-package", "installed_version": "1.0",
+                      "owner": "Test maintainer", "reason": "Exposure reviewed", "mitigation": "Isolate service",
+                      "expires_on": "2026-12-26"}
+
+    def load(self, entries):
+        self.path.write_text(json.dumps({"schema": 1, "assessments": entries}))
+        return SECURITY["load_unfixed_high_assessments"](self.path)
+
+    def apply(self, records, data=None, today=date(2026, 12, 25), scope="source"):
+        data = data or self.data
+        return SECURITY["apply_unfixed_high_assessments"](SECURITY["assess"](data), data, scope, records, today)
+
+    def test_missing_expired_and_mismatched_reviews_block(self):
+        self.assertEqual(len(self.apply({})["blocking"]), 1)
+        records = self.load([self.entry])
+        self.assertEqual(self.apply(records)["blocking"], [])
+        self.assertEqual(len(self.apply(records, today=date(2026, 12, 26))["blocking"]), 1)
+        for field in ("scope", "dependencies_sha256", "advisory", "package", "installed_version"):
+            changed = {**self.entry, field: "different"}
+            key = tuple(changed[name] for name in ("scope", "dependencies_sha256", "advisory", "package", "installed_version"))
+            with self.subTest(field=field):
+                self.assertEqual(len(self.apply({key: changed})["blocking"]), 1)
+        changed = json.loads(json.dumps(self.data))
+        changed["Results"][0]["Packages"][0]["Version"] = "v1.28.0"
+        self.assertEqual(len(self.apply(records, changed)["blocking"]), 1)
+        for severity, fix in (("CRITICAL", ""), ("HIGH", "2.0")):
+            with self.subTest(severity=severity, fix=fix):
+                data = report({**self.finding, "Severity": severity, "FixedVersion": fix})
+                self.assertEqual(len(self.apply(records, data)["blocking"]), 1)
+
+    def test_assessment_validation_and_publication_recheck(self):
+        for change in ({"owner": ""}, {"reason": ""}, {"mitigation": ""}, {"expires_on": "invalid"},
+                       {"scope": "external-00"}, {"advisory": "*"}, {"dependencies_sha256": "invalid"}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.load([{**self.entry, **change}])
+        self.load([self.entry])
+        root = self.path.parent
+        (root / "source.json").write_text(json.dumps(self.data))
+        exceptions = root / "vulnerability-exceptions.json"
+        exceptions.write_text(json.dumps({"schema": 4, "exceptions": []}))
+        summary = {"files": {path.name: SECURITY["checksum"](path) for path in (self.path, exceptions)},
+                   "vulnerability_exceptions_sha256": SECURITY["checksum"](exceptions),
+                   "unfixed_high_assessments_sha256": SECURITY["checksum"](self.path)}
+        verify = SECURITY["verify_scan_policy"]
+        with patch.dict(verify.__globals__, VULNERABILITY_EXCEPTIONS=exceptions, UNFIXED_HIGH_ASSESSMENTS=self.path):
+            verify(summary, root, [], date(2026, 12, 25))
+            with self.assertRaises(ValueError):
+                verify(summary, root, [], date(2026, 12, 26))
+            self.load([])
+            with self.assertRaisesRegex(ValueError, "policy changed"):
+                verify(summary, root, [], date(2026, 12, 25))
 
 
 class QualificationTests(unittest.TestCase):
