@@ -113,7 +113,8 @@ credential expiry. Role or visibility changes do not revoke URLs already issued.
 ### Publish only configured profiles
 
 `status.exports` publishes each declared export's visibility and readiness.
-Its `http` field contains share and catalog URLs when HTTP exposure is enabled.
+Its `http` field contains the share URL when HTTP exposure is enabled, plus a
+catalog URL when the export sets a non-empty `catalogName`.
 Its `s3` field contains the endpoint, virtual bucket, optional region, readiness,
 and a signing identifier for private exports when external S3 is enabled.
 Status contains no auth policy, tokens, or backend credentials.

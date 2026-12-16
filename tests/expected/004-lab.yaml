@@ -33,7 +33,6 @@ status:
     url: https://s-john.lab.acme.com/
   exports:
   - http:
-      catalogUrl: https://s-john.lab.acme.com/api/public/catalog/public
       ready: false
       shareUrl: https://s-john.lab.acme.com/share/public/
     name: public

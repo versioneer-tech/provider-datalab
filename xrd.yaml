@@ -121,6 +121,9 @@ spec:
                             type: boolean
                             default: false
                             description: Permit anonymous HTTP and unsigned S3 reads. Private exports require the export role in a valid token.
+                          catalogName:
+                            type: string
+                            description: Optional relative path to a Parquet catalog inside the export source. Omit or leave empty to disable the STAC catalog endpoint.
                           source:
                             type: object
                             description: Existing backend bucket and optional object-key prefix.
@@ -433,7 +436,7 @@ spec:
                             description: HTTPS file browser address for this export.
                           catalogUrl:
                             type: string
-                            description: STAC Collection address. Requires a valid catalog.parquet at the export source root.
+                            description: STAC Collection address. Present only when the export sets a non-empty catalogName. Requires a valid Parquet catalog at that path inside the export source.
                       s3:
                         type: object
                         description: Read-only S3 settings. Present only with packageR and external S3 Gateway routing enabled.

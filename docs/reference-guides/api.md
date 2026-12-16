@@ -189,6 +189,13 @@ One read-only export with a fixed storage source. An export source cannot change
         </td>
         <td>true</td>
       </tr><tr>
+        <td><b>catalogName</b></td>
+        <td>string</td>
+        <td>
+          Optional relative path to a Parquet catalog inside the export source. Omit or leave empty to disable the STAC catalog endpoint.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b>public</b></td>
         <td>boolean</td>
         <td>
@@ -899,7 +906,7 @@ HTTP share settings. Present only when packageR and permanent HTTP routing are e
         <td><b>catalogUrl</b></td>
         <td>string</td>
         <td>
-          STAC Collection address. Requires a valid catalog.parquet at the export source root.<br/>
+          STAC Collection address. Present only when the export sets a non-empty catalogName. Requires a valid Parquet catalog at that path inside the export source.<br/>
         </td>
         <td>false</td>
       </tr><tr>

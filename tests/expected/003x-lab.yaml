@@ -103,7 +103,6 @@ status:
     url: https://s-jane.lab.acme.com/
   exports:
   - http:
-      catalogUrl: https://s-jane.lab.acme.com/api/public/catalog/reports
       ready: false
       shareUrl: https://s-jane.lab.acme.com/share/reports/
     name: reports
@@ -622,15 +621,6 @@ spec:
               - /s-jane-bucket/reports
               - --password=
               - --description=reports export
-              - --catalog-name=catalog.parquet
-              - '--stac-metadata={"httpAuth": {"audience": "s-jane", "identityRefs": ["datalab-identity"], "issuerUrl":
-                "https://identity.acme.com/realms/acme", "requiredRoles": ["s3_reports"]}, "identities": {"datalab-identity":
-                {"discoveryUrl": "https://identity.acme.com/realms/acme/.well-known/openid-configuration", "tokenRequest":
-                {"client_id": "s-jane", "scope": "openid s-jane:s3_reports"}}}, "s3": {"auth": {"audience": "s-jane",
-                "issuerUrl": "https://identity.acme.com/realms/acme", "requiredRoles": ["s3_reports"]}, "bucket":
-                "reports", "credentialProvider": {"signingKeyId": "s-jane.s3.reports", "signingValue": "s-jane.s3.reports",
-                "type": "jwtSessionToken"}, "endpointUrl": "https://s-jane.lab.acme.com", "identityRefs": ["datalab-identity"],
-                "region": "eu-central-1"}}'
               command:
               - /package-r
               env:

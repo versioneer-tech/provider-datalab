@@ -52,6 +52,7 @@ spec:
   s3:
     exports:
       vienna:
+        catalogName: catalog.parquet
         source:
           bucket: s-joe-bucket
           prefix: s2-l2a/2026/vienna/
@@ -63,6 +64,10 @@ host API.
 The client reads `s3://vienna/scene.tif`. The gateway retrieves
 `s3://s-joe-bucket/s2-l2a/2026/vienna/scene.tif` with the workspace's storage
 credentials. The physical prefix does not appear in the client's object key.
+
+Set optional `catalogName` to the relative path of a Parquet catalog inside the
+export source, such as `catalog.parquet` or `catalogs/imagery.parquet`. Omit it
+or leave it empty for a file share without a STAC catalog endpoint.
 
 Declare at most 20 exports. Names use 3–40 lowercase letters, digits, or
 hyphens, start with a letter, and end with a letter or digit. Every export
@@ -115,7 +120,7 @@ and, if enabled, S3 are ready.
 | Field | Use |
 | --- | --- |
 | `http.shareUrl` | File browser for this export. |
-| `http.catalogUrl` | STAC Collection endpoint for this export. |
+| `http.catalogUrl` | STAC Collection endpoint, present only when `catalogName` is non-empty. |
 | `http.ready` | Current HTTP configuration, routing, workload, and required identity resources are ready. |
 | `s3.endpointUrl`, `s3.bucket`, `s3.region` | S3 endpoint, virtual bucket, and optional region. |
 | `s3.signingId` | Public signing value for private S3 exports; use it as both the access key ID and secret access key. |
@@ -126,8 +131,8 @@ HTTP fields are absent when packageR or permanent routing is disabled.
 Status contains no access tokens or auth policy. For the private `vienna`
 export, the role is `s3_vienna` and the optional scope is `s-joe:s3_vienna`.
 Readiness does not check the source data, catalog contents, or the recipient's
-permissions. For STAC access, place a valid `catalog.parquet` at the source
-root. See packageR's [catalog format](https://github.com/versioneer-tech/package-r/blob/main/docs/how-to-guides/share-and-preview-data.md#publish-a-stac-compatible-parquet-catalog).
+permissions. For STAC access, place a valid Parquet catalog at the configured
+`catalogName` path inside the export source. See packageR's [catalog format](https://github.com/versioneer-tech/package-r/blob/main/docs/how-to-guides/share-and-preview-data.md#publish-a-stac-compatible-parquet-catalog).
 
 ### Grant John access
 
@@ -150,8 +155,9 @@ address and instructions for obtaining his access token.
 Send the recipient the published `http.shareUrl`. For the example above,
 `https://s-joe.lab.acme.com/share/public/` lists the shared files without sign-in.
 Check it in a browser where you are not signed in. Download a known file and
-confirm that it matches the uploaded source. With a catalog at the source root,
-read the STAC Collection:
+confirm that it matches the uploaded source. For STAC access, also set
+`catalogName: catalog.parquet` on the `public` export and place a valid catalog
+at the source root. Then read the STAC Collection:
 
 ```bash
 curl --fail https://s-joe.lab.acme.com/api/public/catalog/public

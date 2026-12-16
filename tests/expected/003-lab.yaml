@@ -97,7 +97,6 @@ status:
     url: https://s-jane.lab.acme.com/
   exports:
   - http:
-      catalogUrl: https://s-jane.lab.acme.com/api/public/catalog/reports
       ready: false
       shareUrl: https://s-jane.lab.acme.com/share/reports/
     name: reports

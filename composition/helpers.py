@@ -324,7 +324,10 @@ def _s3_exports(spec):
         public = export.get("public", False)
         if not isinstance(public, bool):
             raise ValueError(f"s3.exports.{name}.public must be a boolean.")
-        result[name] = {"bucket": bucket, "prefix": prefix, "public": public}
+        catalog_name = export.get("catalogName", "")
+        if not isinstance(catalog_name, str):
+            raise ValueError(f"s3.exports.{name}.catalogName must be a string.")
+        result[name] = {"bucket": bucket, "prefix": prefix, "public": public, "catalogName": catalog_name}
     return result
 
 

@@ -204,7 +204,10 @@ spec:
                 public = export.get("public", False)
                 if not isinstance(public, bool):
                     raise ValueError(f"s3.exports.{name}.public must be a boolean.")
-                result[name] = {"bucket": bucket, "prefix": prefix, "public": public}
+                catalog_name = export.get("catalogName", "")
+                if not isinstance(catalog_name, str):
+                    raise ValueError(f"s3.exports.{name}.catalogName must be a string.")
+                result[name] = {"bucket": bucket, "prefix": prefix, "public": public, "catalogName": catalog_name}
             return result
 
         def _export_identity(environment):
@@ -1253,7 +1256,10 @@ spec:
                 public = export.get("public", False)
                 if not isinstance(public, bool):
                     raise ValueError(f"s3.exports.{name}.public must be a boolean.")
-                result[name] = {"bucket": bucket, "prefix": prefix, "public": public}
+                catalog_name = export.get("catalogName", "")
+                if not isinstance(catalog_name, str):
+                    raise ValueError(f"s3.exports.{name}.catalogName must be a string.")
+                result[name] = {"bucket": bucket, "prefix": prefix, "public": public, "catalogName": catalog_name}
             return result
 
         def _vcluster_role(instance, group):
@@ -6471,7 +6477,10 @@ spec:
                 public = export.get("public", False)
                 if not isinstance(public, bool):
                     raise ValueError(f"s3.exports.{name}.public must be a boolean.")
-                result[name] = {"bucket": bucket, "prefix": prefix, "public": public}
+                catalog_name = export.get("catalogName", "")
+                if not isinstance(catalog_name, str):
+                    raise ValueError(f"s3.exports.{name}.catalogName must be a string.")
+                result[name] = {"bucket": bucket, "prefix": prefix, "public": public, "catalogName": catalog_name}
             return result
 
         def _s3_profile_data(name, exports):
@@ -6773,8 +6782,11 @@ spec:
                   for index, user in enumerate(package_r_users)),
                 *((f"prepare-share-{index}", [
                     "shares", "add", "default", name, "/" + source["bucket"] + ("/" + source["prefix"].rstrip("/") if source["prefix"] else ""),
-                    "--password=", f"--description={name} export", "--catalog-name=catalog.parquet",
-                    "--stac-metadata=" + _json.dumps(_export_stac_metadata(xr_name, name, source, environment, region), sort_keys=True),
+                    "--password=", f"--description={name} export",
+                    *([
+                        f"--catalog-name={source['catalogName']}",
+                        "--stac-metadata=" + _json.dumps(_export_stac_metadata(xr_name, name, source, environment, region), sort_keys=True),
+                    ] if source["catalogName"] else []),
                 ]) for index, (name, source) in enumerate(exports.items()) if permanent_access),
             ]
             init_containers = [
@@ -10007,7 +10019,10 @@ spec:
                 public = export.get("public", False)
                 if not isinstance(public, bool):
                     raise ValueError(f"s3.exports.{name}.public must be a boolean.")
-                result[name] = {"bucket": bucket, "prefix": prefix, "public": public}
+                catalog_name = export.get("catalogName", "")
+                if not isinstance(catalog_name, str):
+                    raise ValueError(f"s3.exports.{name}.catalogName must be a string.")
+                result[name] = {"bucket": bucket, "prefix": prefix, "public": public, "catalogName": catalog_name}
             return result
 
         def _s3_profile_data(name, exports):
@@ -10096,8 +10111,9 @@ spec:
                     endpoint = f"https://{name}.{(environment.get('ingress') or {}).get('domain')}"
                     entry["http"] = {
                         "ready": http_ready, "shareUrl": f"{endpoint}/share/{profile}/",
-                        "catalogUrl": f"{endpoint}/api/public/catalog/{profile}",
                     }
+                    if source["catalogName"]:
+                        entry["http"]["catalogUrl"] = f"{endpoint}/api/public/catalog/{profile}"
                 if enabled:
                     entry["s3"] = {"ready": s3_ready and identity_ready, "endpointUrl": endpoint, "bucket": profile}
                     if region:

@@ -19,6 +19,7 @@ spec:
           bucket: s-joe-bucket
           prefix: public/
       vienna:
+        catalogName: catalog.parquet
         public: false
         source:
           bucket: s-joe-bucket
@@ -96,7 +97,6 @@ status:
     url: https://s-joe.lab.acme.com/
   exports:
   - http:
-      catalogUrl: https://s-joe.lab.acme.com/api/public/catalog/all
       ready: false
       shareUrl: https://s-joe.lab.acme.com/share/all/
     name: all
@@ -109,7 +109,6 @@ status:
       region: eu-central-1
       signingId: s-joe.s3.all
   - http:
-      catalogUrl: https://s-joe.lab.acme.com/api/public/catalog/public
       ready: false
       shareUrl: https://s-joe.lab.acme.com/share/public/
     name: public

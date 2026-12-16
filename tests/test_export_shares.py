@@ -31,6 +31,13 @@ class ExportShareTests(unittest.TestCase):
             parse({"s3": {"exports": {"oauth2": {"source": source}}}})
         self.assertIn("api-data", parse({"s3": {"exports": {"api-data": {"source": source}}}}))
 
+    def test_catalog_name_requires_a_string(self):
+        for value in (None, True, 1, ["catalog.parquet"]):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "catalogName must be a string"):
+                self.helpers["_s3_exports"]({"s3": {"exports": {
+                    "imagery": {"source": {"bucket": "test-data"}, "catalogName": value},
+                }}})
+
     def test_public_reader_contains_only_public_sources(self):
         data = self.helpers["_s3_profile_data"]("test-team", {
             "public": {"bucket": "test-data", "prefix": "public/", "public": True},

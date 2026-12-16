@@ -151,8 +151,11 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
           for index, user in enumerate(package_r_users)),
         *((f"prepare-share-{index}", [
             "shares", "add", "default", name, "/" + source["bucket"] + ("/" + source["prefix"].rstrip("/") if source["prefix"] else ""),
-            "--password=", f"--description={name} export", "--catalog-name=catalog.parquet",
-            "--stac-metadata=" + _json.dumps(_export_stac_metadata(xr_name, name, source, environment, region), sort_keys=True),
+            "--password=", f"--description={name} export",
+            *([
+                f"--catalog-name={source['catalogName']}",
+                "--stac-metadata=" + _json.dumps(_export_stac_metadata(xr_name, name, source, environment, region), sort_keys=True),
+            ] if source["catalogName"] else []),
         ]) for index, (name, source) in enumerate(exports.items()) if permanent_access),
     ]
     init_containers = [

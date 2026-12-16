@@ -59,8 +59,9 @@ def compose(req, rsp):
             endpoint = f"https://{name}.{(environment.get('ingress') or {}).get('domain')}"
             entry["http"] = {
                 "ready": http_ready, "shareUrl": f"{endpoint}/share/{profile}/",
-                "catalogUrl": f"{endpoint}/api/public/catalog/{profile}",
             }
+            if source["catalogName"]:
+                entry["http"]["catalogUrl"] = f"{endpoint}/api/public/catalog/{profile}"
         if enabled:
             entry["s3"] = {"ready": s3_ready and identity_ready, "endpointUrl": endpoint, "bucket": profile}
             if region:

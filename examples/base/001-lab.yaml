@@ -21,6 +21,7 @@ spec:
           prefix: ""
       vienna:
         public: false
+        catalogName: catalog.parquet
         source:
           bucket: s-joe-bucket
           prefix: s2-l2a/2026/vienna/

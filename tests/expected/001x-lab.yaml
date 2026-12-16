@@ -19,6 +19,7 @@ spec:
           bucket: s-joe-bucket
           prefix: public/
       vienna:
+        catalogName: catalog.parquet
         public: false
         source:
           bucket: s-joe-bucket
@@ -104,7 +105,6 @@ status:
     url: https://s-joe.lab.acme.com/
   exports:
   - http:
-      catalogUrl: https://s-joe.lab.acme.com/api/public/catalog/all
       ready: false
       shareUrl: https://s-joe.lab.acme.com/share/all/
     name: all
@@ -117,7 +117,6 @@ status:
       region: eu-central-1
       signingId: s-joe.s3.all
   - http:
-      catalogUrl: https://s-joe.lab.acme.com/api/public/catalog/public
       ready: false
       shareUrl: https://s-joe.lab.acme.com/share/public/
     name: public
@@ -661,14 +660,6 @@ spec:
               - /s-joe-bucket
               - --password=
               - --description=all export
-              - --catalog-name=catalog.parquet
-              - '--stac-metadata={"httpAuth": {"audience": "s-joe", "identityRefs": ["datalab-identity"], "issuerUrl":
-                "https://identity.acme.com/realms/acme", "requiredRoles": ["s3_all"]}, "identities": {"datalab-identity":
-                {"discoveryUrl": "https://identity.acme.com/realms/acme/.well-known/openid-configuration", "tokenRequest":
-                {"client_id": "s-joe", "scope": "openid s-joe:s3_all"}}}, "s3": {"auth": {"audience": "s-joe", "issuerUrl":
-                "https://identity.acme.com/realms/acme", "requiredRoles": ["s3_all"]}, "bucket": "all", "credentialProvider":
-                {"signingKeyId": "s-joe.s3.all", "signingValue": "s-joe.s3.all", "type": "jwtSessionToken"}, "endpointUrl":
-                "https://s-joe.lab.acme.com", "identityRefs": ["datalab-identity"], "region": "eu-central-1"}}'
               command:
               - /package-r
               env:
@@ -707,9 +698,6 @@ spec:
               - /s-joe-bucket/public
               - --password=
               - --description=public export
-              - --catalog-name=catalog.parquet
-              - '--stac-metadata={"s3": {"bucket": "public", "endpointUrl": "https://s-joe.lab.acme.com", "region":
-                "eu-central-1"}}'
               command:
               - /package-r
               env:

@@ -12,9 +12,9 @@ def main():
     args = arguments()
     source = load("examples/base/001-lab.yaml")
     source["spec"] = {"users": ["joe"], "s3": {"exports": {
-        "public": {"public": True, "source": {"bucket": "test-data", "prefix": "public/"}},
-        "rgb": {"source": {"bucket": "test-data", "prefix": "nested/rgb/"}},
-        "alias": {"source": {"bucket": "test-data", "prefix": "nested/rgb/"}},
+        "public": {"public": True, "catalogName": "catalog.parquet", "source": {"bucket": "test-data", "prefix": "public/"}},
+        "rgb": {"catalogName": "catalogs/imagery.parquet", "source": {"bucket": "test-data", "prefix": "nested/rgb/"}},
+        "alias": {"catalogName": "", "source": {"bucket": "test-data", "prefix": "nested/rgb/"}},
         "whole": {"source": {"bucket": "test-whole", "prefix": ""}},
     }}}
     env = environment()
@@ -38,6 +38,10 @@ def main():
     assert set(shares) == {"public", "rgb", "alias", "whole"}
     assert shares["rgb"][4] == shares["alias"][4] == "/test-data/nested/rgb"
     assert shares["whole"][4] == "/test-whole"
+    assert "--catalog-name=catalog.parquet" in shares["public"]
+    assert "--catalog-name=catalogs/imagery.parquet" in shares["rgb"]
+    assert not any(arg.startswith(("--catalog-name", "--stac-metadata"))
+                   for name in ("alias", "whole") for arg in shares[name])
     assert next(index for index, value in enumerate(initializers) if value["name"] == "prepare-default-user") < next(
         index for index, value in enumerate(initializers) if value["args"][:2] == ["shares", "add"])
     public = json.loads(next(arg.split("=", 1)[1] for arg in shares["public"] if arg.startswith("--stac-metadata=")))
@@ -51,7 +55,9 @@ def main():
     assert "s3" not in first["composite"]["status"]
     assert all(not entry["ready"] for entry in entries.values())
     assert all(set(entry) == {"name", "public", "ready", "http", "s3"} for entry in entries.values())
-    assert all(set(entry["http"]) == {"ready", "shareUrl", "catalogUrl"} for entry in entries.values())
+    for name, entry in entries.items():
+        assert set(entry["http"]) == {"ready", "shareUrl"} | ({"catalogUrl"} if name in ("public", "rgb") else set())
+    assert entries["rgb"]["http"]["catalogUrl"] == "https://s-joe.lab.acme.com/api/public/catalog/rgb"
     assert set(entries["public"]["s3"]) == {"ready", "endpointUrl", "bucket", "region"}
     assert set(entries["rgb"]["s3"]) == {"ready", "endpointUrl", "bucket", "region", "signingId"}
     assert entries["rgb"]["s3"]["signingId"] == "s-joe.s3.rgb"
@@ -67,6 +73,17 @@ def main():
             break
         observed = ready_resources(current)
     assert all(entry["ready"] for entry in current["composite"]["status"]["exports"]), current["composite"]["status"]["exports"]
+    source["spec"]["s3"]["exports"]["rgb"].pop("catalogName")
+    source["status"] = current["composite"]["status"]
+    without_catalog = render(args, env, source=source, observed=ready_resources(current), include_composite=True,
+                             required_resources=native)
+    rgb = next(entry for entry in without_catalog["composite"]["status"]["exports"] if entry["name"] == "rgb")
+    assert "catalogUrl" not in rgb["http"]
+    rgb_share = next(item for item in manifest(without_catalog, "data-deployment-s-joe")["spec"]["template"]["spec"]["initContainers"]
+                     if item["args"][:4] == ["shares", "add", "default", "rgb"])
+    assert not any(arg.startswith(("--catalog-name", "--stac-metadata")) for arg in rgb_share["args"])
+    source.pop("status")
+    source["spec"]["s3"]["exports"]["rgb"]["catalogName"] = "catalogs/imagery.parquet"
     stale = ready_resources(current)
     without_runtime = [item for item in native if not (item.get("kind") == "Secret"
                        and item["metadata"].get("name") == "s-joe-storage")]
