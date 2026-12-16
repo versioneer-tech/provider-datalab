@@ -55,6 +55,11 @@ status:
       name: s-jim-registry-primary-connection-564c52d8a1
       namespace: default
     type: registry
+  data:
+    enabled: true
+    readOnly: false
+    ready: false
+    url: https://s-jim.lab.acme.com/
   exports: []
   oauth2: []
   volumes: []

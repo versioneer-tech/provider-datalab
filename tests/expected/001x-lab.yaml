@@ -97,6 +97,11 @@ status:
       namespace: default
     targetNamespace: demo
     type: vcluster
+  data:
+    enabled: true
+    readOnly: false
+    ready: false
+    url: https://s-joe.lab.acme.com/
   exports:
   - http:
       catalogUrl: https://s-joe.lab.acme.com/api/public/catalog/all

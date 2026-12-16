@@ -96,6 +96,11 @@ status:
       namespace: default
     targetNamespace: demo
     type: vcluster
+  data:
+    enabled: true
+    readOnly: true
+    ready: false
+    url: https://s-jane.lab.acme.com/
   exports:
   - http:
       catalogUrl: https://s-jane.lab.acme.com/api/public/catalog/reports

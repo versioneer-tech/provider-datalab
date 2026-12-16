@@ -313,6 +313,25 @@ spec:
               type: object
               description: Current observed state of the datalab.
               properties:
+                data:
+                  type: object
+                  x-kubernetes-map-type: atomic
+                  description: Workspace data browser availability and address, independent of declared exports.
+                  required: [enabled, ready, readOnly]
+                  properties:
+                    enabled:
+                      type: boolean
+                      description: Whether the selected environment enables the data browser.
+                    ready:
+                      type: boolean
+                      description: Whether current browser resources and required identity resources report ready. Internal access can be ready without a URL. Does not verify public DNS, TLS, login, or storage permissions.
+                    readOnly:
+                      type: boolean
+                      description: Configured browser read-only mode from packageR.readOnlyMount. Storage IAM can further restrict access.
+                    url:
+                      type: string
+                      format: uri
+                      description: HTTPS browser address when the browser and permanent HTTP routing are enabled. Published during provisioning; check ready before use.
                 vclusters:
                   type: array
                   description: Instance lifecycle state. Hibernated means the control plane and synced host Pods are gone.

@@ -219,6 +219,14 @@ Configure a permanent authenticated browser address through
 [Service addresses](installation.md#service-addresses). Without one,
 the browser accepts trusted callers inside the service namespace.
 
+Find the browser address in `status.data.url` and check `status.data.ready`.
+The address is published during provisioning and is absent when the browser or
+permanent HTTP routing is disabled. Internal access can be ready without a URL.
+`status.data.enabled` reports service availability, and `status.data.readOnly`
+reports the configured browser mode. Storage IAM can further restrict access.
+Readiness checks current resources; it does not verify public DNS, TLS, login,
+or access to each storage object.
+
 The workspace file browser requires sign-in. Share individual files through
 temporary download URLs, or declare read-only [S3 exports](s3-exports.md)
 for selected buckets and prefixes. Private shares require the export role;
@@ -301,6 +309,7 @@ Service connections and public virtual cluster profiles are in
 `status.connections`.
 Read each connection through its `secretRef`.
 Export visibility, addresses, and protocol readiness are in `status.exports`.
+Browser availability, mode, address, and readiness are in `status.data`.
 
 For connection fields and readiness, see the
 [API reference](../reference-guides/api.md#datalabstatusconnectionsindex).

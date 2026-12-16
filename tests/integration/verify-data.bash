@@ -46,6 +46,10 @@ verify_package_access() {
   log "Checking Data file access with read-only=${read_only}"
   kube rollout status "deployment/${PACKAGE_R_NAME}" \
     --namespace "${namespace}" --timeout=10m || return 1
+  kube wait "datalabs.versioneer.at/${ENABLED_DATALAB}" --namespace "${WORKSPACE_NAMESPACE}" \
+    --for=jsonpath='{.status.data.ready}'=true --timeout=5m || return 1
+  kube wait "datalabs.versioneer.at/${ENABLED_DATALAB}" --namespace "${WORKSPACE_NAMESPACE}" \
+    --for=jsonpath='{.status.data.readOnly}'="${read_only}" --timeout=5m || return 1
   verify_workload_probes "${namespace}" || return 1
   kube wait "endpoints/${PACKAGE_R_NAME}" --namespace "${namespace}" \
     --for=jsonpath='{.subsets[0].addresses[0].ip}' --timeout=2m || return 1

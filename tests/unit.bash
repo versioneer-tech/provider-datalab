@@ -115,7 +115,7 @@ if [[ -f "${render_dir}/003x-lab.yaml" ]]; then
   suites+=(settings)
 fi
 if [[ -f "${render_dir}/001x-lab.yaml" ]]; then
-  suites+=(exposure)
+  suites+=(exposure data-status)
 fi
 if ((${#examples[@]} == 0 && ${#suites[@]} > 1)); then
   # Start shared runtimes once before the suites run in parallel.

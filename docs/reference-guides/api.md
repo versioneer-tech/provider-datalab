@@ -613,6 +613,13 @@ Current observed state of the datalab.
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b><a href="#datalabstatusdata">data</a></b></td>
+        <td>object</td>
+        <td>
+          Workspace data browser availability and address, independent of declared exports.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b><a href="#datalabstatusexportsindex">exports</a></b></td>
         <td>[]object</td>
         <td>
@@ -765,6 +772,53 @@ Secret with service credentials or public virtual cluster connection settings. R
           Namespace that contains the referenced Secret. Storage can refer directly to the configured source namespace.<br/>
         </td>
         <td>true</td>
+      </tr></tbody>
+</table>
+
+### Datalab.status.data
+<sup><sup>[↩ Parent](#datalabstatus)</sup></sup>
+
+Workspace data browser availability and address, independent of declared exports.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>enabled</b></td>
+        <td>boolean</td>
+        <td>
+          Whether the selected environment enables the data browser.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>readOnly</b></td>
+        <td>boolean</td>
+        <td>
+          Configured browser read-only mode from packageR.readOnlyMount. Storage IAM can further restrict access.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>ready</b></td>
+        <td>boolean</td>
+        <td>
+          Whether current browser resources and required identity resources report ready. Internal access can be ready without a URL. Does not verify public DNS, TLS, login, or storage permissions.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>url</b></td>
+        <td>string</td>
+        <td>
+          HTTPS browser address when the browser and permanent HTTP routing are enabled. Published during provisioning; check ready before use.<br/>
+          <br/>
+            <i>Format</i>: uri<br/>
+        </td>
+        <td>false</td>
       </tr></tbody>
 </table>
 

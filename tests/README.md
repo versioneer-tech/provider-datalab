@@ -114,7 +114,7 @@ these claims. Pending shared bindings must not block native token exchange.
 | `s3-exports.py`, `test_s3_exports.py` | Export publication and permissions, source path boundaries, rclone lookup, stable S3 Pods, and removal of S3 when no export remains. |
 | `export-shares.py`, `test_export_shares.py` | Automatic shares, public/private boundaries, STAC access metadata, and export readiness. |
 | `s3/e2e.py`, `s3/exports.py` | Public and private HTTP/S3 access, read-only requests, role grants, and export changes with synthetic objects. |
-| `exposure.py`, `settings.py`, `stores.py`, `registry.py`, `backups.py` | Service settings, routes, images, credentials, and backups. |
+| `data-status.py`, `exposure.py`, `settings.py`, `stores.py`, `registry.py`, `backups.py` | Browser discovery and readiness, service settings, routes, images, credentials, and backups. |
 | `environment-schema.py`, `environment-selection.py`, `response-ttl.py` | Input and complete Datalab documentation example validation, environment merging, function TTLs, and readiness. |
 
 Use representative inputs. Snapshots check rendered resource specs. Use

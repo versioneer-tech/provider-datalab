@@ -148,6 +148,33 @@ assert not any(item['type'] == 'custom'
 """
 
 
+DATA_STATUS_CHECK = """
+import json
+import sys
+
+from crossplane.function import response
+from crossplane.function.proto.v1 import run_function_pb2 as fnv1
+from google.protobuf.json_format import MessageToDict
+
+step = json.load(sys.stdin)
+namespace = {}
+exec(compile(step['input']['script'], 'publish-data-status', 'exec'), namespace)
+for enabled in (True, False):
+    req = fnv1.RunFunctionRequest()
+    previous = {'data': {'enabled': True, 'ready': True, 'readOnly': False,
+                         'url': 'https://test-data.example.test/'}, 'exports': []}
+    req.observed.composite.resource.update({'metadata': {'name': 'test-data'}, 'status': previous})
+    req.desired.composite.resource.update({'status': previous})
+    req.context.update({'apiextensions.crossplane.io/environment': {
+        'packageR': {'enabled': enabled, 'readOnlyMount': True}}})
+    rsp = response.to(req)
+    namespace['compose'](req, rsp)
+    status = MessageToDict(rsp.desired.composite.resource)['status']
+    assert status['data'] == {'enabled': enabled, 'ready': False, 'readOnly': True}, status
+    assert status['exports'] == [], status
+"""
+
+
 class FunctionResponseTests(unittest.TestCase):
     def check_runtime(self, script, data):
         result = subprocess.run(
@@ -164,6 +191,10 @@ class FunctionResponseTests(unittest.TestCase):
                 "observe": next(step for step in pipeline if step["step"] == "observe-connection-secrets"),
             },
         )
+
+    def test_browser_status_removes_url_when_routing_or_browser_is_disabled(self):
+        pipeline = yaml.safe_load((ROOT / "composition.yaml").read_text())["spec"]["pipeline"]
+        self.check_runtime(DATA_STATUS_CHECK, next(step for step in pipeline if step["step"] == "publish-data-status"))
 
     def test_responses_use_environment_override_and_separate_function_settings(self):
         example = yaml.safe_load((ROOT / "examples/base/002-lab.yaml").read_text())

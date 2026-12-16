@@ -176,6 +176,13 @@ spec:
       apiVersion: python.fn.crossplane.io/v1beta1
       kind: Script
       scriptFile: steps/encode-provider-secrets.py
+  - step: publish-data-status
+    functionRef:
+      name: crossplane-contrib-function-python
+    input:
+      apiVersion: python.fn.crossplane.io/v1beta1
+      kind: Script
+      scriptFile: steps/publish-data-status.py
   - step: protect-vcluster-resources
     functionRef:
       name: crossplane-contrib-function-python

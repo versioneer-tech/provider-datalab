@@ -7,6 +7,7 @@ from composition.helpers import (
     _extract_data,
     _extract_manifest,
     _identity_name,
+    _resource_ready,
     _s3_exports,
     _s3_profile_data,
     _to_dict,
@@ -30,16 +31,7 @@ def compose(req, rsp):
     region = _b64get_any(runtime, ["AWS_REGION"]) or (environment.get("storage") or {}).get("region", "")
 
     def ready(key):
-        source = req.observed.resources.get(key)
-        body = _to_dict(source.resource) if source else {}
-        conditions = (body.get("status") or {}).get("conditions") or []
-        desired = rsp.desired.resources.get(key)
-        planned = _to_dict(desired.resource) if desired else {}
-        if not planned or (body.get("spec") or {}).get("forProvider", {}).get("manifest") != (planned.get("spec") or {}).get("forProvider", {}).get("manifest"):
-            return False
-        return (not body.get("metadata", {}).get("deletionTimestamp")
-                and any(item.get("type") == "Ready" and item.get("status") == "True" for item in conditions)
-                and not any(item.get("type") == "Synced" and item.get("status") == "False" for item in conditions))
+        return _resource_ready(req, rsp, key)
 
     if enabled:
         endpoint = f"https://{name}.{(environment.get('ingress') or {}).get('domain', 'default')}"

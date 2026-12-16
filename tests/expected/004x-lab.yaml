@@ -38,6 +38,11 @@ status:
       name: s-john-registry-primary-connection-87b74a7afc
       namespace: default
     type: registry
+  data:
+    enabled: true
+    readOnly: true
+    ready: false
+    url: https://s-john.lab.acme.com/
   exports:
   - http:
       catalogUrl: https://s-john.lab.acme.com/api/public/catalog/public

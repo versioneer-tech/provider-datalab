@@ -9885,6 +9885,18 @@ spec:
                 return value
             return json_format.MessageToDict(value, preserving_proto_field_name=True)
 
+        def _resource_ready(req, rsp, key):
+            observed = req.observed.resources.get(key)
+            body = _to_dict(observed.resource) if observed else {}
+            conditions = (body.get("status") or {}).get("conditions") or []
+            desired = rsp.desired.resources.get(key)
+            planned = _to_dict(desired.resource) if desired else {}
+            if not planned or (body.get("spec") or {}).get("forProvider", {}).get("manifest") != (planned.get("spec") or {}).get("forProvider", {}).get("manifest"):
+                return False
+            return (not body.get("metadata", {}).get("deletionTimestamp")
+                    and any(item.get("type") == "Ready" and item.get("status") == "True" for item in conditions)
+                    and not any(item.get("type") == "Synced" and item.get("status") == "False" for item in conditions))
+
         def set_response_ttl(req, rsp, default_seconds):
             rsp.meta.ttl.FromSeconds(default_seconds)
             environment = (
@@ -10056,16 +10068,7 @@ spec:
             region = _b64get_any(runtime, ["AWS_REGION"]) or (environment.get("storage") or {}).get("region", "")
 
             def ready(key):
-                source = req.observed.resources.get(key)
-                body = _to_dict(source.resource) if source else {}
-                conditions = (body.get("status") or {}).get("conditions") or []
-                desired = rsp.desired.resources.get(key)
-                planned = _to_dict(desired.resource) if desired else {}
-                if not planned or (body.get("spec") or {}).get("forProvider", {}).get("manifest") != (planned.get("spec") or {}).get("forProvider", {}).get("manifest"):
-                    return False
-                return (not body.get("metadata", {}).get("deletionTimestamp")
-                        and any(item.get("type") == "Ready" and item.get("status") == "True" for item in conditions)
-                        and not any(item.get("type") == "Synced" and item.get("status") == "False" for item in conditions))
+                return _resource_ready(req, rsp, key)
 
             if enabled:
                 endpoint = f"https://{name}.{(environment.get('ingress') or {}).get('domain', 'default')}"
@@ -10179,6 +10182,110 @@ spec:
                 )
                 desired.resource.Clear()
                 desired.resource.update(body)
+  - step: publish-data-status
+    functionRef:
+      name: crossplane-contrib-function-python
+    input:
+      apiVersion: python.fn.crossplane.io/v1beta1
+      kind: Script
+      script: |
+        import re
+
+        from crossplane.function import request, response
+
+        from google.protobuf import json_format
+
+        def _to_dict(value):
+            if value is None:
+                return {}
+            if isinstance(value, dict):
+                return value
+            return json_format.MessageToDict(value, preserving_proto_field_name=True)
+
+        def _resource_ready(req, rsp, key):
+            observed = req.observed.resources.get(key)
+            body = _to_dict(observed.resource) if observed else {}
+            conditions = (body.get("status") or {}).get("conditions") or []
+            desired = rsp.desired.resources.get(key)
+            planned = _to_dict(desired.resource) if desired else {}
+            if not planned or (body.get("spec") or {}).get("forProvider", {}).get("manifest") != (planned.get("spec") or {}).get("forProvider", {}).get("manifest"):
+                return False
+            return (not body.get("metadata", {}).get("deletionTimestamp")
+                    and any(item.get("type") == "Ready" and item.get("status") == "True" for item in conditions)
+                    and not any(item.get("type") == "Synced" and item.get("status") == "False" for item in conditions))
+
+        def set_response_ttl(req, rsp, default_seconds):
+            rsp.meta.ttl.FromSeconds(default_seconds)
+            environment = (
+                _to_dict(req.context).get("apiextensions.crossplane.io/environment") or {}
+            )
+            datalab = environment.get("datalab") or {}
+            if not isinstance(datalab, dict):
+                response.fatal(rsp, "datalab must be a mapping with optional responseTTL.")
+                return False
+            if "responseTTL" not in datalab:
+                return True
+            match = re.fullmatch(r"([1-9][0-9]*)(s|m|h)", str(datalab["responseTTL"]))
+            if match:
+                seconds = int(match[1]) * {"s": 1, "m": 60, "h": 3600}[match[2]]
+                if seconds <= (2**63 - 1) // 1_000_000_000:
+                    rsp.meta.ttl.FromSeconds(seconds)
+                    return True
+            response.fatal(
+                rsp,
+                "datalab.responseTTL must be a positive whole duration, such as 30s, 5m, "
+                "or 1h, within the signed 64-bit nanosecond limit.",
+            )
+            return False
+
+        def _boolish(value):
+            if isinstance(value, bool):
+                return value
+            return str(value).lower() in ("true", "1", "yes", "on")
+
+
+        # Copyright 2026, EOX (https://eox.at) and Versioneer (https://versioneer.at)
+        # SPDX-License-Identifier: Apache-2.0
+
+
+
+        def compose(req, rsp):
+            if not set_response_ttl(req, rsp, 60):
+                return
+            xr = _to_dict(req.observed.composite.resource)
+            name = xr["metadata"]["name"]
+            environment = _to_dict(req.context).get("apiextensions.crossplane.io/environment") or {}
+            config = environment.get("packageR") or {}
+            enabled = config.get("enabled")
+            enabled = enabled is None or _boolish(enabled)
+            route = environment.get("httpRoute") or {}
+            ingress = environment.get("ingress") or {}
+            exposed = _boolish(route.get("enabled")) or _boolish(ingress.get("enabled"))
+            status = _to_dict(rsp.desired.composite.resource).get("status") or xr.get("status") or {}
+            data = {"enabled": enabled, "ready": False, "readOnly": _boolish(config.get("readOnlyMount"))}
+            if enabled:
+                keys = [f"data-{suffix}-{name}" for suffix in ("deployment", "service", "networkpolicy")]
+                keys.extend((f"runtime-storage-secret-{name}", f"observe-runtime-storage-secret-{name}"))
+                dns = f"data-dns-networkpolicy-{name}"
+                if dns in rsp.desired.resources:
+                    keys.append(dns)
+                identity_ready = True
+                if exposed:
+                    data["url"] = f"https://{name}.{ingress['domain']}/"
+                    keys.extend((
+                        f"data-route-{name}" if _boolish(route.get("enabled")) else f"data-ingress-{name}",
+                        f"oauth2-client-secret-{name}", f"keycloak-client-{name}",
+                        f"keycloak-group-{name}", f"keycloak-mapper-{name}",
+                    ))
+                    keys.extend(key for key in rsp.desired.resources if key.startswith("keycloak-memberships-"))
+                    identity_ready = any(item.get("name") == name and item.get("ready") is True
+                                         for item in status.get("oauth2", []))
+                data["ready"] = identity_ready and all(_resource_ready(req, rsp, key) for key in keys)
+            status["data"] = data
+            # Replace the nested object so disabled exposure clears its previous URL.
+            if "status" in rsp.desired.composite.resource:
+                del rsp.desired.composite.resource["status"]
+            rsp.desired.composite.resource.update({"status": status})
   - step: protect-vcluster-resources
     functionRef:
       name: crossplane-contrib-function-python

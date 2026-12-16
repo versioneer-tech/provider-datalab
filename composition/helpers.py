@@ -19,6 +19,19 @@ def _to_dict(value):
     return json_format.MessageToDict(value, preserving_proto_field_name=True)
 
 
+def _resource_ready(req, rsp, key):
+    observed = req.observed.resources.get(key)
+    body = _to_dict(observed.resource) if observed else {}
+    conditions = (body.get("status") or {}).get("conditions") or []
+    desired = rsp.desired.resources.get(key)
+    planned = _to_dict(desired.resource) if desired else {}
+    if not planned or (body.get("spec") or {}).get("forProvider", {}).get("manifest") != (planned.get("spec") or {}).get("forProvider", {}).get("manifest"):
+        return False
+    return (not body.get("metadata", {}).get("deletionTimestamp")
+            and any(item.get("type") == "Ready" and item.get("status") == "True" for item in conditions)
+            and not any(item.get("type") == "Synced" and item.get("status") == "False" for item in conditions))
+
+
 def _volume_storage_classes(environment):
     volumes = environment.get("volumes") or {}
     config = volumes.get("storageClasses") if isinstance(volumes, dict) else None
