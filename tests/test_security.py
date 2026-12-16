@@ -4,14 +4,14 @@
 """Check release identity, scan failures, and supported-release selection."""
 
 import io
-from contextlib import redirect_stdout
-from datetime import date
 import json
 import runpy
 import subprocess
 import tarfile
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
@@ -21,6 +21,7 @@ RELEASE = runpy.run_path(str(ROOT / "scripts/release.py"))
 INSTALLER = runpy.run_path(str(ROOT / "scripts/install-tools.py"))
 UPDATES = runpy.run_path(str(ROOT / "scripts/check-image-updates.py"))
 DIGEST = "sha256:" + "a" * 64
+TEST_IMAGE = "example.com/test/image@" + DIGEST
 
 
 def release(tag, **values):
@@ -63,13 +64,13 @@ class ReleaseSelectionTests(unittest.TestCase):
 
 
 class ScanPolicyTests(unittest.TestCase):
-    def test_critical_and_fixable_high_block(self):
+    def test_critical_and_high_block(self):
         findings = [{"VulnerabilityID": "test-critical", "Severity": "CRITICAL"},
                     {"VulnerabilityID": "test-high", "Severity": "HIGH", "FixedVersion": "2.0"},
                     {"VulnerabilityID": "test-unfixed", "Severity": "HIGH"},
                     {"VulnerabilityID": "test-medium", "Severity": "MEDIUM"}]
         result = SECURITY["assess"](report(*findings))
-        self.assertEqual([item["VulnerabilityID"] for item in result["blocking"]], ["test-critical", "test-high"])
+        self.assertEqual([item["VulnerabilityID"] for item in result["blocking"]], ["test-critical", "test-high", "test-unfixed"])
         self.assertEqual([item["VulnerabilityID"] for item in result["unfixed_high"]], ["test-unfixed"])
 
     def test_image_inventory_includes_bare_names_without_host_ports(self):
@@ -87,7 +88,7 @@ class ScanPolicyTests(unittest.TestCase):
     def test_missing_inventory_or_end_of_support_fails(self):
         for data in ({"Results": []}, report(os_info={"Family": "alpine", "Name": "3.10", "EOSL": True})):
             with self.subTest(data=data), self.assertRaises(ValueError):
-                SECURITY["assess"](data, image=True)
+                SECURITY["assess"](data, scope=TEST_IMAGE)
 
     def test_active_structured_template_images_are_production_inputs(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -127,15 +128,15 @@ class ScanPolicyTests(unittest.TestCase):
             self.assertEqual(set(SECURITY['external_images'](root, 'test')), fixtures)
 
     def test_scratch_go_images_have_no_os_inventory(self):
-        self.assertEqual(SECURITY["assess"](report(), image=True)["packages"], 1)
+        self.assertEqual(SECURITY["assess"](report(), scope=TEST_IMAGE)["packages"], 1)
 
     def test_image_inventory_requires_os_packages_and_go_standard_library(self):
         with self.assertRaises(ValueError):
-            SECURITY["assess"](report(os_info={"Family": "debian", "Name": "13"}), image=True)
+            SECURITY["assess"](report(os_info={"Family": "debian", "Name": "13"}), scope=TEST_IMAGE)
         data = report()
         data["Results"][0]["Packages"] = [{"Name": "example.com/module", "Version": "v1.0.0"}]
         with self.assertRaises(ValueError):
-            SECURITY["assess"](data, image=True)
+            SECURITY["assess"](data, scope=TEST_IMAGE)
 
     def test_inventory_mismatch_blocks_scan_and_lists_affected_images(self):
         runtime = "example.test/runtime:1.0@" + DIGEST
@@ -197,210 +198,110 @@ class ScanPolicyTests(unittest.TestCase):
 
 class VulnerabilityExceptionTests(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temporary.cleanup)
-        self.root = Path(self.temporary.name)
-        self.path = self.root / "vulnerability-exceptions.json"
-        self.reference = "example.com/test/image@" + DIGEST
-        self.finding = {"VulnerabilityID": "CVE-2026-1000", "PkgName": "test-package", "InstalledVersion": "1.0",
-                        "PkgIdentifier": {"PURL": "pkg:generic/test-package@1.0"}, "Target": "/usr/bin/test-service",
-                        "Severity": "CRITICAL"}
-        self.review = {"owner": "Test maintainer", "reason": "Temporary acceptance",
-                       "mitigation": "Use synthetic data in an isolated test environment", "tracking": "SECURITY.md",
-                       "accepted_on": "2026-11-26", "expires_on": "2026-12-26"}
-        self.entry = {"image": self.reference, "cves": [self.finding["VulnerabilityID"]]}
+        self.advisory = "CVE-2026-1000"
+        self.today = date(2026, 12, 16)
+        self.finding = {"VulnerabilityID": self.advisory, "Severity": "HIGH",
+                        "PkgName": "test-package", "InstalledVersion": "1.0"}
+        self.image = {"type": "image", "scope": TEST_IMAGE, "severity": "HIGH",
+                      "advisories": [self.advisory], "accepted_on": "2026-12-16",
+                      "accepted_by": "maintainer@example.com", "accepted_reason": "Awaiting an upstream rebuild."}
+        self.dependency = {**self.image, "type": "dependency", "scope": "source",
+                           "package": "test-package", "installed_version": "1.0",
+                           "dependencies_sha256": SECURITY["dependency_checksum"]("source", report(self.finding))}
+        del self.dependency["accepted_reason"]
 
-    def load(self, entries=None, **review):
-        self.path.write_text(json.dumps({"schema": 4, **self.review, **review,
-                                        "exceptions": entries if entries is not None else [self.entry]}))
-        return SECURITY["load_vulnerability_exceptions"](self.path)
+    def policy(self, *entries):
+        return json.dumps({"schema": 5, "exceptions": entries})
 
-    def assess(self, finding=None, reference=None, today=date(2026, 11, 26)):
-        data = report(finding or self.finding)
-        data["Results"][0]["Target"] = (finding or self.finding)["Target"]
-        assessment = SECURITY["assess"](data, image=True)
-        return SECURITY["apply_vulnerability_exceptions"](
-            assessment, reference or self.reference, self.load(), today)
+    def assess(self, entries, *findings, scope=TEST_IMAGE, today=None):
+        exceptions = SECURITY["parse_vulnerability_exceptions"](self.policy(*entries))
+        return SECURITY["assess"](report(*findings), scope, exceptions, today or self.today)
 
-    def test_current_critical_and_fixable_high_are_retained_as_accepted(self):
-        for severity in ("CRITICAL", "HIGH"):
-            with self.subTest(severity=severity):
-                self.finding.update(Severity=severity, FixedVersion="2.0")
-                result = self.assess()
-                self.assertEqual(result["blocking"], [])
-                self.assertEqual(result["accepted"][0]["VulnerabilityID"], self.finding["VulnerabilityID"])
-                self.assertEqual(result["accepted"][0]["exception"]["owner"], "Test maintainer")
-                self.assertEqual(result["accepted"][0]["exception"]["expires_on"], "2026-12-26")
-                grouped = self.assess({**self.finding, "VulnerabilityID": "CVE-2026-3000"})
-                self.assertEqual(len(grouped["blocking"]), 1)
+    def test_exact_image_and_severity_accept_only_listed_advisories(self):
+        alias = "GHSA-6v7p-g79w-8964"
+        entry = {**self.image, "advisories": [self.advisory, alias]}
+        finding = {**self.finding, "FixedVersion": "2.0"}
+        result = self.assess(
+            [entry], finding, {**finding, "VulnerabilityID": alias, "PkgName": "another-package"},
+            {**finding, "Severity": "CRITICAL"}, {**finding, "VulnerabilityID": "CVE-2026-2000"})
+        self.assertEqual([item["VulnerabilityID"] for item in result["accepted"]], [self.advisory, alias])
+        self.assertEqual(result["accepted"][0]["exception"], entry)
+        self.assertEqual([item["VulnerabilityID"] for item in result["blocking"]], [self.advisory, "CVE-2026-2000"])
+        for scope in ("source", "example.com/other/image@" + DIGEST, TEST_IMAGE[:-1] + "b"):
+            with self.subTest(scope=scope):
+                self.assertEqual(len(self.assess([entry], finding, scope=scope)["blocking"]), 1)
 
-    def test_listed_advisory_requires_the_same_image_digest(self):
-        changes = {"PkgName": "other-package", "InstalledVersion": "1.1",
-                   "PkgIdentifier": {"PURL": "pkg:generic/other-package@1.0"}, "Target": "/usr/bin/other-service",
-                   "Severity": "HIGH"}
-        for field, value in changes.items():
-            changed = {**self.finding, field: value, "FixedVersion": "2.0"}
-            with self.subTest(field=field):
-                result = self.assess(changed)
-                self.assertEqual(result["blocking"], [])
-                self.assertEqual(len(result["accepted"]), 1)
-        for reference in ("example.com/other/image@" + DIGEST, "example.com/test/image@sha256:" + "b" * 64):
-            with self.subTest(reference=reference):
-                self.assertEqual(len(self.assess(reference=reference)["blocking"]), 1)
+    def test_no_expiry_and_available_fix_requires_a_reason(self):
+        entry = {**self.image, "severity": "CRITICAL"}
+        del entry["accepted_reason"]
+        finding = {**self.finding, "Severity": "CRITICAL"}
+        for today, accepted in ((date(2026, 12, 15), False), (self.today, True), (date(2027, 12, 16), True)):
+            with self.subTest(today=today):
+                self.assertEqual(bool(self.assess([entry], finding, today=today)["accepted"]), accepted)
+        fixed = {**finding, "FixedVersion": "2.0"}
+        self.assertEqual(len(self.assess([entry], fixed)["blocking"]), 1)
+        self.assertEqual(len(self.assess([{**entry, "accepted_reason": "Awaiting rebuild."}], fixed)["accepted"]), 1)
+        self.assertEqual(len(self.assess([], finding)["blocking"]), 1)
 
-    def test_exceptions_apply_only_within_the_review_period(self):
-        self.assertEqual(len(self.assess(today=date(2026, 12, 25))["accepted"]), 1)
-        self.assertEqual(len(self.assess(today=date(2026, 11, 25))["blocking"]), 1)
-        expired = self.assess(today=date(2026, 12, 26))
-        self.assertEqual(len(expired["blocking"]), 1)
-        self.assertEqual(len(expired["expired_exceptions"]), 1)
+    def test_unfixed_high_matches_exact_inventory_package_and_version(self):
+        entries = [self.dependency]
+        result = self.assess(entries, self.finding, scope="source")
+        self.assertEqual(result["blocking"], [])
+        self.assertEqual(len(result["unfixed_high"]), 1)
+        self.assertEqual(result["accepted"][0]["exception"], self.dependency)
+        for change in ({"PkgName": "other"}, {"InstalledVersion": "2.0"}, {"Severity": "CRITICAL"},
+                       {"FixedVersion": "2.0"}, {"VulnerabilityID": "CVE-2026-2000"}):
+            with self.subTest(change=change):
+                self.assertEqual(len(self.assess(entries, {**self.finding, **change}, scope="source")["blocking"]), 1)
+        data = report(self.finding)
+        data["Results"][0]["Packages"][0]["Version"] = "v1.28.0"
+        exceptions = SECURITY["parse_vulnerability_exceptions"](self.policy(*entries))
+        self.assertEqual(len(SECURITY["assess"](data, "source", exceptions, self.today)["blocking"]), 1)
+        self.assertEqual(len(self.assess([self.image], self.finding)["blocking"]), 1)
 
-    def test_scoped_exception_keeps_other_cves_and_digests_blocked(self):
-        self.entry.update(cves=[self.finding["VulnerabilityID"]], accepted_on="2026-12-10",
-                          expires_on="2026-12-20", reason="Accept only the reviewed CVE",
-                          tracking="https://example.com/security-review")
-        other = {**self.finding, "VulnerabilityID": "CVE-2026-2000"}
-        assessment = SECURITY["assess"](report(self.finding, other), image=True)
-        exceptions = self.load()
-        apply = SECURITY["apply_vulnerability_exceptions"]
-        result = apply(assessment, self.reference, exceptions, date(2026, 12, 10))
-        self.assertEqual(result["blocking"], [{**other, "Target": ""}])
-        self.assertEqual(result["accepted"][0]["exception"]["reason"], self.entry["reason"])
-        self.assertEqual(result["accepted"][0]["exception"]["tracking"], self.entry["tracking"])
-        self.assertEqual(result["accepted"][0]["exception"]["owner"], self.review["owner"])
-        changed_digest = self.reference.rsplit(":", 1)[0] + ":" + "b" * 64
-        self.assertEqual(len(apply(assessment, changed_digest, exceptions, date(2026, 12, 10))["blocking"]), 2)
-        self.assertEqual(len(apply(assessment, self.reference, exceptions, date(2026, 12, 9))["blocking"]), 2)
-        expired = apply(assessment, self.reference, exceptions, date(2026, 12, 20))
-        self.assertEqual(len(expired["blocking"]), 2)
-        self.assertEqual(len(expired["expired_exceptions"]), 1)
-
-    def test_scoped_exception_accepts_only_the_reviewed_ghsa(self):
-        finding = {**self.finding, "VulnerabilityID": "GHSA-6v7p-g79w-8964"}
-        self.entry["cves"] = [finding["VulnerabilityID"]]
-        assessment = SECURITY["assess"](report(finding, self.finding), image=True)
-        result = SECURITY["apply_vulnerability_exceptions"](
-            assessment, self.reference, self.load(), date(2026, 11, 26))
-        self.assertEqual([item["VulnerabilityID"] for item in result["accepted"]], [finding["VulnerabilityID"]])
-        self.assertEqual([item["VulnerabilityID"] for item in result["blocking"]], [self.finding["VulnerabilityID"]])
-
-    def test_invalid_scopes_and_entry_assessments_fail_closed(self):
-        for cves in (None, [], "CVE-2026-1000", ["invalid"], [None], ["CVE-2026-1000"] * 2):
-            with self.subTest(cves=cves), self.assertRaises(ValueError):
-                self.load([{**self.entry, "cves": cves}])
-        for field, value in (("owner", ""), ("reason", None), ("accepted_on", "2026-11-25"),
-                             ("expires_on", "2026-12-27"), ("accepted_on", "2026-12-26")):
-            with self.subTest(field=field), self.assertRaises(ValueError):
-                self.load([{**self.entry, field: value}])
-
-    def test_invalid_or_duplicate_policy_fails(self):
-        with self.assertRaises(ValueError):
-            self.load([{"image": self.reference}])
-        self.assertEqual(self.load(entries=[]), {})
-        for field, value in (("owner", ""), ("expires_on", "2026-11-25"), ("accepted_on", "invalid")):
-            with self.subTest(field=field), self.assertRaises(ValueError):
-                self.load(**{field: value})
-        for reference in ("example.com/test/image:1.0", "", None):
-            with self.subTest(reference=reference), self.assertRaises(ValueError):
-                self.load([{"image": reference}])
-        with self.assertRaises(ValueError):
-            self.load([self.entry, self.entry])
-
-    def test_external_exceptions_cannot_accept_source_or_inventory_failures(self):
-        assessment = SECURITY["assess"](report(self.finding))
-        result = SECURITY["apply_vulnerability_exceptions"](assessment, None, self.load(), date(2026, 11, 26))
-        self.assertEqual(len(result["blocking"]), 1)
-        with self.assertRaises(ValueError):
-            SECURITY["assess"](report(self.finding, os_info={"Family": "debian", "Name": "1", "EOSL": True}), image=True)
-
-    def test_publication_rechecks_expiry_and_policy_changes(self):
-        self.entry["cves"] = [self.finding["VulnerabilityID"]]
-        self.load()
-        (self.root / "source.json").write_text(json.dumps(report()))
-        data = report(dict(self.finding))
-        data["Results"][0]["Target"] = self.finding["Target"]
-        (self.root / "external-00.json").write_text(json.dumps(data))
-        policy_hash = SECURITY["checksum"](self.path)
-        summary = {"vulnerability_exceptions_sha256": policy_hash, "files": {self.path.name: policy_hash}}
-        assessment_path = SECURITY["UNFIXED_HIGH_ASSESSMENTS"]
-        summary["unfixed_high_assessments_sha256"] = SECURITY["checksum"](assessment_path)
-        summary["files"][assessment_path.name] = summary["unfixed_high_assessments_sha256"]
-        verify = SECURITY["verify_scan_policy"]
-        with patch.dict(verify.__globals__, {"VULNERABILITY_EXCEPTIONS": self.path}):
-            verify(summary, self.root, [{"immutable": self.reference, "usage": "runtime"}], date(2026, 12, 25))
-            data["Results"][0]["Vulnerabilities"][0]["VulnerabilityID"] = "CVE-2026-2000"
-            (self.root / "external-00.json").write_text(json.dumps(data))
-            with self.assertRaises(ValueError):
-                verify(summary, self.root, [{"immutable": self.reference, "usage": "runtime"}], date(2026, 12, 25))
-            data["Results"][0]["Vulnerabilities"][0]["VulnerabilityID"] = self.finding["VulnerabilityID"]
-            (self.root / "external-00.json").write_text(json.dumps(data))
-            with self.assertRaises(ValueError):
-                verify(summary, self.root, [{"immutable": self.reference, "usage": "runtime"}], date(2026, 12, 26))
-            self.path.write_text(self.path.read_text() + "\n")
-            with self.assertRaises(ValueError):
-                verify(summary, self.root, [{"immutable": self.reference, "usage": "runtime"}], date(2026, 12, 25))
-
-
-class UnfixedHighAssessmentTests(unittest.TestCase):
-    def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temporary.cleanup)
-        self.path = Path(self.temporary.name) / "unfixed-high-assessments.json"
-        self.finding = {"VulnerabilityID": "CVE-2026-1000", "PkgName": "test-package",
-                        "InstalledVersion": "1.0", "Severity": "HIGH"}
-        self.data = report(self.finding)
-        self.entry = {"scope": "source", "dependencies_sha256": SECURITY["dependency_checksum"]("source", self.data),
-                      "advisory": self.finding["VulnerabilityID"], "package": "test-package", "installed_version": "1.0",
-                      "owner": "Test maintainer", "reason": "Exposure reviewed", "mitigation": "Isolate service",
-                      "expires_on": "2026-12-26"}
-
-    def load(self, entries):
-        self.path.write_text(json.dumps({"schema": 1, "assessments": entries}))
-        return SECURITY["load_unfixed_high_assessments"](self.path)
-
-    def apply(self, records, data=None, today=date(2026, 12, 25), scope="source"):
-        data = data or self.data
-        return SECURITY["apply_unfixed_high_assessments"](SECURITY["assess"](data), data, scope, records, today)
-
-    def test_missing_expired_and_mismatched_reviews_block(self):
-        self.assertEqual(len(self.apply({})["blocking"]), 1)
-        records = self.load([self.entry])
-        self.assertEqual(self.apply(records)["blocking"], [])
-        self.assertEqual(len(self.apply(records, today=date(2026, 12, 26))["blocking"]), 1)
-        for field in ("scope", "dependencies_sha256", "advisory", "package", "installed_version"):
-            changed = {**self.entry, field: "different"}
-            key = tuple(changed[name] for name in ("scope", "dependencies_sha256", "advisory", "package", "installed_version"))
-            with self.subTest(field=field):
-                self.assertEqual(len(self.apply({key: changed})["blocking"]), 1)
-        changed = json.loads(json.dumps(self.data))
-        changed["Results"][0]["Packages"][0]["Version"] = "v1.28.0"
-        self.assertEqual(len(self.apply(records, changed)["blocking"]), 1)
-        for severity, fix in (("CRITICAL", ""), ("HIGH", "2.0")):
-            with self.subTest(severity=severity, fix=fix):
-                data = report({**self.finding, "Severity": severity, "FixedVersion": fix})
-                self.assertEqual(len(self.apply(records, data)["blocking"]), 1)
-
-    def test_assessment_validation_and_publication_recheck(self):
-        for change in ({"owner": ""}, {"reason": ""}, {"mitigation": ""}, {"expires_on": "invalid"},
-                       {"scope": "external-00"}, {"advisory": "*"}, {"dependencies_sha256": "invalid"}):
+    def test_invalid_or_overlapping_acceptances_fail_closed(self):
+        parse = SECURITY["parse_vulnerability_exceptions"]
+        for malformed in (None, {}, {"schema": 5}, {"schema": 4, "exceptions": []},
+                          {"schema": 5, "exceptions": {}}, {"schema": 5, "exceptions": [None]}):
+            with self.subTest(malformed=malformed), self.assertRaises(ValueError):
+                parse(json.dumps(malformed))
+        for change in ({"type": []}, {"scope": "example.com/test/image:latest"}, {"scope": "source"},
+                       {"severity": "LOW"}, {"advisories": []}, {"advisories": "*"}, {"advisories": [None]},
+                       {"advisories": [self.advisory] * 2}, {"accepted_by": "maintainer"},
+                       {"accepted_on": "20261216"}, {"accepted_on": None},
+                       {"accepted_reason": ""}, {"expires_on": "2026-12-26"}):
             with self.subTest(change=change), self.assertRaises(ValueError):
-                self.load([{**self.entry, **change}])
-        self.load([self.entry])
-        root = self.path.parent
-        (root / "source.json").write_text(json.dumps(self.data))
-        exceptions = root / "vulnerability-exceptions.json"
-        exceptions.write_text(json.dumps({"schema": 4, "exceptions": []}))
-        summary = {"files": {path.name: SECURITY["checksum"](path) for path in (self.path, exceptions)},
-                   "vulnerability_exceptions_sha256": SECURITY["checksum"](exceptions),
-                   "unfixed_high_assessments_sha256": SECURITY["checksum"](self.path)}
+                parse(self.policy({**self.image, **change}))
+        for change in ({"dependencies_sha256": "invalid"}, {"package": ""}, {"severity": "CRITICAL"}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                parse(self.policy({**self.dependency, **change}))
+        overlap = {"advisories": [self.advisory, "CVE-2026-2000"]}
+        for entry in (self.image, self.dependency):
+            with self.subTest(scope=entry["scope"]), self.assertRaises(ValueError):
+                parse(self.policy(entry, {**entry, **overlap}))
+
+    def test_publication_rechecks_mixed_acceptances_and_policy_checksum(self):
         verify = SECURITY["verify_scan_policy"]
-        with patch.dict(verify.__globals__, VULNERABILITY_EXCEPTIONS=exceptions, UNFIXED_HIGH_ASSESSMENTS=self.path):
-            verify(summary, root, [], date(2026, 12, 25))
-            with self.assertRaises(ValueError):
-                verify(summary, root, [], date(2026, 12, 26))
-            self.load([])
-            with self.assertRaisesRegex(ValueError, "policy changed"):
-                verify(summary, root, [], date(2026, 12, 25))
+        image = {"immutable": TEST_IMAGE, "usage": "runtime"}
+        with tempfile.TemporaryDirectory() as temporary:
+            reports = Path(temporary)
+            path = reports / "vulnerability-exceptions.json"
+            path.write_text(self.policy(self.image, self.dependency))
+            summary = {"files": {path.name: SECURITY["checksum"](path)}}
+            (reports / "source.json").write_text(json.dumps(report(self.finding)))
+            image_report = reports / "external-00.json"
+            finding = {**self.finding, "FixedVersion": "2.0"}
+            image_report.write_text(json.dumps(report(finding)))
+            with patch.dict(verify.__globals__, VULNERABILITY_EXCEPTIONS=path):
+                verify(summary, reports, [image], self.today)
+                with self.assertRaisesRegex(ValueError, "Unaccepted findings remain: source"):
+                    verify(summary, reports, [image], date(2026, 12, 15))
+                image_report.write_text(json.dumps(report({**finding, "VulnerabilityID": "CVE-2026-2000"})))
+                with self.assertRaisesRegex(ValueError, "Unaccepted findings remain: external-00"):
+                    verify(summary, reports, [image], self.today)
+                path.write_text(path.read_text() + "\n")
+                with self.assertRaisesRegex(ValueError, "policy changed"):
+                    verify(summary, reports, [image], self.today)
 
 
 class QualificationTests(unittest.TestCase):

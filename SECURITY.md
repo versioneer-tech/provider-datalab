@@ -70,20 +70,15 @@ CRITICAL and HIGH findings block release until fixed or covered by a current
 risk acceptance. All findings stay in the reports.
 
 Secret findings, unsupported image OS, failed checks, and missing required
-inventories, reports, or SBOMs also block release. Maintainers review failed
-daily scans.
+inventories, reports, or SBOMs also block release.
 
-### Temporary vulnerability exceptions
-
-Each acceptance names the finding, its owner, the reason, and an expiry date.
-Explain the mitigation, or why none is available. Limit acceptance to the
-reviewed image or dependencies.
-
-CI checks the current records and expiry before publication. Acceptance ends
-at the start of the expiry date in UTC. Review it before renewal.
-
-Current records are in the [image policy](scripts/vulnerability-exceptions.json)
-and [dependency policy](scripts/unfixed-high-assessments.json).
+Keep temporary risk acceptances in
+[vulnerability-exceptions.json](scripts/vulnerability-exceptions.json).
+Record the acceptance date and reviewer email. Give a reason when deferring
+an available fix. Acceptance is limited to the reviewed severity and exact
+image or dependency inventory. Review entries periodically against the current
+candidate and supported releases. Remove entries when none of those scans
+needs them.
 
 ### Daily scans and retention
 

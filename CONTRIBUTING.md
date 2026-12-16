@@ -181,7 +181,7 @@ errors, and timeouts block publication without an automatic retry.
 After qualification, the workflow rechecks branch protection and ancestry.
 It builds and scans the versioned candidate, retrieves the candidate and reports by artifact ID,
 and verifies their contents and current
-[risk acceptances](SECURITY.md#temporary-vulnerability-exceptions). It publishes the
+[risk acceptances](SECURITY.md#scan-policy). It publishes the
 checked package without rebuilding it and verifies its registry digest.
 Release assets include source, inventories, CycloneDX SBOMs, scan results,
 and checksums. Documentation follows artifacts. Alpha, beta, and RC releases
