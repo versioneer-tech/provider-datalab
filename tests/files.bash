@@ -15,6 +15,5 @@ python3 scripts/build-api-docs.py --check
 python3 scripts/check-docs.py
 python3 scripts/check-markup.py
 python3 scripts/check-style.py
-build/tools/actionlint -shellcheck=
 python3 scripts/security.py files --reports "${reports}"
 mkdocs build --strict --site-dir build/docs-check

@@ -34,7 +34,7 @@ Set up [uv](https://docs.astral.sh/uv/) and the project from the repository root
 python3 scripts/install-tools.py uv
 export PATH="$PWD/build/tools:$PATH"
 uv sync --locked
-uv run --locked python scripts/install-tools.py actionlint gitleaks crdoc hadolint
+uv run --locked python scripts/install-tools.py gitleaks crdoc hadolint
 uv run --locked pre-commit install
 ```
 

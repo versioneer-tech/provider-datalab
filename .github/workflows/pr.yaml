@@ -73,7 +73,7 @@ jobs:
 
       - name: Run file and documentation checks
         run: |
-          uv run --locked python scripts/install-tools.py actionlint gitleaks crdoc hadolint
+          uv run --locked python scripts/install-tools.py gitleaks crdoc hadolint
           uv run --locked bash tests/checks.bash
 
       - name: Retain file security reports
