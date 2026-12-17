@@ -33,7 +33,7 @@ and authentication. Continue with
 | Set up the platform | [Installation](how-to-guides/installation.md) |
 | Create your first workspace | [Create a workspace](how-to-guides/create-workspace.md) |
 | Configure virtual clusters | [Virtual cluster setup](how-to-guides/vcluster.md) |
-| Run Kubernetes workloads | [Access a virtual cluster](how-to-guides/vcluster-access.md) |
+| Run Kubernetes workloads | [Run your first workload](tutorials/first-workload.md) |
 | Add databases and data services | [Managed services](how-to-guides/usage_concepts.md) |
 | Use persistent storage and backups | [Volumes](how-to-guides/volumes.md) |
 | Connect an application to a database or service | [Connections](how-to-guides/connections.md) |

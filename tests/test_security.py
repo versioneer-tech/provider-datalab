@@ -194,6 +194,32 @@ class ScanPolicyTests(unittest.TestCase):
             self.assertEqual(scanner.call_count, 2)
             self.assertEqual(len(summary["errors"]), 2)
             self.assertTrue(all("test-scanner" in error for error in summary["errors"]))
+            self.assertIn("database updated: `Unavailable`", (reports / "summary.md").read_text())
+
+    def test_summary_exposes_blockers_for_triage(self):
+        fixed = {"VulnerabilityID": "CVE-2026-1000", "Severity": "HIGH",
+                 "PkgName": "test-db", "InstalledVersion": "1.0", "FixedVersion": "1.1"}
+        unfixed = {"VulnerabilityID": "CVE-2026-1001", "Severity": "HIGH",
+                   "PkgName": "test-kerberos", "InstalledVersion": "2.0"}
+        accepted = {**unfixed, "VulnerabilityID": "CVE-2026-1002"}
+        summary = {
+            "passed": False,
+            "errors": [],
+            "scanner": {"VulnerabilityDB": {"UpdatedAt": "2026-12-16T19:08:46Z"}},
+            "external_components": [{"declared": "example.test/runtime:1.0@" + DIGEST, "usage": "runtime"}],
+            "scopes": {
+                "external-00": {"blocking": [fixed, unfixed], "accepted": [accepted], "unfixed_high": [unfixed, accepted]},
+            },
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            reports = Path(temporary)
+            SECURITY["write_scan_summary"](reports, summary)
+            content = (reports / "summary.md").read_text()
+
+        self.assertIn("2026-12-16T19:08:46Z", content)
+        self.assertIn("example.test/runtime:1.0 | CVE-2026-1000 | HIGH | test-db | 1.0 | 1.1", content)
+        self.assertIn("example.test/runtime:1.0 | CVE-2026-1001 | HIGH | test-kerberos | 2.0 | No fix listed", content)
+        self.assertNotIn("CVE-2026-1002", content)
 
 
 class VulnerabilityExceptionTests(unittest.TestCase):

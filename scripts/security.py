@@ -16,6 +16,7 @@ import tarfile
 import tempfile
 import time
 from datetime import UTC, date, datetime
+from html import escape
 from pathlib import Path
 
 import yaml
@@ -456,17 +457,32 @@ def write_scan_summary(reports, summary):
     advisory = summary.get("scope") == "test"
     result = "PASS" if summary["passed"] else "REVIEW" if advisory else "FAIL"
     column = "Policy findings" if advisory else "Blocking"
+    database = summary.get("scanner", {}).get("VulnerabilityDB") or {}
+    database_updated = database.get("UpdatedAt") or "Unavailable"
     lines = ["# Security scan", "", "Scope: " + summary.get("scope", "production"), "",
              "Result: **" + result + "**" + (" (advisory; does not block production)" if advisory else ""), "",
+             "Trivy vulnerability database updated: `" + database_updated + "`", "",
              "Counts are package occurrences, not unique vulnerabilities. Accepted findings still need review.", "",
              f"| Image or source | Use | {column} | Accepted | Unfixed HIGH |", "| --- | --- | ---: | ---: | ---: |"]
+    finding_rows = []
     for scope, assessment in scopes.items():
         label, usage = labels.get(scope, (scope, "unknown"))
         lines.append(f"| `{label}` | {usage} | {len(assessment['blocking'])} | "
                      f"{len(assessment.get('accepted', []))} | {len(assessment['unfixed_high'])} |")
+        for finding in assessment["blocking"]:
+            cells = (label, finding["VulnerabilityID"], finding["Severity"],
+                     finding.get("PkgName") or "Unknown", finding.get("InstalledVersion") or "Unknown",
+                     (finding.get("FixedVersion") or "").strip() or "No fix listed")
+            finding_rows.append("| " + " | ".join(
+                escape(" ".join(value.split())).replace("|", "&#124;") for value in cells) + " |")
     totals = [sum(len(value.get(key, [])) for value in scopes.values())
               for key in ("blocking", "accepted", "unfixed_high")]
     lines.append(f"| **Total** | | **{totals[0]}** | **{totals[1]}** | **{totals[2]}** |")
+    if finding_rows:
+        heading = "Vulnerabilities for review" if advisory else "Blocking vulnerabilities"
+        lines.extend(["", f"## {heading}", "",
+                      "| Image or source | Advisory | Severity | Package | Installed version | Fixed version |",
+                      "| --- | --- | --- | --- | --- | --- |", *finding_rows])
     if summary["errors"]:
         lines.extend(["", "## Errors", "", *["- " + error for error in summary["errors"]]])
     lines.extend(["", "See scan-summary.json and the scope reports for immutable digests, findings, checksums, and acceptance details."])

@@ -196,9 +196,7 @@ unexpected skips. Only valid CI reuse permits skipped full Tests. Candidate
 success includes its required scan.
 
 Publication is serialized. Version comparisons prevent older stable releases
-from moving release or documentation aliases backward. Partial publication
-recovery is not fully automated. Before retrying, inspect the saved candidate
-and published assets; an existing GitHub release can stop the retry.
+from moving release or documentation aliases backward.
 
 For GPG signing, configure `user.signingkey` and `commit.gpgsign` on the computer
 that holds your key. See [commit signing](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).

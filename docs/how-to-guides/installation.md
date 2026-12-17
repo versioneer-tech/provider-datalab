@@ -441,15 +441,21 @@ routing; use the Gateway path for those features.
 ### 6. Supply storage credentials
 
 Create the object-storage bucket and credentials through your platform's
-storage process or [Provider Storage](https://provider-storage.versioneer.at/).
-Provider Datalab reads an existing input Secret with the same name as the Datalab.
+storage process or [Provider Storage](https://provider-storage.versioneer.at/1.0.0-rc.2/architecture/credential-strategy/#secret-contract).
+Provider Datalab reads an existing input Secret with the same name as the
+Datalab.
 
-The Secret must exist in `storage.secretNamespace` and contain
-`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. The storage identity must
-permit bucket listing with `s3:ListAllMyBuckets`. The endpoint must support
-path-style S3 requests.
+Place the Secret in `storage.secretNamespace`, or in the Datalab claim namespace
+if that setting is absent. It must contain `AWS_ACCESS_KEY_ID` and
+`AWS_SECRET_ACCESS_KEY`. The storage identity must permit bucket listing with
+`s3:ListAllMyBuckets`. The endpoint must support path-style S3 requests.
 For browser downloads, use an object-storage endpoint that recipients can reach.
 The data browser returns signed storage URLs for file downloads.
+
+With Provider Storage, create the `Storage` in the configured Secret namespace
+and set `spec.principal` to the Datalab name. For example, a `Storage` in
+`datalab` with principal `s-joe` publishes the Secret `datalab/s-joe`.
+Datalab `workspace/s-joe` reads that Secret directly.
 
 The examples use `s-joe-bucket` for Joe's data. The optional registry instead
 needs a bucket named `s-joe`, matching the Datalab name, and permission
@@ -507,9 +513,8 @@ kubectl api-resources --api-group=gateway.networking.k8s.io
 kubectl api-resources --api-group=postgresql.cnpg.io
 ```
 
-Verify the data browser address, storage access, and each requested service before
-giving users access. For virtual clusters, also check user login, application
-installation, and [volume persistence](volumes.md).
+Before giving users access, [verify service access](usage_concepts.md#verify-service-access)
+from the networks that will use the services.
 
 ## Optional configuration
 

@@ -325,3 +325,23 @@ separately in `status.oauth2`.
 | Virtual cluster's Kubernetes API denies a request | Check the selected token role, audience, and Kubernetes RBAC in [virtual cluster access](vcluster-access.md#roles-and-profiles). |
 | A bound connection Secret is absent | Check source readiness in `status.connections` and target delivery in [Secret bindings](connections.md#bind-a-connection). |
 | An export is ready but a read fails | Check the recipient's export role, source bucket permissions, and catalog path in [S3 exports](s3-exports.md). |
+
+### Verify service access
+
+After the Datalab is ready, use the published connection and run a client
+request from the network that will use each service. For virtual clusters,
+follow [Run your first workload](../tutorials/first-workload.md) to check login,
+workload deployment, and volume persistence.
+
+To check the data browser's S3 backend, configure an AWS CLI profile named
+`s-joe` with the [input storage Secret](installation.md#6-supply-storage-credentials),
+the storage region, and path-style addressing. From a network that can reach
+the storage endpoint, replace the example URL and list buckets:
+
+```bash
+aws --profile s-joe --endpoint-url https://s3.acme.com s3api list-buckets --query 'Buckets[].Name'
+```
+
+Confirm that the workspace bucket, `s-joe-bucket` in this guide, appears. If the
+request fails, check DNS, TLS, the endpoint, the credentials, and permission to
+list buckets.

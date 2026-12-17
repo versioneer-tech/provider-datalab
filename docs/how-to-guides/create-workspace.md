@@ -59,9 +59,11 @@ kubectl get datalab s-joe -n workspace
 [Check provisioning](usage_concepts.md#check-provisioning).
 
 The data browser is enabled by default. With public exposure configured and
-`ingress.domain: lab.acme.com`, open `https://s-joe.lab.acme.com` and sign in
-as `joe`. Check that the file browser opens. To disable it or keep it internal, see
-[Data and sharing](usage_concepts.md#data-and-sharing) for access and sharing.
+`ingress.domain: lab.acme.com`, open `https://s-joe.lab.acme.com` from the user's
+network and sign in as `joe`. Open the workspace bucket and download a test
+file. See [Verify service access](usage_concepts.md#verify-service-access) to
+check the S3 endpoint, and [Data and sharing](usage_concepts.md#data-and-sharing)
+to disable the browser or keep it internal.
 Then add [virtual clusters](vcluster.md) or [managed services](usage_concepts.md).
 
 The other guides show partial `spec` blocks. Merge them into this Datalab's

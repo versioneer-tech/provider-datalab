@@ -29,8 +29,11 @@ Use the [API reference](docs/reference-guides/api.md) to look up resource fields
 <a id="get-started"></a>
 <a id="cluster-prerequisites"></a>
 
-After installation, [create a Datalab](docs/how-to-guides/create-workspace.md)
-in your team's claim namespace:
+After installation, use an existing Keycloak username. The data browser is
+enabled by default. Before applying the example, supply its
+[input storage Secret](docs/how-to-guides/installation.md#6-supply-storage-credentials)
+named `s-joe` in the configured storage namespace. Then
+[create a Datalab](docs/how-to-guides/create-workspace.md) in the claim namespace:
 
 ```yaml
 apiVersion: versioneer.at/v1
@@ -43,10 +46,6 @@ spec:
 ```
 
 This example requests no virtual cluster, managed store, or named volume.
-The data browser is enabled by default and needs the input storage Secret.
-
-Use existing Keycloak usernames. For object-storage services, create the
-Datalab's [input storage Secret](docs/how-to-guides/installation.md#6-supply-storage-credentials).
 Follow [Managed services](docs/how-to-guides/usage_concepts.md) for
 services and backups, or [Virtual clusters](docs/how-to-guides/vcluster.md)
 for Kubernetes workloads. Complete examples are in [examples/base](examples/base).
