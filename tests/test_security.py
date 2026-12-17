@@ -89,10 +89,9 @@ class ScanPolicyTests(unittest.TestCase):
             (root / "tests/integration/manifests/kind.yaml").write_text("nodes: []\n")
             self.assertEqual(SECURITY["external_images"](root), ["httpd:2.4.71-alpine", "registry:3.1.2"])
 
-    def test_missing_inventory_or_end_of_support_fails(self):
-        for data in ({"Results": []}, report(os_info={"Family": "alpine", "Name": "3.10", "EOSL": True})):
-            with self.subTest(data=data), self.assertRaises(ValueError):
-                SECURITY["assess"](data, scope=TEST_IMAGE)
+    def test_missing_inventory_fails(self):
+        with self.assertRaisesRegex(ValueError, "Missing dependency inventory"):
+            SECURITY["assess"]({"Results": []}, scope=TEST_IMAGE)
 
     def test_active_structured_template_images_are_production_inputs(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -291,6 +290,8 @@ class VulnerabilityExceptionTests(unittest.TestCase):
                            "package": "test-package", "installed_version": "1.0",
                            "dependencies_sha256": SECURITY["dependency_checksum"]("source", report(self.finding))}
         del self.dependency["accepted_reason"]
+        self.os_only = {key: self.image[key] for key in ("type", "scope", "accepted_on", "accepted_by")}
+        self.os_only["end_of_life_os"] = {"family": "alpine", "version": "3.20.3"}
 
     def policy(self, *entries):
         return json.dumps({"schema": 5, "exceptions": entries})
@@ -298,6 +299,13 @@ class VulnerabilityExceptionTests(unittest.TestCase):
     def assess(self, entries, *findings, scope=TEST_IMAGE, today=None):
         exceptions = SECURITY["parse_vulnerability_exceptions"](self.policy(*entries))
         return SECURITY["assess"](report(*findings), scope, exceptions, today or self.today)
+
+    def os_report(self, *findings):
+        os_info = self.os_only["end_of_life_os"]
+        data = report(*findings, os_info={"Family": os_info["family"], "Name": os_info["version"], "EOSL": True})
+        data["Results"].append({"Class": "os-pkgs", "Type": "alpine",
+                                "Packages": [{"Name": "busybox", "Version": "1.36.1-r29"}]})
+        return data
 
     def test_exact_image_and_severity_accept_only_listed_advisories(self):
         alias = "GHSA-6v7p-g79w-8964"
@@ -362,23 +370,67 @@ class VulnerabilityExceptionTests(unittest.TestCase):
             with self.subTest(scope=entry["scope"]), self.assertRaises(ValueError):
                 parse(self.policy(entry, {**entry, **overlap}))
 
+    def test_invalid_or_duplicate_os_acceptances_fail_closed(self):
+        parse = SECURITY["parse_vulnerability_exceptions"]
+        os_info = self.os_only["end_of_life_os"]
+        for entry in ({**self.dependency, "end_of_life_os": os_info},
+                      {**self.os_only, "scope": "example.com/test/image:latest"},
+                      {**self.os_only, "end_of_life_os": {"family": "alpine"}},
+                      {**self.os_only, "end_of_life_os": {**os_info, "version": 3}},
+                      {**self.os_only, "advisories": [self.advisory]}):
+            with self.subTest(entry=entry), self.assertRaises(ValueError):
+                parse(self.policy(entry))
+        with self.assertRaisesRegex(ValueError, "Duplicate image OS exception"):
+            parse(self.policy(self.os_only, {**self.os_only, "advisories": []}))
+
+    def test_os_acceptance_requires_exact_scope_family_version_and_inventory(self):
+        assess = SECURITY["assess"]
+        parse = SECURITY["parse_vulnerability_exceptions"]
+        data = self.os_report(self.finding)
+        with self.assertRaisesRegex(ValueError, "OS has reached end of support"):
+            assess(data, TEST_IMAGE)
+        exceptions = parse(self.policy(self.os_only))
+        assessment = assess(data, TEST_IMAGE, exceptions, self.today)
+        self.assertEqual(assessment["accepted_os"], {
+            **self.os_only["end_of_life_os"], "scope": TEST_IMAGE,
+            "accepted_on": "2026-12-16", "accepted_by": "maintainer@example.com",
+        })
+        self.assertEqual([item["VulnerabilityID"] for item in assessment["blocking"]], [self.advisory])
+        for entry in ({**self.os_only, "scope": TEST_IMAGE[:-1] + "b"},
+                      {**self.os_only, "end_of_life_os": {"family": "debian", "version": "3.20.3"}},
+                      {**self.os_only, "end_of_life_os": {"family": "alpine", "version": "3.20"}},
+                      {**self.os_only, "accepted_on": "2026-12-17"}):
+            with self.subTest(entry=entry), self.assertRaisesRegex(ValueError, "OS has reached end of support"):
+                assess(data, TEST_IMAGE, parse(self.policy(entry)), self.today)
+        data["Results"].pop()
+        with self.assertRaisesRegex(ValueError, "Missing image OS package inventory"):
+            assess(data, TEST_IMAGE, exceptions, self.today)
+
     def test_publication_rechecks_mixed_acceptances_and_policy_checksum(self):
         verify = SECURITY["verify_scan_policy"]
         image = {"immutable": TEST_IMAGE, "usage": "runtime"}
         with tempfile.TemporaryDirectory() as temporary:
             reports = Path(temporary)
             path = reports / "vulnerability-exceptions.json"
-            path.write_text(self.policy(self.image, self.dependency))
+            image_entry = {**self.image, "end_of_life_os": self.os_only["end_of_life_os"]}
+            path.write_text(self.policy(image_entry, self.dependency))
             summary = {"files": {path.name: SECURITY["checksum"](path)}}
             (reports / "source.json").write_text(json.dumps(report(self.finding)))
             image_report = reports / "external-00.json"
             finding = {**self.finding, "FixedVersion": "2.0"}
-            image_report.write_text(json.dumps(report(finding)))
+            data = self.os_report(finding)
+            image_report.write_text(json.dumps(data))
             with patch.dict(verify.__globals__, VULNERABILITY_EXCEPTIONS=path):
                 verify(summary, reports, [image], self.today)
                 with self.assertRaisesRegex(ValueError, "Unaccepted findings remain: source"):
                     verify(summary, reports, [image], date(2026, 12, 15))
-                image_report.write_text(json.dumps(report({**finding, "VulnerabilityID": "CVE-2026-2000"})))
+                data["Metadata"]["OS"]["Name"] = "3.20.4"
+                image_report.write_text(json.dumps(data))
+                with self.assertRaisesRegex(ValueError, "OS has reached end of support"):
+                    verify(summary, reports, [image], self.today)
+                data["Metadata"]["OS"]["Name"] = "3.20.3"
+                data["Results"][0]["Vulnerabilities"][0]["VulnerabilityID"] = "CVE-2026-2000"
+                image_report.write_text(json.dumps(data))
                 with self.assertRaisesRegex(ValueError, "Unaccepted findings remain: external-00"):
                     verify(summary, reports, [image], self.today)
                 path.write_text(path.read_text() + "\n")

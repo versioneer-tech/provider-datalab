@@ -69,16 +69,22 @@ CI does not verify commit or tag signatures.
 CRITICAL and HIGH findings block release until fixed or covered by a current
 risk acceptance. All findings stay in the reports.
 
-Secret findings, unsupported image OS, failed checks, and missing required
-inventories, reports, or SBOMs also block release.
+Secret findings, failed checks, and missing required inventories, reports, or
+SBOMs also block release. An image OS that Trivy reports as end of support
+blocks release unless the exact image digest and OS family and version have a
+reviewed acceptance.
 
 Keep temporary risk acceptances in
 [vulnerability-exceptions.json](scripts/vulnerability-exceptions.json).
 Record the acceptance date and reviewer email. Give a reason when deferring
 an available fix. Acceptance is limited to the reviewed severity and exact
-image or dependency inventory. Review entries periodically against the current
-candidate and supported releases. Remove entries when none of those scans
-needs them.
+image or dependency inventory. For an image OS acceptance, add
+`end_of_life_os` with the exact `family` and `version` from the Trivy report.
+An OS-only entry can omit `severity` and `advisories`. Vulnerability checks
+and required OS package inventories still apply.
+
+Review entries periodically against the current candidate and supported
+releases. Remove entries when none of those scans needs them.
 
 ### Daily scans and retention
 

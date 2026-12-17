@@ -332,17 +332,23 @@ def parse_vulnerability_exceptions(data):
             policy["schema"] != 5 or not isinstance(policy["exceptions"], list)):
         raise ValueError("Invalid vulnerability acceptance policy")
     exceptions = {}
-    required = {"type", "scope", "severity", "advisories", "accepted_on", "accepted_by"}
+    required = {"type", "scope", "accepted_on", "accepted_by"}
+    vulnerability_fields = {"severity", "advisories"}
     dependency_fields = ("dependencies_sha256", "package", "installed_version")
     for entry in policy["exceptions"]:
         if not isinstance(entry, dict) or entry.get("type") not in ("image", "dependency"):
             raise ValueError("Invalid vulnerability exception type")
         dependency = entry["type"] == "dependency"
-        fields = required | set(dependency_fields) if dependency else required
-        if not fields <= entry.keys() or entry.keys() - fields - {"accepted_reason"}:
+        fields = required | vulnerability_fields | set(dependency_fields) if dependency else required
+        optional = {"accepted_reason"} if dependency else vulnerability_fields | {"accepted_reason", "end_of_life_os"}
+        if not fields <= entry.keys() or entry.keys() - fields - optional:
             raise ValueError("Invalid vulnerability exception fields")
-        severity = entry["severity"]
-        if severity not in ("HIGH", "CRITICAL") or dependency and severity != "HIGH":
+        advisories = entry.get("advisories", [])
+        if not isinstance(advisories, list) or not advisories and "end_of_life_os" not in entry:
+            raise ValueError("Vulnerability exceptions need CVE or GHSA advisories")
+        severity = entry.get("severity")
+        if (advisories or "severity" in entry) and (
+                severity not in ("HIGH", "CRITICAL") or dependency and severity != "HIGH"):
             raise ValueError("Invalid vulnerability exception severity")
         scope = entry["scope"]
         if (not isinstance(scope, str) or
@@ -357,6 +363,17 @@ def parse_vulnerability_exceptions(data):
                 not isinstance(entry["accepted_reason"], str) or not entry["accepted_reason"].strip()):
             raise ValueError("An optional acceptance reason must be non-empty text")
 
+        if "end_of_life_os" in entry:
+            os_acceptance = entry["end_of_life_os"]
+            if (not isinstance(os_acceptance, dict) or set(os_acceptance) != {"family", "version"} or
+                    any(not isinstance(value, str) or not value.strip() for value in os_acceptance.values())):
+                raise ValueError("OS acceptance requires a family and version")
+            family, version = os_acceptance["family"], os_acceptance["version"]
+            key = (scope, "EOSL", family, version)
+            if key in exceptions:
+                raise ValueError(f"Duplicate image OS exception: {scope} {family} {version}")
+            exceptions[key] = {**os_acceptance, "scope": scope, "accepted_on": accepted_on, "accepted_by": accepted_by}
+
         identity = ()
         if dependency:
             if any(not isinstance(entry[field], str) or not entry[field].strip() for field in dependency_fields):
@@ -364,9 +381,6 @@ def parse_vulnerability_exceptions(data):
             if not re.fullmatch(r"[0-9a-f]{64}", entry["dependencies_sha256"]):
                 raise ValueError("Invalid dependency exception checksum")
             identity = tuple(entry[field] for field in dependency_fields)
-        advisories = entry["advisories"]
-        if not isinstance(advisories, list) or not advisories:
-            raise ValueError("Vulnerability exceptions need CVE or GHSA advisories")
         for advisory in advisories:
             if not isinstance(advisory, str) or not ADVISORY.fullmatch(advisory):
                 raise ValueError("Invalid vulnerability advisory identifier")
@@ -411,10 +425,9 @@ def assess(report, scope="source", exceptions=None, today=None):
         raise ValueError("Missing dependency inventory")
     if scope != "source":
         os_info = report.get("Metadata", {}).get("OS") or {}
-        if os_info.get("EOSL"):
-            raise ValueError("Image OS has reached end of support")
-        if os_info and (not os_info.get("Family") or not os_info.get("Name") or not any(
-                result.get("Class") == "os-pkgs" and result.get("Packages") for result in results)):
+        if os_info and (not all(isinstance(os_info.get(field), str) and os_info[field].strip()
+                                for field in ("Family", "Name")) or not any(
+                                    result.get("Class") == "os-pkgs" and result.get("Packages") for result in results)):
             raise ValueError("Missing image OS package inventory")
         go_packages = [package for result in results if result.get("Type") == "gobinary"
                        for package in result.get("Packages") or []]
@@ -446,6 +459,11 @@ def assess(report, scope="source", exceptions=None, today=None):
                 assessment["accepted"].append({**finding, "exception": entry})
             else:
                 assessment["blocking"].append(finding)
+    if scope != "source" and os_info.get("EOSL"):
+        entry = exceptions.get((scope, "EOSL", os_info["Family"], os_info["Name"]))
+        if not entry or date.fromisoformat(entry["accepted_on"]) > today:
+            raise ValueError("Image OS has reached end of support")
+        assessment["accepted_os"] = entry
     return assessment
 
 
@@ -485,6 +503,11 @@ def write_scan_summary(reports, summary):
                       "| --- | --- | --- | --- | --- | --- |", *finding_rows])
     if summary.get("advisories"):
         lines.extend(["", "## Advisory native audit findings", "", *["- " + finding for finding in summary["advisories"]]])
+    accepted_os = [item["accepted_os"] for item in scopes.values() if "accepted_os" in item]
+    if accepted_os:
+        lines.extend(["", "## Accepted OS end of support", "",
+                      *[f"- `{entry['scope']}` ({entry['family']} {entry['version']})"
+                        for entry in accepted_os]])
     if summary["errors"]:
         lines.extend(["", "## Errors", "", *["- " + error for error in summary["errors"]]])
     lines.extend(["", "See scan-summary.json and the scope reports for immutable digests, findings, checksums, and acceptance details."])

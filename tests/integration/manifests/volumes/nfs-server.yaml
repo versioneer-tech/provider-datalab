@@ -80,7 +80,7 @@ spec:
         command: [sh, -ec]
         args:
         - |
-          mkdir -p /usr/local/var/run/ganesha /run/dbus /run/rpcbind
+          mkdir -p /usr/local/var/run/ganesha /usr/local/var/lib/nfs /run/dbus /run/rpcbind
           chmod 0777 /export
           rpcbind -w
           dbus-daemon --system --nopidfile
@@ -96,20 +96,21 @@ spec:
           containerPort: 2049
         readinessProbe:
           # A TCP handshake can succeed while NFS request workers are blocked.
+          # The RPC address suffix 8.1 encodes port 2049.
           exec:
-            command: [rpcinfo, -n, '2049', -t, 127.0.0.1, '100003', '4']
+            command: [rpcinfo, -a, '127.0.0.1.8.1', -T, tcp, '100003', '4']
           initialDelaySeconds: 3
           periodSeconds: 3
           timeoutSeconds: 3
         startupProbe:
           exec:
-            command: [rpcinfo, -n, '2049', -t, 127.0.0.1, '100003', '4']
+            command: [rpcinfo, -a, '127.0.0.1.8.1', -T, tcp, '100003', '4']
           periodSeconds: 3
           failureThreshold: 60
           timeoutSeconds: 3
         livenessProbe:
           exec:
-            command: [rpcinfo, -n, '2049', -t, 127.0.0.1, '100003', '4']
+            command: [rpcinfo, -a, '127.0.0.1.8.1', -T, tcp, '100003', '4']
           periodSeconds: 20
           timeoutSeconds: 3
         resources:
