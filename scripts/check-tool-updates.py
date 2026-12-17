@@ -6,11 +6,14 @@
 
 import argparse
 from datetime import UTC, datetime
+from html import escape
 import json
+import os
 from pathlib import Path
 import re
 import sys
 import urllib.request
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -19,6 +22,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def fetch(url, structured=True):
     request = urllib.request.Request(url, headers={'User-Agent': 'provider-datalab-update-check'})
+    endpoint = urlsplit(url)
+    if endpoint.scheme == 'https' and endpoint.netloc == 'api.github.com' and (token := os.getenv('GH_TOKEN')):
+        request.add_unredirected_header('Authorization', 'Bearer ' + token)
     with urllib.request.urlopen(request, timeout=60) as response:
         return json.load(response) if structured else response.read().decode()
 
@@ -91,7 +97,11 @@ def main():
     lines = ['# Tool updates', '', 'Review versions and upstream checksums before changing the tool manifest.', '',
              '| Tool | Current | Upstream |', '| --- | --- | --- |']
     for item in results:
-        lines.append(f"| {item['tool']} | {item['current']} | {item.get('latest', 'Lookup failed; see updates.json')} |")
+        latest = item.get('latest')
+        if 'error' in item:
+            error = escape(' '.join(item['error'].split())).replace('|', '&#124;')
+            latest = 'Lookup failed. ' + error
+        lines.append(f"| {item['tool']} | {item['current']} | {latest} |")
     (args.reports / 'summary.md').write_text('\n'.join(lines) + '\n')
     return any('error' in item for item in results)
 

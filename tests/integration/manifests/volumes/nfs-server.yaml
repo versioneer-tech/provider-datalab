@@ -75,15 +75,16 @@ spec:
         effect: NoSchedule
       containers:
       - name: nfs-server
-        image: ghcr.io/kubernetes-sigs/nfs-ganesha:V6.5@sha256:9ac92d14019a82be4355bf7956fdc557db1219e95976d1174ef23a5f544c11e6
+        # Use the packaged Ganesha binary directly for the NFS fixture.
+        image: docker.io/longhornio/longhorn-share-manager:v1.13.1@sha256:54a09fa3b02e19e6307ac2aaf7f6f03bd6b7ed0924efd45b8b2c7be72290ecba
         command: [sh, -ec]
         args:
         - |
-          mkdir -p /usr/local/var/run/ganesha
+          mkdir -p /usr/local/var/run/ganesha /run/dbus /run/rpcbind
           chmod 0777 /export
-          /usr/sbin/rpcbind -w
+          rpcbind -w
           dbus-daemon --system --nopidfile
-          exec /usr/local/bin/ganesha.nfsd -F -L /dev/stdout -p /usr/local/var/run/ganesha/ganesha.pid -f /etc/ganesha/ganesha.conf
+          exec /usr/local/bin/ganesha.nfsd -x -F -L /dev/stdout -p /usr/local/var/run/ganesha/ganesha.pid -f /etc/ganesha/ganesha.conf
         securityContext:
           # Ganesha serves files through open_by_handle_at.
           seccompProfile:

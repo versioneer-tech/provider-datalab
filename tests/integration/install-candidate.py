@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import runpy
 import subprocess
+import sys
 import tarfile
 import time
 
@@ -70,6 +71,7 @@ def main():
          "metadata": {"name": "test-datalab-candidate"}, "spec": {"package": reference,
          "packagePullPolicy": "Never", "revisionHistoryLimit": 0}})
     expected = yaml.safe_load((ROOT / "composition.yaml").read_text())
+    composition = expected["metadata"]["name"]
     deadline = time.monotonic() + 150
     while True:
         installed = json.loads(kube("get", "configuration.pkg.crossplane.io/test-datalab-candidate", "-o", "json"))
@@ -77,7 +79,7 @@ def main():
         if current:
             value = kube("get", "configurationrevision.pkg.crossplane.io/" + current, "--ignore-not-found", "-o", "json")
             revision = json.loads(value) if value else {}
-            value = kube("get", "composition/" + expected["metadata"]["name"], "--ignore-not-found", "-o", "json")
+            value = kube("get", "composition/" + composition, "--ignore-not-found", "-o", "json")
             actual = json.loads(value) if value else {}
             healthy = any(c["type"] == "Healthy" and c["status"] == "True"
                           for c in installed.get("status", {}).get("conditions", []))
@@ -85,10 +87,18 @@ def main():
                         and owner.get("controller") is True for owner in actual.get("metadata", {}).get("ownerReferences", []))
             if (healthy and revision.get("spec", {}).get("image") == reference and owned
                     and actual.get("spec") == expected["spec"]):
-                break
+                revisions = json.loads(kube("get", "compositionrevisions", "-l",
+                                           "crossplane.io/composition-name=" + composition, "-o", "json"))
+                for snapshot in revisions["items"]:
+                    spec = snapshot["spec"]
+                    if ({key: value for key, value in spec.items() if key != "revision"} == expected["spec"] and
+                            any(owner["uid"] == actual["metadata"]["uid"] and owner.get("controller") is True
+                                for owner in snapshot["metadata"].get("ownerReferences", []))):
+                        print("PASS saved Configuration installs in Kind at digest " + digest, file=sys.stderr)
+                        print(json.dumps({"composition": composition, "revision": snapshot["metadata"]["name"]}))
+                        return
         assert time.monotonic() < deadline, "The requested package revision and Composition did not become ready"
         time.sleep(2)
-    print("PASS saved Configuration installs in Kind at digest " + digest, flush=True)
 
 
 if __name__ == "__main__":

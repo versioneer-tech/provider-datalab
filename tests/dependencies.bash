@@ -15,11 +15,9 @@ printf 'Test dependency reports: %s\n' "${reports}"
 python3 scripts/security.py prepare --scope test --version 0.0.0-rc.1 --commit "$(git rev-parse HEAD)" \
   --candidate "${reports}/candidate" --allow-dirty
 
-# Test-only findings need review but do not approve or block production releases.
-result=0
-python3 scripts/check-image-updates.py --scope test --reports "${reports}/updates" || result=1
-python3 scripts/security.py scan --scope test --candidate "${reports}/candidate" \
-  --reports "${reports}/security" --allow-dirty || result=1
-if ((result)); then
-  printf 'Review test dependency findings or check failures in %s before using the fixtures.\n' "${reports}"
+# Update lookups are advisory. The security scanner fails on incomplete checks.
+if ! python3 scripts/check-image-updates.py --scope test --reports "${reports}/updates"; then
+  printf 'Review the test dependency update lookup failures in %s.\n' "${reports}/updates"
 fi
+python3 scripts/security.py scan --scope test --candidate "${reports}/candidate" \
+  --reports "${reports}/security" --allow-dirty

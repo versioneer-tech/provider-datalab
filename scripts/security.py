@@ -455,12 +455,12 @@ def write_scan_summary(reports, summary):
               for index, item in enumerate(summary.get("external_components", []))}
     labels["source"] = ("Source dependencies", "source")
     advisory = summary.get("scope") == "test"
-    result = "PASS" if summary["passed"] else "REVIEW" if advisory else "FAIL"
+    result = "FAIL" if summary["errors"] else "PASS" if summary["passed"] else "REVIEW" if advisory else "FAIL"
     column = "Policy findings" if advisory else "Blocking"
     database = summary.get("scanner", {}).get("VulnerabilityDB") or {}
     database_updated = database.get("UpdatedAt") or "Unavailable"
     lines = ["# Security scan", "", "Scope: " + summary.get("scope", "production"), "",
-             "Result: **" + result + "**" + (" (advisory; does not block production)" if advisory else ""), "",
+             "Result: **" + result + "**" + (" (test findings are advisory)" if result == "REVIEW" else ""), "",
              "Trivy vulnerability database updated: `" + database_updated + "`", "",
              "Counts are package occurrences, not unique vulnerabilities. Accepted findings still need review.", "",
              f"| Image or source | Use | {column} | Accepted | Unfixed HIGH |", "| --- | --- | ---: | ---: | ---: |"]
@@ -483,16 +483,37 @@ def write_scan_summary(reports, summary):
         lines.extend(["", f"## {heading}", "",
                       "| Image or source | Advisory | Severity | Package | Installed version | Fixed version |",
                       "| --- | --- | --- | --- | --- | --- |", *finding_rows])
+    if summary.get("advisories"):
+        lines.extend(["", "## Advisory native audit findings", "", *["- " + finding for finding in summary["advisories"]]])
     if summary["errors"]:
         lines.extend(["", "## Errors", "", *["- " + error for error in summary["errors"]]])
     lines.extend(["", "See scan-summary.json and the scope reports for immutable digests, findings, checksums, and acceptance details."])
     (reports / "summary.md").write_text("\n".join(lines) + "\n")
 
 
+def audit_python(requirements, report):
+    result = subprocess.run([sys.executable, "-m", "pip_audit", "--disable-pip", "--require-hashes",
+                             "--cache-dir", str(ROOT / "build/pip-audit-cache"),
+                             "-r", str(requirements), "--format", "json", "--output", str(report)],
+                            stdout=subprocess.DEVNULL)
+    if result.returncode not in (0, 1) or not report.is_file():
+        raise ValueError("pip-audit did not complete")
+    data = json.loads(report.read_text())
+    dependencies = data.get("dependencies") if isinstance(data, dict) else None
+    if not isinstance(dependencies, list) or not dependencies or any(
+            not isinstance(item, dict) or not isinstance(item.get("vulns"), list) or item.get("skip_reason")
+            for item in dependencies):
+        raise ValueError("Missing or incomplete pip-audit inventory")
+    findings = sum(len(item["vulns"]) for item in dependencies)
+    if bool(findings) != bool(result.returncode):
+        raise ValueError("pip-audit exit code does not match the report")
+    return findings
+
+
 def scan(candidate, reports, allow_dirty=False, scope="production"):
     reports.mkdir(parents=True, exist_ok=False)
     summary = {"passed": False, "manifest_sha256": "", "scope": scope,
-               "scopes": {}, "errors": [], "scanned_at": datetime.now(UTC).isoformat()}
+               "scopes": {}, "errors": [], "advisories": [], "scanned_at": datetime.now(UTC).isoformat()}
     try:
         exceptions = {}
         today = datetime.now(UTC).date()
@@ -573,22 +594,26 @@ def scan(candidate, reports, allow_dirty=False, scope="production"):
                         [str(tool("govulncheck")), "-show", "verbose", "./..."],
                         cwd=source / "tests/admission", stdout=output, stderr=subprocess.STDOUT,
                     )
-                if result.returncode:
+                if result.returncode == 3:
+                    summary["advisories"].append("govulncheck found reachable vulnerabilities in the test module. See go.log.")
+                elif result.returncode:
                     summary["errors"].append("Go check failed; see go.log")
             for name in locks:
-                label = name.replace("/", "-")
-                result = subprocess.run([sys.executable, "-m", "pip_audit", "--disable-pip", "--require-hashes",
-                                         "--cache-dir", str(ROOT / "build/pip-audit-cache"),
-                                         "-r", str(source / name), "--format", "json", "--output", str(reports / f"{label}.json")],
-                                        stdout=subprocess.DEVNULL)
-                if result.returncode:
-                    summary["errors"].append(f"Python audit failed: {name}")
+                report = reports / (name.replace("/", "-") + ".json")
+                try:
+                    findings = audit_python(source / name, report)
+                except (ValueError, OSError) as error:
+                    summary["errors"].append(f"{name}: {error}")
+                else:
+                    if findings:
+                        target = "advisories" if scope == "test" else "errors"
+                        summary[target].append(f"Python audit found {findings} vulnerabilities in {name}.")
         summary["scanner"] = json.loads(run([tool("trivy"), "--cache-dir", ROOT / "build/trivy-cache", "--version", "--format", "json"],
                                            capture_output=True, text=True).stdout)
         summary["tools"] = {name: spec["version"] for name, spec in
                             json.loads((ROOT / "scripts/tools.json").read_text()).items()}
         summary["pip_audit"] = run([sys.executable, "-m", "pip_audit", "--version"], capture_output=True, text=True).stdout.strip()
-        summary["passed"] = not summary["errors"] and not any(
+        summary["passed"] = not (summary["errors"] or summary["advisories"]) and not any(
             value["blocking"] for value in summary["scopes"].values())
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         summary["errors"].append(str(error))
@@ -597,10 +622,10 @@ def scan(candidate, reports, allow_dirty=False, scope="production"):
         summary["files"] = {path.name: checksum(path) for path in sorted(reports.iterdir())
                             if path.is_file() and path.name != "scan-summary.json"}
         write_json(reports / "scan-summary.json", summary)
-    print(json.dumps({"passed": summary["passed"], "errors": summary["errors"],
+    print(json.dumps({"passed": summary["passed"], "errors": summary["errors"], "advisories": summary["advisories"],
                       "blocking": {name: len(value["blocking"]) for name, value in summary["scopes"].items()},
                       "accepted": {name: len(value["accepted"]) for name, value in summary["scopes"].items()}}))
-    return 0 if summary["passed"] else 1
+    return int(bool(summary["errors"]) if scope == "test" else not summary["passed"])
 
 
 def check_files(source, reports):
@@ -635,13 +660,9 @@ def check_secrets(source, reports):
     return 1 if unresolved else 0
 
 
-def select_releases(releases, tags="", published_tags=()):
-    drafts = {item["tag_name"] for item in releases if item.get("draft")}
+def select_releases(releases, tags=""):
     releases = [item for item in releases if not item.get("draft") and VERSION.fullmatch(item["tag_name"])]
     by_tag = {item["tag_name"]: item for item in releases}
-    for tag in published_tags:
-        if tag not in drafts and VERSION.fullmatch(tag):
-            by_tag.setdefault(tag, {"tag_name": tag, "prerelease": "-" in tag})
     if tags.strip():
         selected = list(dict.fromkeys(tag.strip() for tag in tags.split(",")))
         if any(tag not in by_tag for tag in selected):
@@ -649,10 +670,10 @@ def select_releases(releases, tags="", published_tags=()):
     else:
         def base(tag):
             return tuple(map(int, VERSION.fullmatch(tag).groups()[:3]))
-        supported = [tag for tag in by_tag if base(tag)[:2] != (0, 12)]
-        stable = [tag for tag in by_tag if "-" not in tag and not by_tag[tag].get("prerelease")]
+        supported = [tag for tag in by_tag if not tag.startswith("0.")]
+        stable = [tag for tag in supported if "-" not in tag and not by_tag[tag].get("prerelease")]
         latest = max(stable, key=base) if stable else None
-        selected = [latest] if latest in supported else []
+        selected = [latest] if latest else []
         candidates = [tag for tag in supported if "-rc." in tag and
                       (not latest or base(tag) > base(latest))]
         if candidates:
@@ -660,6 +681,11 @@ def select_releases(releases, tags="", published_tags=()):
     if not selected:
         raise ValueError("No published release evidence exists; publish a release before scheduled scans")
     return {"include": [{"tag": tag} for tag in selected]}
+
+
+def registry_only_tags(releases, registry_tags):
+    known = {item["tag_name"] for item in releases}
+    return sorted({tag for tag in registry_tags if VERSION.fullmatch(tag) and not tag.startswith("0.")} - known)
 
 
 def main():
@@ -679,7 +705,8 @@ def main():
             child.add_argument("--scope", choices=("production", "test"), default="production")
     releases = sub.add_parser("releases")
     releases.add_argument("--tags", default="")
-    releases.add_argument("--published-tags-file", type=Path)
+    registry = sub.add_parser("registry-evidence")
+    registry.add_argument("--registry-tags-file", type=Path, required=True)
     files = sub.add_parser("files")
     files.add_argument("--source", type=Path, default=ROOT)
     files.add_argument("--reports", type=Path, default=ROOT / "build/file-security")
@@ -696,8 +723,13 @@ def main():
         data = json.load(sys.stdin)
         if data and isinstance(data[0], list):
             data = [item for page in data for item in page]
-        published = args.published_tags_file.read_text().splitlines() if args.published_tags_file else []
-        print(json.dumps(select_releases(data, args.tags, published)))
+        if args.command == "releases":
+            print(json.dumps(select_releases(data, args.tags)))
+        else:
+            tags = registry_only_tags(data, args.registry_tags_file.read_text().splitlines())
+            if tags:
+                print("Registry tags without visible release evidence: " + ", ".join(tags), file=sys.stderr)
+                return 1
     return 0
 
 

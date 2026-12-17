@@ -14,4 +14,4 @@ metadata:
 spec:
   # The platform installs providers and functions separately.
   crossplane:
-    version: ">=v2.4.3 <v3.0.0-0"
+    version: ">=v2.4.4 <v3.0.0-0"

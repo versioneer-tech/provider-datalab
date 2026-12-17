@@ -20,6 +20,7 @@ registry_connection_secret=""
 source "${INTEGRATION_DIR}/runtime.bash"
 
 apply_registry_datalab() {
+  local candidate_patch
   log 'Applying the registry verification Datalab'
   apply_environment_config "${MANIFEST_DIR}/environment-configs/datalabs.yaml"
   kube patch environmentconfig datalab-custom --type=merge \
@@ -30,7 +31,15 @@ apply_registry_datalab() {
     WORKSPACE_NAMESPACE "${WORKSPACE_NAMESPACE}" CLIENT_IMAGE "${REGISTRY_CLIENT_IMAGE}"
   wait_for_probe "${WORKSPACE_NAMESPACE}" verify-registry-bucket
   kube delete pod/verify-registry-bucket --namespace "${WORKSPACE_NAMESPACE}" --wait=true
-  kube apply -f "${MANIFEST_DIR}/registry/datalab.yaml"
+  if [[ -n "${PROVIDER_DATALAB_CANDIDATE_COMPOSITION:-}" ]]; then
+    candidate_patch="$(jq -c '{spec:{crossplane:{compositionRef:{name:.composition},
+      compositionRevisionRef:{name:.revision},compositionUpdatePolicy:"Manual"}}}' \
+      <<<"${PROVIDER_DATALAB_CANDIDATE_COMPOSITION}")"
+    kube patch --local --type=merge -f "${MANIFEST_DIR}/registry/datalab.yaml" \
+      --patch "${candidate_patch}" -o yaml | kube apply -f -
+  else
+    kube apply -f "${MANIFEST_DIR}/registry/datalab.yaml"
+  fi
 }
 
 wait_for_registry() {
@@ -159,6 +168,16 @@ main() {
     show_registry_diagnostics "${registry_runtime_namespace}"
     printf 'Registry verification resources were kept for diagnosis.\n' >&2
     exit 1
+  fi
+  if [[ -n "${PROVIDER_DATALAB_CANDIDATE_COMPOSITION:-}" ]]; then
+    local expected_revision actual_revision
+    expected_revision="$(jq -r '.revision' <<<"${PROVIDER_DATALAB_CANDIDATE_COMPOSITION}")"
+    actual_revision="$(kube get "datalabs.versioneer.at/${DATALAB_NAME}" --namespace "${WORKSPACE_NAMESPACE}" \
+      -o jsonpath='{.spec.crossplane.compositionRevisionRef.name}')"
+    [[ "${actual_revision}" == "${expected_revision}" ]] || {
+      printf 'Registry smoke used CompositionRevision %s (expected %s).\n' "${actual_revision}" "${expected_revision}" >&2
+      return 1
+    }
   fi
   cleanup_successful_verification
 }

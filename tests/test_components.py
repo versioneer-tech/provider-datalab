@@ -4,6 +4,7 @@
 """Check installed platform content and scan inventory boundaries."""
 
 import hashlib
+from io import BytesIO
 from pathlib import Path
 import runpy
 import subprocess
@@ -15,6 +16,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 COMPONENTS = runpy.run_path(str(ROOT / "scripts/components.py"))
 SECURITY = runpy.run_path(str(ROOT / "scripts/security.py"))
+TOOL_UPDATES = runpy.run_path(str(ROOT / "scripts/check-tool-updates.py"))
 
 
 class ComponentTests(unittest.TestCase):
@@ -29,7 +31,8 @@ class ComponentTests(unittest.TestCase):
                 self.assertTrue(any(name in ref for ref in production))
                 self.assertFalse(any(name in ref for ref in tests))
         self.assertTrue(any(ref.startswith("python:") and "alpine" in ref for ref in production))
-        for name in ("alpine/minio:", "kindest/node:", "keycloak/keycloak:"):
+        for name in ("cgr.dev/chainguard/minio:", "longhornio/longhorn-share-manager:",
+                     "kindest/node:", "keycloak/keycloak:"):
             self.assertTrue(any(name in ref for ref in tests))
 
     def test_platform_images_are_pinned_before_installation(self):
@@ -74,7 +77,19 @@ class ComponentTests(unittest.TestCase):
                                      "--kind", "--candidate", str(package), "--check"],
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 2)
-            self.assertIn("requires all on Kind", result.stderr)
+            self.assertIn("requires all or verify-registry on Kind", result.stderr)
+
+    def test_tool_update_authentication_is_limited_to_https_github_api_requests(self):
+        cases = (("https://api.github.com/repos/test/tool/releases/latest", "Bearer test-token"),
+                 ("https://example.test/versions.json", None),
+                 ("http://api.github.com/repos/test/tool/releases/latest", None))
+        for url, expected in cases:
+            with self.subTest(url=url), patch("os.getenv", return_value="test-token"), patch(
+                    "urllib.request.urlopen", return_value=BytesIO(b"{}")) as fetch:
+                TOOL_UPDATES["fetch"](url)
+                request = fetch.call_args.args[0]
+                self.assertEqual(request.unredirected_hdrs.get("Authorization"), expected)
+                self.assertNotIn("Authorization", request.headers)
 
     def test_changed_download_is_rejected_before_installation(self):
         with tempfile.TemporaryDirectory() as temporary:

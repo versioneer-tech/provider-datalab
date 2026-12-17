@@ -31,11 +31,12 @@ done
 docker info >/dev/null
 python3 scripts/build-composition.py --check
 crossplane_image="$(python3 scripts/components.py --image xpkg.crossplane.io/crossplane/crossplane)"
+dependency_status=0
 if (($# == 0)); then
   python3 -m unittest discover -s tests -p 'test_*.py' --durations 10
   python3 tests/environment-schema.py
   dependency_started=${SECONDS}
-  bash tests/dependencies.bash
+  bash tests/dependencies.bash || dependency_status=$?
   printf 'Test dependency checks completed in %s seconds.\n' "$((SECONDS - dependency_started))"
 fi
 
@@ -160,5 +161,9 @@ if [[ -f "${render_dir}/001x-lab.yaml" ]]; then
     printf 'The package-r storage Secret checksum did not change after token rotation.\n' >&2
     exit 1
   fi
+fi
+if ((dependency_status)); then
+  printf 'Required test dependency checks failed. See the saved reports.\n' >&2
+  exit "${dependency_status}"
 fi
 printf 'Unit checks passed in %s seconds.\n' "$((SECONDS - started))"

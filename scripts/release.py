@@ -63,10 +63,11 @@ def download(repository, tag, destination):
     for name in names:
         SECURITY.run(["gh", "release", "download", tag, "--repo", repository, "--pattern", name, "--dir", destination])
     manifest = SECURITY.verify(destination, version=tag)
-    reference = manifest["image"] + "@" + manifest["image_digest"]
-    actual = SECURITY.run([SECURITY.tool("crane"), "digest", reference], capture_output=True, text=True).stdout.strip()
-    if actual != manifest["image_digest"]:
-        raise ValueError("Published package digest does not match")
+    check_remote_tag(repository, tag, manifest["commit"])
+    for reference in (manifest["image"] + ":" + tag, manifest["image"] + "@" + manifest["image_digest"]):
+        actual = SECURITY.run([SECURITY.tool("crane"), "digest", reference], capture_output=True, text=True).stdout.strip()
+        if actual != manifest["image_digest"]:
+            raise ValueError("Published package digest does not match: " + reference)
 
 
 def report_archive(reports, target):
@@ -158,14 +159,14 @@ def publish(repository, candidate, reports, tag, commit, candidate_id, reports_i
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("download", "publish"):
+    for name in ("download", "publish", "latest"):
         child = sub.add_parser(name)
         child.add_argument("--repository", required=True)
-        if name != "download":
-            child.add_argument("--commit", required=True)
         child.add_argument("--tag", required=True)
-        child.add_argument("--candidate", type=Path, default=Path("build/candidate"))
+        if name != "latest":
+            child.add_argument("--candidate", type=Path, default=Path("build/candidate"))
         if name == "publish":
+            child.add_argument("--commit", required=True)
             child.add_argument("--reports", type=Path, default=Path("build/security"))
             child.add_argument("--candidate-id", type=int, required=True)
             child.add_argument("--reports-id", type=int, required=True)
@@ -179,9 +180,16 @@ def main():
                 "passed": False, "release_tag": args.tag, "errors": [str(error)],
             })
             raise
-    else:
+    elif args.command == "publish":
         publish(args.repository, args.candidate.resolve(), args.reports.resolve(), args.tag, args.commit,
                 args.candidate_id, args.reports_id, args.run_id)
+    else:
+        if not SECURITY.VERSION.fullmatch(args.tag):
+            parser.error("Invalid release tag")
+        releases = list_releases(args.repository)
+        if not any(item["tag_name"] == args.tag and not item["draft"] for item in releases):
+            parser.error("The release must be published before updating documentation")
+        print(str(advances_latest(args.tag, releases)).lower())
 
 
 if __name__ == "__main__":

@@ -152,6 +152,72 @@ class ReleaseChecksTests(unittest.TestCase):
 
 
 class PublicationRecoveryTests(unittest.TestCase):
+    def test_interrupted_publication_reuses_the_original_artifact_pair(self):
+        publish = RELEASE["publish"]
+        security = RELEASE["SECURITY"]
+        tag = "1.0.0-rc.1"
+        image, digest = "ghcr.io/test/project", "sha256:" + "b" * 64
+        manifest = {"image": image, "image_digest": digest, "files": ["datalab.xpkg"]}
+        assets = {}
+        uploads = []
+        registry_pushes = []
+        release = None
+
+        def commands(arguments, **_kwargs):
+            nonlocal release
+            command = arguments[1:3]
+            if command == ["api", "--paginate"]:
+                result = [] if release is None else [{**release, "assets": [{"name": name} for name in assets]}]
+                return subprocess.CompletedProcess(arguments, 0, json.dumps([result]), "")
+            if command[0] == "api":
+                return subprocess.CompletedProcess(arguments, 0, json.dumps({"object": {"type": "commit", "sha": COMMIT}}), "")
+            if command == ["release", "create"]:
+                release = {"tag_name": tag, "draft": True}
+            elif command == ["release", "download"]:
+                name = arguments[arguments.index("--pattern") + 1]
+                (Path(arguments[-1]) / name).write_bytes(assets[name])
+            elif command == ["release", "upload"]:
+                source = Path(arguments[-1])
+                if source.name == "datalab.xpkg" and source.name not in uploads:
+                    uploads.append(source.name)
+                    raise subprocess.CalledProcessError(1, arguments)
+                uploads.append(source.name)
+                assets[source.name] = source.read_bytes()
+            elif command == ["release", "edit"]:
+                release["draft"] = False
+            elif command[0] == "digest":
+                if registry_pushes:
+                    return subprocess.CompletedProcess(arguments, 0, digest, "")
+                return subprocess.CompletedProcess(arguments, 1, "", "MANIFEST_UNKNOWN")
+            elif command[0] == "push":
+                registry_pushes.append(Path(arguments[2]).read_bytes())
+            else:
+                self.fail(f"Unexpected command {arguments}")
+            return subprocess.CompletedProcess(arguments, 0, "", "")
+
+        with tempfile.TemporaryDirectory() as temporary:
+            candidate, reports = (Path(temporary) / name for name in ("candidate", "reports"))
+            candidate.mkdir()
+            reports.mkdir()
+            for name in ("datalab.xpkg", "security-manifest.json"):
+                (candidate / name).write_text("Saved package")
+            (reports / "scan-summary.json").write_text("Saved scan")
+            with patch.object(security, "verify", return_value=manifest), patch.object(subprocess, "run", side_effect=commands):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    publish("test/project", candidate, reports, tag, COMMIT, 10, 11, 12)
+                self.assertEqual(list(assets), ["publication.json"])
+                self.assertTrue(release["draft"])
+                self.assertEqual(registry_pushes, [])
+                with self.assertRaisesRegex(ValueError, "Existing release asset differs"):
+                    publish("test/project", candidate, reports, tag, COMMIT, 20, 21, 12)
+                self.assertEqual(list(assets), ["publication.json"])
+                publish("test/project", candidate, reports, tag, COMMIT, 10, 11, 12)
+            self.assertFalse(release["draft"])
+            self.assertEqual(uploads.count("publication.json"), 1)
+            self.assertEqual(registry_pushes, [b"Saved package"])
+            publication = json.loads(assets["publication.json"])
+            self.assertEqual((publication["candidate_artifact_id"], publication["reports_artifact_id"]), (10, 11))
+
     def test_report_archive_is_stable_across_retries(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -245,6 +311,26 @@ class PublicationRecoveryTests(unittest.TestCase):
                         check("test/project", "1.0.0", COMMIT)
                 else:
                     check("test/project", "1.0.0", COMMIT)
+
+    def test_download_checks_the_saved_commit_and_both_registry_references(self):
+        download = RELEASE["download"]
+        image, tag, digest = "ghcr.io/test/project", "1.0.0", "sha256:" + "b" * 64
+        manifest = {"image": image, "image_digest": digest, "commit": COMMIT}
+        security = RELEASE["SECURITY"]
+        for tag_matches in (True, False):
+            with self.subTest(tag_matches=tag_matches), tempfile.TemporaryDirectory() as temporary:
+                remote = unittest.mock.Mock(side_effect=None if tag_matches else ValueError("Tag mismatch"))
+                command = unittest.mock.Mock(return_value=subprocess.CompletedProcess([], 0, digest, ""))
+                with patch.dict(download.__globals__, api=lambda _path: {"draft": False}, check_remote_tag=remote), \
+                        patch.object(security, "verify", return_value=manifest), patch.object(security, "run", command):
+                    if tag_matches:
+                        download("test/project", tag, Path(temporary) / "saved")
+                    else:
+                        with self.assertRaisesRegex(ValueError, "Tag mismatch"):
+                            download("test/project", tag, Path(temporary) / "saved")
+                remote.assert_called_once_with("test/project", tag, COMMIT)
+                registry_checks = [call.args[0][-1] for call in command.call_args_list if call.args[0][1] == "digest"]
+                self.assertEqual(registry_checks, [image + ":" + tag, image + "@" + digest] if tag_matches else [])
 
     def test_publish_finalizes_only_a_verified_draft_with_the_checked_tag(self):
         repository, tag = "test/project", "1.0.0-rc.1"
@@ -341,6 +427,32 @@ class RequiredChecksTests(unittest.TestCase):
 
 
 class ReleaseWorkflowTests(unittest.TestCase):
+    def test_docs_alias_requires_the_newest_published_and_deployed_stable(self):
+        steps = yaml.safe_load((ROOT / ".github/workflows/tag.yaml").read_text())["jobs"]["build_docs"]["steps"]
+        deploy = next(step["run"] for step in steps if step.get("name") == "Publish versioned documentation")
+        commands = '''
+gh() { :; }
+git() { :; }
+uv() {
+  case "$*" in
+    *'scripts/release.py latest'*) printf '%s\\n' "$published_latest" ;;
+    *'mike list'*) printf '[{"version":"%s"}]\\n' "$newest_deployed" ;;
+    *'mike deploy'*|*'mike set-default'*) printf '%s\\n' "$*" ;;
+    *) return 1 ;;
+  esac
+}
+'''
+        for latest, deployed, uses_alias in (("true", "1.0.1", True), ("false", "1.0.1", False),
+                                             ("true", "1.0.3", False)):
+            with self.subTest(latest=latest, deployed=deployed):
+                result = subprocess.run(["bash", "-c", commands + deploy], check=True, text=True, capture_output=True,
+                                        env={"PATH": "/usr/bin:/bin", "GITHUB_REF_NAME": "1.0.2",
+                                             "GITHUB_REPOSITORY": "test/project", "published_latest": latest,
+                                             "newest_deployed": deployed})
+                self.assertIn("mike deploy -b gh-pages 1.0.2", result.stdout)
+                self.assertEqual("--update-alias" in result.stdout, uses_alias)
+                self.assertEqual("mike set-default" in result.stdout, uses_alias)
+
     def test_release_docs_use_matching_checkout_package_and_source_links(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/tag.yaml").read_text())
         step = next(step for step in workflow["jobs"]["build_docs"]["steps"]
@@ -429,6 +541,16 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertNotIn("if", scans[0])
         self.assertFalse(scans[0].get("continue-on-error", False))
         self.assertFalse(candidate.get("continue-on-error", False))
+
+    def test_release_smoke_uses_the_package_before_candidate_upload(self):
+        job = yaml.safe_load((ROOT / ".github/workflows/tag.yaml").read_text())["jobs"]["build_candidate"]
+        steps = job["steps"]
+        smoke = next(index for index, step in enumerate(steps) if "verify-registry --kind" in step.get("run", ""))
+        upload = next(index for index, step in enumerate(steps) if step.get("id") == "candidate")
+        self.assertLess(smoke, upload)
+        self.assertIn("--candidate build/candidate/datalab.xpkg", steps[smoke]["run"])
+        self.assertEqual(steps[upload]["with"]["path"], "build/candidate/")
+        self.assertNotIn("if", steps[smoke])
 
 
 if __name__ == "__main__":

@@ -32,7 +32,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: minio
-          image: alpine/minio:RELEASE.2025-10-15T17-29-55Z@sha256:cf23643a6cf9ce159c57643ceb88279e431262282428c9e0bf3a7ef1a97e84b4
+          image: cgr.dev/chainguard/minio:latest@sha256:3614fc2e165a6ac257b6481a0ce244522e3caeff331dae97ce80620cf1720486
           resources:
             requests:
               cpu: 100m

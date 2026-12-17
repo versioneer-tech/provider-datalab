@@ -139,15 +139,7 @@ jobs:
 
       - name: Prepare NFS client for the test server
         if: env.RUN_INTEGRATION == 'true'
-        run: |
-          uname -r
-          sudo modprobe nfsv4
-          # Ganesha 6.5 rejects directory delegations from Linux 6.19 and later.
-          # https://github.com/nfs-ganesha/nfs-ganesha/issues/1385
-          parameter=/sys/module/nfsv4/parameters/directory_delegations
-          if [[ -f "${parameter}" ]]; then
-            printf 'N\n' | sudo tee "${parameter}"
-          fi
+        run: bash tests/integration/prepare-kind-runner.bash
 
       - name: Run all Kubernetes integration profiles
         if: env.RUN_INTEGRATION == 'true'

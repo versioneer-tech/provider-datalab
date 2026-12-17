@@ -55,8 +55,8 @@ if [[ "${profile}" == all ]]; then
 else
   profiles=("$(selected_profile "${profile}" "$0")")
 fi
-if [[ -n "${candidate}" && ( "${profile}" != all || "${PROVIDER_DATALAB_CLUSTER}" != kind ) ]]; then
-  printf '%s\n' '--candidate requires all on Kind.' >&2
+if [[ -n "${candidate}" && ( "${PROVIDER_DATALAB_CLUSTER}" != kind || ( "${profile}" != all && "${profiles[0]}" != verify-registry ) ) ]]; then
+  printf '%s\n' '--candidate requires all or verify-registry on Kind.' >&2
   exit 2
 fi
 check_test_images "${profile}"
@@ -77,7 +77,8 @@ if ((check_only)); then
   exit 0
 fi
 "${INTEGRATION_DIR}/deploy-platform.bash"
-if [[ "${profile}" == all && "${PROVIDER_DATALAB_CLUSTER}" == kind ]]; then
+if [[ -n "${candidate}" || ( "${profile}" == all && "${PROVIDER_DATALAB_CLUSTER}" == kind ) ]]; then
+  candidate_root=""
   if [[ -z "${candidate}" ]]; then
     candidate_root="$(mktemp -d /tmp/datalab-it-package.XXXXXX)"
     cp "${REPO_ROOT}/crossplane.yaml" "${REPO_ROOT}/xrd.yaml" "${REPO_ROOT}/composition.yaml" "${candidate_root}/"
@@ -85,9 +86,13 @@ if [[ "${profile}" == all && "${PROVIDER_DATALAB_CLUSTER}" == kind ]]; then
       --package-file "${candidate_root}/datalab.xpkg"
     candidate="${candidate_root}/datalab.xpkg"
   fi
-  python3 "${INTEGRATION_DIR}/install-candidate.py" --package "${candidate}" \
-    --kubeconfig "${PROVIDER_DATALAB_KUBECONFIG}" --context "${KUBECTL_CONTEXT}"
-  if [[ -n "${candidate_root:-}" ]]; then rm -rf "${candidate_root}"; fi
+  installed_candidate="$(python3 "${INTEGRATION_DIR}/install-candidate.py" --package "${candidate}" \
+    --kubeconfig "${PROVIDER_DATALAB_KUBECONFIG}" --context "${KUBECTL_CONTEXT}")"
+  if [[ -n "${candidate_root}" ]]; then
+    rm -rf "${candidate_root}"
+  else
+    export PROVIDER_DATALAB_CANDIDATE_COMPOSITION="${installed_candidate}"
+  fi
 fi
 if [[ "${profile}" == all ]]; then
   kube apply -f "${MANIFEST_DIR}/s3/keycloak.yaml"

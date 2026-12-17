@@ -59,7 +59,7 @@ commands need permission to install cluster resources and create namespaces.
 Platform setup uses kubectl, Helm, and Python with PyYAML. The release download
 also uses curl, tar, and sha256sum. The quick install needs only kubectl.
 
-Use Crossplane 2.4.3 or later in the v2 series, as required by the
+Use Crossplane 2.4.4 or later in the v2 series, as required by the
 [package metadata](https://github.com/versioneer-tech/provider-datalab/blob/main/crossplane.yaml),
 and Keycloak 26.8.1 or later. The CNI must enforce Kubernetes NetworkPolicy.
 

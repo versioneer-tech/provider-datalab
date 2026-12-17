@@ -19,6 +19,34 @@ from helpers import ROOT
 
 
 class HarnessTests(unittest.TestCase):
+    def test_registry_smoke_requires_the_installed_composition_revision(self):
+        source = (ROOT / 'tests/integration/verify-registry.bash').read_text()
+        body = source.split('main() {\n', 1)[1].split('\n}\n', 1)[0]
+        script = '''
+set -euo pipefail
+PROVIDER_DATALAB_CANDIDATE_COMPOSITION=test-candidate
+DATALAB_NAME=test-registry
+WORKSPACE_NAMESPACE=test-workspace
+require_cluster() { :; }
+require_command() { :; }
+apply_registry_datalab() { :; }
+wait_for_registry() { :; }
+run_registry_probe() { printf 'service probe\\n'; }
+cleanup_successful_verification() { printf 'cleanup\\n'; }
+jq() { printf candidate-revision; }
+kube() { printf '%s' "$observed_revision"; }
+registry_runtime_namespace=test-runtime
+observed_revision="$1"
+'''
+        script += '\nmain() {\n' + body + '\n}\nmain\n'
+        for revision in ('candidate-revision', 'other-revision'):
+            with self.subTest(revision=revision):
+                result = subprocess.run(['bash', '-c', script, 'test', revision],
+                                        capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 0 if revision == 'candidate-revision' else 1, result.stderr)
+                self.assertIn('service probe', result.stdout)
+                self.assertEqual('cleanup' in result.stdout, revision == 'candidate-revision')
+
     def test_service_helpers_propagate_mandatory_failures_inside_conditionals(self):
         prefixes = base64.b64encode(json.dumps({'sessions': 'sessions:', 'jobs': 'jobs:'}).encode()).decode()
         setup = '''

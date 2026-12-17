@@ -58,9 +58,13 @@ class ReleaseSelectionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.selected(["0.12.5", "0.12.6-rc.1"])
 
-    def test_published_package_without_release_assets_is_not_silently_omitted(self):
-        selected = SECURITY["select_releases"]([release("1.0.0-rc.1")], published_tags=["0.13.5", "latest"])
-        self.assertEqual([item["tag"] for item in selected["include"]], ["0.13.5", "1.0.0-rc.1"])
+    def test_registry_only_tag_is_reported_without_displacing_a_published_release(self):
+        releases = [release("1.0.0-rc.1"), release("1.0.0-rc.2", draft=True)]
+        registry = ["0.12.5", "1.0.0-rc.1", "1.0.0-rc.2", "1.0.0-rc.3", "latest"]
+        self.assertEqual(SECURITY["registry_only_tags"](releases, registry), ["1.0.0-rc.3"])
+        self.assertEqual(SECURITY["select_releases"](releases)["include"], [{"tag": "1.0.0-rc.1"}])
+        with self.assertRaisesRegex(ValueError, "Unknown or unpublished"):
+            SECURITY["select_releases"](releases, "1.0.0-rc.3")
 
 
 class ScanPolicyTests(unittest.TestCase):
@@ -220,6 +224,58 @@ class ScanPolicyTests(unittest.TestCase):
         self.assertIn("example.test/runtime:1.0 | CVE-2026-1000 | HIGH | test-db | 1.0 | 1.1", content)
         self.assertIn("example.test/runtime:1.0 | CVE-2026-1001 | HIGH | test-kerberos | 2.0 | No fix listed", content)
         self.assertNotIn("CVE-2026-1002", content)
+
+    def test_test_scan_findings_are_advisory_and_failed_audits_are_fatal(self):
+        scan = SECURITY["scan"]
+        manifest = {"scope": "test", "version": "1.0.0", "commit": "a" * 40, "image_digest": DIGEST}
+        source = {"Results": [{"Target": "admission/go.mod", "Packages": [{"Name": "test-package"}],
+                               "Vulnerabilities": [{"Severity": "HIGH", "VulnerabilityID": "CVE-2026-1000"}]}]}
+
+        def trivy(arguments, _log):
+            Path(arguments[arguments.index("--output") + 1]).write_text(json.dumps(source))
+
+        def run(arguments, **_kwargs):
+            if "convert" in arguments:
+                Path(arguments[arguments.index("--output") + 1]).write_text(json.dumps({
+                    "bomFormat": "CycloneDX", "components": [{"name": "test-package"}],
+                }))
+            return subprocess.CompletedProcess(arguments, 0, "{}")
+
+        for go_status, expected in ((3, 0), (1, 1)):
+            with self.subTest(go_status=go_status), tempfile.TemporaryDirectory() as temporary:
+                candidate = Path(temporary) / "candidate"
+                candidate.mkdir()
+                (candidate / "security-manifest.json").write_text("{}")
+                (candidate / "external-components.json").write_text("[]")
+                reports = Path(temporary) / "reports"
+                with patch.dict(scan.__globals__, {
+                    "verify": unittest.mock.Mock(return_value=manifest), "unpack_source": unittest.mock.Mock(),
+                    "check_package": unittest.mock.Mock(), "external_images": unittest.mock.Mock(return_value=[]),
+                    "scan_command": trivy, "TEST_LOCKFILES": (), "run": run,
+                }), patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], go_status)), \
+                        redirect_stdout(io.StringIO()):
+                    self.assertEqual(scan(candidate, reports, scope="test"), expected)
+                summary = json.loads((reports / "scan-summary.json").read_text())
+                self.assertEqual(bool(summary["errors"]), bool(expected))
+                self.assertEqual(bool(summary["advisories"]), not expected)
+                self.assertEqual(len(summary["scopes"]["source"]["blocking"]), 1)
+
+    def test_python_audit_distinguishes_findings_from_missing_inventory(self):
+        audit = SECURITY["audit_python"]
+        for status, dependencies, expected in (
+            (1, [{"name": "test-package", "vulns": [{"id": "CVE-2026-1000"}]}], 1),
+            (1, [{"name": "test-package", "skip_reason": "no metadata"}], None),
+            (0, [], None),
+        ):
+            with self.subTest(status=status, dependencies=dependencies), tempfile.TemporaryDirectory() as temporary:
+                report_path = Path(temporary) / "audit.json"
+                report_path.write_text(json.dumps({"dependencies": dependencies}))
+                with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], status)):
+                    if expected is None:
+                        with self.assertRaisesRegex(ValueError, "inventory"):
+                            audit(Path("test.lock"), report_path)
+                    else:
+                        self.assertEqual(audit(Path("test.lock"), report_path), expected)
 
 
 class VulnerabilityExceptionTests(unittest.TestCase):

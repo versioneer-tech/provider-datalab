@@ -31,6 +31,8 @@ jobs:
           echo "$PWD/build/tools" >> "$GITHUB_PATH"
           build/tools/uv sync --locked
       - name: Check fixed tools and platform inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: uv run --locked python scripts/check-tool-updates.py
       - name: Show update summary
         if: always()

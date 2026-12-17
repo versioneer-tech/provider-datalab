@@ -45,9 +45,9 @@ review. Supported security-update PRs run independently of this schedule.
 The [daily image report](.github/workflows/image-updates.yaml) covers image
 defaults and package references outside Dependabot's scope. The weekly tool
 report covers fixed tools and platform inputs. Full tests report test-only
-image and Go updates and vulnerabilities on use. Test-only findings are
-advisory; assess them before using fixtures. Shared runtime images remain in
-production scan scope.
+image and Go updates and vulnerabilities on use. Assess advisory findings
+before using fixtures. Incomplete inventories and scanner errors fail the
+required check. Shared runtime images remain in production scan scope.
 
 Actions and hooks use full SHAs, images use digests, and downloaded tools use
 fixed checksums. Python uses the root uv lock and hashed exports. Follow
@@ -84,7 +84,13 @@ needs them.
 
 Daily scans cover the latest stable release and the newest RC for a newer
 version. Without a stable release, they cover the newest RC. Manual runs can
-select older published tags.
+select older published tags. Scans verify the Git tag and registry digest
+against the saved release evidence. Registry tags without visible release
+evidence fail the evidence check and leave the published-release scans running.
+
+The release maintainer owns assessment of failed scheduled scans. Review the
+affected release, image digests, and findings in the saved reports and
+coordinate fixes or risk review through `oss@versioneer.at`.
 
 Candidates are retained for seven days; reports and SBOMs for 90 days, including
 failed scans. Release assets keep the inventories and scan results.
@@ -93,7 +99,9 @@ failed scans. Release assets keep the inventories and scan results.
 
 Scans exclude operator overrides, disabled optional vCluster components, host
 software, Go build-tool modules, and native libraries bundled in build/test
-wheels. Scan the platform's actual identity, Gateway, CNI, CSI, and object-storage
+wheels. The NFS fixture's Ganesha binary comes from the pinned test image and
+has limited vulnerability coverage because its publisher builds it from source.
+Scan the platform's actual identity, Gateway, CNI, CSI, and object-storage
 images separately. Test fixtures do not verify those deployments.
 Checksums identify content, not trusted build origin.
 

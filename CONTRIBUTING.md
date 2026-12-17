@@ -96,12 +96,15 @@ For another Kubernetes target, use the [integration guide](tests/integration/REA
 On Kind, the full integration run also checks a Configuration package from the
 Crossplane offline cache. To check a saved candidate, add
 `--candidate <directory>/datalab.xpkg`. The runner verifies its digest,
-installation status, and installed Composition.
+installation status, and installed Composition. Use `verify-registry --kind`
+with `--candidate` to run only the authenticated registry write and read check
+against the installed revision.
 
 The full unit command checks test dependency updates and vulnerabilities first.
-Reports stay under `build/test-dependencies/`; test-only findings are advisory.
-Review them before using fixtures. Run `uv run --locked bash tests/dependencies.bash`
-for reports alone. Focused and fast commands omit this network check.
+Reports stay under `build/test-dependencies/`. Review advisory findings before
+using fixtures. Scanner errors and incomplete inventories fail the full check.
+Run `uv run --locked bash tests/dependencies.bash` for reports alone. Focused and
+fast commands omit this network check.
 
 Draft PRs defer cluster tests. Manual and release calls select all checks.
 The final CI status is `required_checks`; see [CI and release policy](SECURITY.md#build-and-release-checks).
@@ -179,8 +182,9 @@ PR run alone does not qualify. Failures, cancellations, unexpected skips, API
 errors, and timeouts block publication without an automatic retry.
 
 After qualification, the workflow rechecks branch protection and ancestry.
-It builds and scans the versioned candidate, retrieves the candidate and reports by artifact ID,
-and verifies their contents and current
+It builds the versioned package, runs the Kind registry check against that
+package, and scans it. Publication retrieves the candidate and reports by
+artifact ID and verifies their contents and current
 [risk acceptances](SECURITY.md#scan-policy). It publishes the
 checked package without rebuilding it and verifies its registry digest.
 Release assets include source, inventories, CycloneDX SBOMs, scan results,
@@ -195,8 +199,8 @@ The final `required_publication` job rejects incomplete publication, including
 unexpected skips. Only valid CI reuse permits skipped full Tests. Candidate
 success includes its required scan.
 
-Publication is serialized. Version comparisons prevent older stable releases
-from moving release or documentation aliases backward.
+Publication uses one queue for all tags. Only the newest published stable
+release can advance the release and documentation aliases.
 
 After partial publication, use **Re-run failed jobs** in the original Actions
 run to reuse the saved candidate and scan reports. The retry verifies existing

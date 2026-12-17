@@ -39,11 +39,6 @@ jobs:
           python3 scripts/install-tools.py uv
           echo "$PWD/build/tools" >> "$GITHUB_PATH"
           build/tools/uv sync --locked
-      - name: Read published package tags
-        run: |
-          mkdir -p "$DOCKER_CONFIG"
-          uv run --locked python scripts/install-tools.py crane
-          build/tools/crane ls ghcr.io/versioneer-tech/provider-datalab > build/published-tags.txt
       - name: Select supported releases
         id: releases
         env:
@@ -51,12 +46,19 @@ jobs:
           RELEASE_TAGS: ${{ inputs.release-tags }}
         run: |
           set -euo pipefail
-          matrix="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" |
-            uv run --locked python scripts/security.py releases --tags "$RELEASE_TAGS" --published-tags-file build/published-tags.txt)"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" > build/releases.json
+          matrix="$(uv run --locked python scripts/security.py releases --tags "$RELEASE_TAGS" < build/releases.json)"
           printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+      - name: Check registry tags for release evidence
+        run: |
+          mkdir -p "$DOCKER_CONFIG"
+          uv run --locked python scripts/install-tools.py crane
+          build/tools/crane ls ghcr.io/versioneer-tech/provider-datalab > build/registry-tags.txt
+          uv run --locked python scripts/security.py registry-evidence --registry-tags-file build/registry-tags.txt < build/releases.json
 
   scan:
     needs: releases
+    if: ${{ !cancelled() && needs.releases.outputs.matrix != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
