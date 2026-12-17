@@ -152,6 +152,9 @@ class ReleaseChecksTests(unittest.TestCase):
 
 
 class PublicationRecoveryTests(unittest.TestCase):
+    releases_api = "repos/test/project/releases"
+    upload_url = "https://uploads.github.com/repos/test/project/releases/7/assets"
+
     def test_interrupted_publication_reuses_the_original_artifact_pair(self):
         publish = RELEASE["publish"]
         security = RELEASE["SECURITY"]
@@ -163,28 +166,35 @@ class PublicationRecoveryTests(unittest.TestCase):
         registry_pushes = []
         release = None
 
-        def commands(arguments, **_kwargs):
+        def commands(arguments, stdout=None, **_kwargs):
             nonlocal release
             command = arguments[1:3]
             if command == ["api", "--paginate"]:
-                result = [] if release is None else [{**release, "assets": [{"name": name} for name in assets]}]
+                saved_assets = [{"id": number, "name": name} for number, name in enumerate(assets, 1)]
+                result = [] if release is None else [{**release, "assets": saved_assets}]
                 return subprocess.CompletedProcess(arguments, 0, json.dumps([result]), "")
-            if command[0] == "api":
+            if command == ["api", f"repos/test/project/git/ref/tags/{tag}"]:
                 return subprocess.CompletedProcess(arguments, 0, json.dumps({"object": {"type": "commit", "sha": COMMIT}}), "")
-            if command == ["release", "create"]:
-                release = {"tag_name": tag, "draft": True}
-            elif command == ["release", "download"]:
-                name = arguments[arguments.index("--pattern") + 1]
-                (Path(arguments[-1]) / name).write_bytes(assets[name])
-            elif command == ["release", "upload"]:
+            if command == ["api", self.releases_api]:
+                self.assertIsNone(release)
+                marker = next(field.removeprefix("body=") for field in arguments if field.startswith("body="))
+                release = {"id": 7, "tag_name": "untagged-fixture", "draft": True, "body": marker, "assets": [],
+                           "upload_url": self.upload_url + "{?name,label}"}
+                return subprocess.CompletedProcess(arguments, 0, json.dumps(release), "")
+            if command[0] == "api" and command[1].startswith(self.releases_api + "/assets/"):
+                asset_id = int(command[1].rsplit("/", 1)[1])
+                stdout.write(assets[list(assets)[asset_id - 1]])
+            elif command[0] == "api" and command[1].startswith(self.upload_url + "?name="):
                 source = Path(arguments[-1])
                 if source.name == "datalab.xpkg" and source.name not in uploads:
                     uploads.append(source.name)
                     raise subprocess.CalledProcessError(1, arguments)
                 uploads.append(source.name)
                 assets[source.name] = source.read_bytes()
-            elif command == ["release", "edit"]:
-                release["draft"] = False
+                return subprocess.CompletedProcess(arguments, 0, "{}", "")
+            elif command == ["api", self.releases_api + "/7"]:
+                release.update(tag_name=tag, draft=False)
+                return subprocess.CompletedProcess(arguments, 0, json.dumps(release), "")
             elif command[0] == "digest":
                 if registry_pushes:
                     return subprocess.CompletedProcess(arguments, 0, digest, "")
@@ -208,7 +218,7 @@ class PublicationRecoveryTests(unittest.TestCase):
                 self.assertEqual(list(assets), ["publication.json"])
                 self.assertTrue(release["draft"])
                 self.assertEqual(registry_pushes, [])
-                with self.assertRaisesRegex(ValueError, "Existing release asset differs"):
+                with self.assertRaisesRegex(ValueError, "different publication inputs"):
                     publish("test/project", candidate, reports, tag, COMMIT, 20, 21, 12)
                 self.assertEqual(list(assets), ["publication.json"])
                 publish("test/project", candidate, reports, tag, COMMIT, 10, 11, 12)
@@ -242,46 +252,58 @@ class PublicationRecoveryTests(unittest.TestCase):
                 existing.write_text("Test publication")
                 actions = []
 
-                def run(arguments, **_kwargs):
-                    command = "api" if arguments[1] == "api" else arguments[2]
-                    actions.append(command)
-                    if command == "api":
-                        self.assertEqual(arguments[2:], ["--paginate", "--slurp", "repos/test/project/releases"])
-                        info = {"tag_name": "1.0.0-rc.1", "draft": True, "assets": [{"name": existing.name}]}
-                        return subprocess.CompletedProcess(arguments, 0, json.dumps([[{"tag_name": "0.9.0"}], [info]]), "")
-                    if command == "download":
-                        (Path(arguments[-1]) / existing.name).write_text("Changed" if changed else "Test publication")
-                    elif command == "upload":
+                def run(arguments, stdout=None, **_kwargs):
+                    endpoint = arguments[2]
+                    if endpoint == "--paginate":
+                        actions.append("list")
+                        self.assertEqual(arguments[2:], ["--paginate", "--slurp", self.releases_api])
+                        info = {"id": 7, "tag_name": "1.0.0-rc.1", "draft": True,
+                                "assets": [{"id": 1, "name": existing.name}],
+                                "upload_url": self.upload_url + "{?name,label}"}
+                        pages = [[{"tag_name": "0.9.0", "draft": False}], [info]]
+                        return subprocess.CompletedProcess(arguments, 0, json.dumps(pages), "")
+                    if endpoint == self.releases_api + "/assets/1":
+                        actions.append("download")
+                        stdout.write(b"Changed" if changed else existing.read_bytes())
+                        return subprocess.CompletedProcess(arguments, 0)
+                    if endpoint == f"{self.upload_url}?name={missing.name}":
+                        actions.append("upload")
                         self.assertEqual(arguments[-1], str(missing))
-                    else:
-                        self.fail(f"Unexpected release operation: {command}")
-                    return subprocess.CompletedProcess(arguments, 0)
+                        return subprocess.CompletedProcess(arguments, 0, "{}", "")
+                    self.fail(f"Unexpected release operation: {arguments}")
 
                 with patch.object(RELEASE["subprocess"], "run", side_effect=run):
+                    arguments = ("test/project", "1.0.0-rc.1", COMMIT, [missing, existing])
                     if changed:
                         with self.assertRaisesRegex(ValueError, "Existing release asset differs"):
-                            RELEASE["upload_assets"]("test/project", "1.0.0-rc.1", [missing, existing])
+                            RELEASE["upload_assets"](*arguments)
                     else:
-                        self.assertTrue(RELEASE["upload_assets"]("test/project", "1.0.0-rc.1", [missing, existing]))
-                self.assertEqual(actions, ["api", "download"] if changed else ["api", "download", "upload"])
+                        self.assertEqual(RELEASE["upload_assets"](*arguments)["id"], 7)
+                self.assertEqual(actions, ["list", "download"] if changed else ["list", "download", "upload"])
 
     def test_resume_rejects_draft_without_saved_artifact_identity(self):
-        info = {"tag_name": "1.0.0", "draft": True, "assets": [{"name": "datalab.xpkg"}]}
+        info = {"id": 7, "tag_name": "1.0.0", "draft": True, "assets": [{"id": 1, "name": "datalab.xpkg"}]}
         result = subprocess.CompletedProcess([], 0, json.dumps([[info]]), "")
-        with patch.object(RELEASE["subprocess"], "run", return_value=result) as run:
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch.object(RELEASE["subprocess"], "run", return_value=result) as run:
+            publication = Path(temporary) / "publication.json"
+            publication.write_text("Test publication")
             with self.assertRaisesRegex(ValueError, "no saved candidate and report identity"):
-                RELEASE["upload_assets"]("test/project", "1.0.0", [Path("publication.json"), Path("datalab.xpkg")])
+                RELEASE["upload_assets"]("test/project", "1.0.0", COMMIT, [publication, Path("datalab.xpkg")])
         run.assert_called_once()
 
     def test_release_lookup_failure_or_duplicate_stops_before_writes(self):
-        info = {"tag_name": "1.0.0", "draft": True, "assets": []}
+        info = {"id": 7, "tag_name": "1.0.0", "draft": True, "assets": []}
         for response, error in (
             (subprocess.CalledProcessError(1, ["gh", "api"], stderr="HTTP 503"), subprocess.CalledProcessError),
-            (subprocess.CompletedProcess([], 0, json.dumps([[info], [info]]), ""), ValueError),
+            (subprocess.CompletedProcess([], 0, json.dumps([[info], [{**info, "id": 8}]]), ""), ValueError),
         ):
-            with self.subTest(error=error), patch.object(RELEASE["subprocess"], "run", side_effect=[response]) as run:
+            with self.subTest(error=error), tempfile.TemporaryDirectory() as temporary, \
+                    patch.object(RELEASE["subprocess"], "run", side_effect=[response]) as run:
+                publication = Path(temporary) / "publication.json"
+                publication.write_text("Test publication")
                 with self.assertRaises(error):
-                    RELEASE["upload_assets"]("test/project", "1.0.0", [Path("publication.json")])
+                    RELEASE["upload_assets"]("test/project", "1.0.0", COMMIT, [publication])
                 run.assert_called_once()
 
     def test_new_release_verifies_the_draft_before_uploading(self):
@@ -289,14 +311,20 @@ class PublicationRecoveryTests(unittest.TestCase):
             return subprocess.CompletedProcess([], 0, json.dumps(value), "")
 
         tag = "1.0.0-rc.1"
-        info = {"tag_name": tag, "draft": True, "assets": []}
-        with patch.object(RELEASE["subprocess"], "run", side_effect=[result([[]]), result(None), result([[info]]),
-                                                                   result(None)]) as run:
-            self.assertTrue(RELEASE["upload_assets"]("test/project", tag, [Path("publication.json")]))
+        with tempfile.TemporaryDirectory() as temporary:
+            publication = Path(temporary) / "publication.json"
+            publication.write_text("Test publication")
+            marker = f"<!-- publication {tag} {RELEASE['SECURITY'].checksum(publication)} -->"
+            info = {"id": 7, "tag_name": "untagged-fixture", "draft": True, "assets": [], "body": marker,
+                    "upload_url": self.upload_url + "{?name,label}"}
+            with patch.object(RELEASE["subprocess"], "run", side_effect=[result([[]]), result(info), result({})]) as run:
+                self.assertEqual(RELEASE["upload_assets"]("test/project", tag, COMMIT, [publication]), info)
         commands = [call.args[0] for call in run.call_args_list]
-        self.assertEqual([command[1:3] for command in commands], [["api", "--paginate"], ["release", "create"],
-                                                                 ["api", "--paginate"], ["release", "upload"]])
-        self.assertIn("--prerelease", commands[1])
+        self.assertEqual([command[1:3] for command in commands], [
+            ["api", "--paginate"], ["api", self.releases_api], ["api", self.upload_url + "?name=publication.json"],
+        ])
+        self.assertIn("body=" + marker, commands[1])
+        self.assertIn("prerelease=true", commands[1])
 
     def test_remote_tag_check_resolves_an_annotated_tag_and_fails_if_missing(self):
         check = RELEASE["check_remote_tag"]
@@ -335,6 +363,7 @@ class PublicationRecoveryTests(unittest.TestCase):
     def test_publish_finalizes_only_a_verified_draft_with_the_checked_tag(self):
         repository, tag = "test/project", "1.0.0-rc.1"
         image, digest = "ghcr.io/test/project", "sha256:" + "b" * 64
+        release_api = self.releases_api + "/7"
         for draft, final_commit in ((True, COMMIT), (False, COMMIT), (True, "c" * 40)):
             with self.subTest(draft=draft, final_commit=final_commit), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
@@ -352,18 +381,19 @@ class PublicationRecoveryTests(unittest.TestCase):
                     operations.append(arguments)
                     if arguments[1] == "digest":
                         return subprocess.CompletedProcess(arguments, 0, digest, "")
-                    if arguments[1] == "api":
-                        if arguments[-1] == f"repos/{repository}/git/ref/tags/{tag}":
-                            info = {"object": {"type": "commit", "sha": next(remote_commits)}}
-                            return subprocess.CompletedProcess(arguments, 0, json.dumps(info), "")
+                    if arguments[1:3] == ["api", f"repos/{repository}/git/ref/tags/{tag}"]:
+                        info = {"object": {"type": "commit", "sha": next(remote_commits)}}
+                        return subprocess.CompletedProcess(arguments, 0, json.dumps(info), "")
+                    if arguments[1:3] == ["api", "--paginate"]:
                         return subprocess.CompletedProcess(arguments, 0, "[[]]", "")
-                    self.assertEqual(arguments[2], "edit")
-                    return subprocess.CompletedProcess(arguments, 0, "", "")
+                    self.assertEqual(arguments[1:5], ["api", release_api, "--method", "PATCH"])
+                    info = {"id": 7, "tag_name": tag, "draft": False}
+                    return subprocess.CompletedProcess(arguments, 0, json.dumps(info), "")
 
                 security = RELEASE["SECURITY"]
                 manifest = {"image": image, "image_digest": digest, "files": ["datalab.xpkg"]}
                 publish = RELEASE["publish"]
-                upload = unittest.mock.Mock(return_value=draft)
+                upload = unittest.mock.Mock(return_value={"id": 7, "draft": draft})
                 with patch.object(security, "verify", return_value=manifest), \
                         patch.object(RELEASE["subprocess"], "run", side_effect=run), \
                         patch.dict(publish.__globals__, upload_assets=upload):
@@ -373,14 +403,16 @@ class PublicationRecoveryTests(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, "tag does not match the checked commit"):
                             publish(repository, candidate, reports, tag, COMMIT, 10, 11, 12)
                 upload.assert_called_once()
-                self.assertEqual(upload.call_args.args[2][0].name, "publication.json")
-                edits = [arguments for arguments in operations if arguments[:3] == ["gh", "release", "edit"]]
+                self.assertEqual(upload.call_args.args[:3], (repository, tag, COMMIT))
+                self.assertEqual(upload.call_args.args[3][0].name, "publication.json")
+                edits = [arguments for arguments in operations if arguments[1:3] == ["api", release_api]]
                 self.assertEqual(len(edits), int(draft and final_commit == COMMIT))
                 if edits:
-                    self.assertIn("--draft=false", edits[0])
-                    self.assertIn("--verify-tag", edits[0])
-                    self.assertIn("--latest=false", edits[0])
-                    self.assertIn("--prerelease=true", edits[0])
+                    self.assertIn("draft=false", edits[0])
+                    self.assertIn("tag_name=" + tag, edits[0])
+                    self.assertIn("target_commitish=" + COMMIT, edits[0])
+                    self.assertIn("make_latest=false", edits[0])
+                    self.assertIn("prerelease=true", edits[0])
 
 
 class RequiredChecksTests(unittest.TestCase):

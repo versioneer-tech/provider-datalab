@@ -12,14 +12,15 @@ import subprocess
 import tarfile
 import tempfile
 from pathlib import Path
+from urllib.parse import quote
 
 SPEC = importlib.util.spec_from_file_location("release_security", Path(__file__).with_name("security.py"))
 SECURITY = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SECURITY)
 
 
-def api(path):
-    return json.loads(SECURITY.run(["gh", "api", path], capture_output=True, text=True).stdout)
+def api(path, *arguments):
+    return json.loads(SECURITY.run(["gh", "api", path, *arguments], capture_output=True, text=True).stdout)
 
 
 def check_remote_tag(repository, tag, commit):
@@ -36,10 +37,18 @@ def list_releases(repository):
     return [release for page in json.loads(result.stdout) for release in page]
 
 
-def find_release(repository, tag):
-    matches = [release for release in list_releases(repository) if release["tag_name"] == tag]
+def find_release(repository, tag, marker):
+    matches = []
+    prefix = f"<!-- publication {tag} "
+    for release in list_releases(repository):
+        markers = [line for line in (release.get("body") or "").splitlines() if line.startswith(prefix)]
+        if release["tag_name"] != tag and not (release["draft"] and markers):
+            continue
+        if markers and markers != [marker]:
+            raise ValueError(f"Release {release['id']} was created for different publication inputs")
+        matches.append(release)
     if len(matches) > 1:
-        raise ValueError("Multiple releases match the publication tag")
+        raise ValueError("Multiple releases match the publication tag: " + ", ".join(str(item["id"]) for item in matches))
     return matches[0] if matches else None
 
 
@@ -84,37 +93,56 @@ def report_archive(reports, target):
                         bundle.addfile(member, source)
 
 
-def upload_assets(repository, tag, assets):
-    # Listing with write access includes drafts and exposes API errors directly.
-    info = find_release(repository, tag)
-    if info is None:
-        SECURITY.run(["gh", "release", "create", tag, "--repo", repository, "--verify-tag", "--draft",
-                      "--generate-notes", *(["--prerelease"] if "-" in tag else [])])
-        info = find_release(repository, tag)
-        if info is None:
-            raise ValueError("Could not find the newly created release draft")
-    existing = [asset["name"] for asset in info["assets"]]
-    existing_names = set(existing)
+def upload_assets(repository, tag, commit, assets):
+    # Bind an untagged draft to the original artifacts before the first upload.
+    publication = next(path for path in assets if path.name == "publication.json")
+    marker = f"<!-- publication {tag} {SECURITY.checksum(publication)} -->"
+    release = find_release(repository, tag, marker)
+    if release is None:
+        release = api(f"repos/{repository}/releases", "--method", "POST",
+                      "-f", "tag_name=" + tag, "-f", "target_commitish=" + commit, "-f", "body=" + marker,
+                      "-F", "draft=true", "-F", "generate_release_notes=true",
+                      "-F", "prerelease=" + str("-" in tag).lower())
+        if not release.get("draft") or marker not in (release.get("body") or "").splitlines():
+            raise ValueError(f"Created release {release.get('id')} lacks the expected draft identity")
+    release_id = release.get("id")
+    if type(release_id) is not int or release_id <= 0:
+        raise ValueError("Invalid release ID")
+    actual_tag = release.get("tag_name") or ""
+    if actual_tag != tag and not (release["draft"] and (not actual_tag or actual_tag.startswith("untagged-"))):
+        raise ValueError(f"Release {release_id} has an unexpected tag: {actual_tag}")
+    existing = {asset["name"]: asset for asset in release["assets"]}
     expected_names = {path.name for path in assets}
-    if len(existing_names) != len(existing) or existing_names - expected_names:
+    if len(existing) != len(release["assets"]) or existing.keys() - expected_names:
         raise ValueError("Release has unexpected or duplicate assets")
-    if existing_names and "publication.json" not in existing_names:
+    if existing and "publication.json" not in existing:
         raise ValueError("Existing assets have no saved candidate and report identity")
-    if not info["draft"] and existing_names != expected_names:
+    if not release["draft"] and existing.keys() != expected_names:
         raise ValueError("Published release is missing a checked asset")
 
     # Check all existing files before making any changes to the draft.
     with tempfile.TemporaryDirectory(prefix="datalab-release-assets-") as temporary:
         for path in assets:
-            if path.name in existing_names:
-                SECURITY.run(["gh", "release", "download", tag, "--repo", repository,
-                              "--pattern", path.name, "--dir", temporary])
-                if SECURITY.checksum(Path(temporary) / path.name) != SECURITY.checksum(path):
+            if path.name in existing:
+                asset_id = existing[path.name]["id"]
+                downloaded = Path(temporary) / path.name
+                with downloaded.open("wb") as output:
+                    SECURITY.run(["gh", "api", f"repos/{repository}/releases/assets/{asset_id}",
+                                  "-H", "Accept: application/octet-stream"], stdout=output)
+                if SECURITY.checksum(downloaded) != SECURITY.checksum(path):
                     raise ValueError("Existing release asset differs: " + path.name)
-        for path in assets:
-            if path.name not in existing_names:
-                SECURITY.run(["gh", "release", "upload", tag, "--repo", repository, path])
-    return info["draft"]
+
+    missing = [path for path in assets if path.name not in existing]
+    if missing:
+        upload_url = f"https://uploads.github.com/repos/{repository}/releases/{release_id}/assets"
+        if (release.get("upload_url") or "").casefold() != (upload_url + "{?name,label}").casefold():
+            raise ValueError(f"Release {release_id} has an unexpected asset upload URL")
+        for path in missing:
+            asset_name = quote(path.name, safe="")
+            api(f"{upload_url}?name={asset_name}", "--method", "POST",
+                "-H", "Content-Type: application/octet-stream",
+                "-H", f"Content-Length: {path.stat().st_size}", "--input", path)
+    return release
 
 
 def publish(repository, candidate, reports, tag, commit, candidate_id, reports_id, run_id):
@@ -143,17 +171,21 @@ def publish(repository, candidate, reports, tag, commit, candidate_id, reports_i
     checksums = candidate / "release-checksums.txt"
     checksums.write_text("".join(f"{SECURITY.checksum(path)}  {path.name}\n" for path in assets))
     assets.append(checksums)
-    draft = upload_assets(repository, tag, assets)
+    release = upload_assets(repository, tag, commit, assets)
     if existing.returncode:
         SECURITY.run([SECURITY.tool("crane"), "push", candidate / "datalab.xpkg", reference])
     actual = SECURITY.run([SECURITY.tool("crane"), "digest", reference], capture_output=True, text=True).stdout.strip()
     if actual != manifest["image_digest"]:
         raise ValueError("Registry did not preserve the checked package manifest")
-    if draft:
+    if release["draft"]:
         latest = advances_latest(tag, list_releases(repository))
         check_remote_tag(repository, tag, commit)
-        SECURITY.run(["gh", "release", "edit", tag, "--repo", repository, "--tag", tag, "--verify-tag", "--draft=false",
-                      "--latest=" + str(latest).lower(), "--prerelease=" + str("-" in tag).lower()])
+        release_id = release["id"]
+        published = api(f"repos/{repository}/releases/{release_id}", "--method", "PATCH",
+                        "-f", "tag_name=" + tag, "-f", "target_commitish=" + commit, "-F", "draft=false",
+                        "-F", "prerelease=" + str("-" in tag).lower(), "-f", "make_latest=" + str(latest).lower())
+        if published["id"] != release_id or published["tag_name"] != tag or published["draft"]:
+            raise ValueError(f"GitHub did not finalize release {release_id} for {tag}")
 
 
 def main():
