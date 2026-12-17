@@ -33,6 +33,25 @@ class LinkTests(unittest.TestCase):
         self.readme.write_text(text)
         return DOCS['check_links'](self.root, [self.readme, self.guide])
 
+    def test_markdown_symlink_cannot_select_an_outside_file(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            outside = Path(temporary) / 'outside.md'
+            outside.write_text('# Outside\n')
+            alias = self.root / 'alias.md'
+            alias.symlink_to(outside)
+            self.assertEqual(DOCS['check_links'](self.root, [alias]),
+                             ['alias.md: Markdown file leaves the repository'])
+
+    def test_markdown_symlink_uses_its_own_directory_for_relative_links(self):
+        self.guide.write_text('[Neighbor](neighbor.md)\n')
+        neighbor = self.root / 'neighbor.md'
+        neighbor.write_text('# Neighbor\n')
+        alias = self.root / 'nested/alias.md'
+        alias.parent.mkdir()
+        alias.symlink_to(self.guide)
+        self.assertEqual(DOCS['check_links'](self.root, [self.guide, neighbor, alias]),
+                         ['nested/alias.md: missing neighbor.md'])
+
     def test_encoded_paths_explicit_anchors_and_current_repository_links(self):
         self.assertEqual(self.errors(f'[guide]({REPOSITORY}/blob/main/Guide%20one.md#valid-heading)\n'
                                      '[old](Guide%20one.md#old-anchor)\n'

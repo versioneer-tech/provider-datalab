@@ -5,6 +5,7 @@
 
 from copy import deepcopy
 import json
+import os
 from pathlib import Path
 import runpy
 import subprocess
@@ -16,6 +17,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKS = runpy.run_path(str(ROOT / "scripts/release-checks.py"))
+RELEASE = runpy.run_path(str(ROOT / "scripts/release.py"))
 COMMIT = "a" * 40
 JOBS = {name: "success" for name in (
     "changes", "documentation", "runtime_checks", "security_checks", "required_checks",
@@ -45,8 +47,9 @@ class ReleaseChecksTests(unittest.TestCase):
             return {"workflow_runs": self.runs}
         if "/workflows/tag.yaml/runs?" in path:
             return {"workflow_runs": self.releases}
-        prefix = "full_tests / " if "/runs/2/" in path else ""
-        return {"jobs": [{"name": prefix + name, "conclusion": state}
+        called_workflow = "/runs/2/" in path
+        return {"jobs": [{"name": "full_tests / " + name if called_workflow and name != "full_tests" else name,
+                          "conclusion": state}
                          for name, state in self.jobs.items()]}
 
     def select(self, wait=0):
@@ -107,6 +110,16 @@ class ReleaseChecksTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "full Tests failed"):
             self.select()
 
+    def test_parent_only_failed_full_tests_block_retry(self):
+        self.runs = []
+        self.releases = [{**self.run, "id": 2, "status": "in_progress", "run_attempt": 2}]
+        for state in ("cancelled", "failure", None):
+            self.jobs = {"full_tests": state}
+            with self.subTest(state=state), self.assertRaisesRegex(ValueError, "full Tests failed or incomplete"):
+                self.select()
+        self.jobs = {"full_tests": "skipped"}
+        self.assertTrue(self.select())
+
     def test_unprotected_branch_or_api_failure_blocks_publication(self):
         for protected in (False, None, "true"):
             with self.subTest(protected=protected), patch.dict(
@@ -136,6 +149,152 @@ class ReleaseChecksTests(unittest.TestCase):
         self.jobs.pop("security_checks")
         with self.assertRaisesRegex(ValueError, "incomplete"):
             self.select()
+
+
+class PublicationRecoveryTests(unittest.TestCase):
+    def test_report_archive_is_stable_across_retries(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            reports = root / "reports"
+            reports.mkdir()
+            report = reports / "summary.md"
+            report.write_text("Test scan")
+            first = root / "first.tar.gz"
+            second = root / "second.tar.gz"
+            RELEASE["report_archive"](reports, first)
+            os.utime(report, (1, 1))
+            RELEASE["report_archive"](reports, second)
+            self.assertEqual(first.read_bytes(), second.read_bytes())
+
+    def test_existing_assets_are_verified_before_resuming_uploads(self):
+        for changed in (False, True):
+            with self.subTest(changed=changed), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                missing = root / "package.cdx.json"
+                missing.write_text("Test inventory")
+                existing = root / "publication.json"
+                existing.write_text("Test publication")
+                actions = []
+
+                def run(arguments, **_kwargs):
+                    command = "api" if arguments[1] == "api" else arguments[2]
+                    actions.append(command)
+                    if command == "api":
+                        self.assertEqual(arguments[2:], ["--paginate", "--slurp", "repos/test/project/releases"])
+                        info = {"tag_name": "1.0.0-rc.1", "draft": True, "assets": [{"name": existing.name}]}
+                        return subprocess.CompletedProcess(arguments, 0, json.dumps([[{"tag_name": "0.9.0"}], [info]]), "")
+                    if command == "download":
+                        (Path(arguments[-1]) / existing.name).write_text("Changed" if changed else "Test publication")
+                    elif command == "upload":
+                        self.assertEqual(arguments[-1], str(missing))
+                    else:
+                        self.fail(f"Unexpected release operation: {command}")
+                    return subprocess.CompletedProcess(arguments, 0)
+
+                with patch.object(RELEASE["subprocess"], "run", side_effect=run):
+                    if changed:
+                        with self.assertRaisesRegex(ValueError, "Existing release asset differs"):
+                            RELEASE["upload_assets"]("test/project", "1.0.0-rc.1", [missing, existing])
+                    else:
+                        self.assertTrue(RELEASE["upload_assets"]("test/project", "1.0.0-rc.1", [missing, existing]))
+                self.assertEqual(actions, ["api", "download"] if changed else ["api", "download", "upload"])
+
+    def test_resume_rejects_draft_without_saved_artifact_identity(self):
+        info = {"tag_name": "1.0.0", "draft": True, "assets": [{"name": "datalab.xpkg"}]}
+        result = subprocess.CompletedProcess([], 0, json.dumps([[info]]), "")
+        with patch.object(RELEASE["subprocess"], "run", return_value=result) as run:
+            with self.assertRaisesRegex(ValueError, "no saved candidate and report identity"):
+                RELEASE["upload_assets"]("test/project", "1.0.0", [Path("publication.json"), Path("datalab.xpkg")])
+        run.assert_called_once()
+
+    def test_release_lookup_failure_or_duplicate_stops_before_writes(self):
+        info = {"tag_name": "1.0.0", "draft": True, "assets": []}
+        for response, error in (
+            (subprocess.CalledProcessError(1, ["gh", "api"], stderr="HTTP 503"), subprocess.CalledProcessError),
+            (subprocess.CompletedProcess([], 0, json.dumps([[info], [info]]), ""), ValueError),
+        ):
+            with self.subTest(error=error), patch.object(RELEASE["subprocess"], "run", side_effect=[response]) as run:
+                with self.assertRaises(error):
+                    RELEASE["upload_assets"]("test/project", "1.0.0", [Path("publication.json")])
+                run.assert_called_once()
+
+    def test_new_release_verifies_the_draft_before_uploading(self):
+        def result(value):
+            return subprocess.CompletedProcess([], 0, json.dumps(value), "")
+
+        tag = "1.0.0-rc.1"
+        info = {"tag_name": tag, "draft": True, "assets": []}
+        with patch.object(RELEASE["subprocess"], "run", side_effect=[result([[]]), result(None), result([[info]]),
+                                                                   result(None)]) as run:
+            self.assertTrue(RELEASE["upload_assets"]("test/project", tag, [Path("publication.json")]))
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertEqual([command[1:3] for command in commands], [["api", "--paginate"], ["release", "create"],
+                                                                 ["api", "--paginate"], ["release", "upload"]])
+        self.assertIn("--prerelease", commands[1])
+
+    def test_remote_tag_check_resolves_an_annotated_tag_and_fails_if_missing(self):
+        check = RELEASE["check_remote_tag"]
+        missing = subprocess.CalledProcessError(1, ["gh", "api"], stderr="HTTP 404")
+        for responses, error in (
+            ([{"object": {"type": "tag", "sha": "b" * 40}}, {"object": {"type": "commit", "sha": COMMIT}}], None),
+            ([missing], subprocess.CalledProcessError),
+        ):
+            with self.subTest(error=error), patch.dict(check.__globals__, api=unittest.mock.Mock(side_effect=responses)):
+                if error:
+                    with self.assertRaises(error):
+                        check("test/project", "1.0.0", COMMIT)
+                else:
+                    check("test/project", "1.0.0", COMMIT)
+
+    def test_publish_finalizes_only_a_verified_draft_with_the_checked_tag(self):
+        repository, tag = "test/project", "1.0.0-rc.1"
+        image, digest = "ghcr.io/test/project", "sha256:" + "b" * 64
+        for draft, final_commit in ((True, COMMIT), (False, COMMIT), (True, "c" * 40)):
+            with self.subTest(draft=draft, final_commit=final_commit), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                candidate, reports = root / "candidate", root / "reports"
+                candidate.mkdir()
+                reports.mkdir()
+                for name in ("datalab.xpkg", "security-manifest.json"):
+                    (candidate / name).write_text("Saved candidate")
+                (reports / "summary.md").write_text("Passing scan")
+                (reports / "scan-summary.json").write_text("{}")
+                operations = []
+                remote_commits = iter((COMMIT, final_commit))
+
+                def run(arguments, **_kwargs):
+                    operations.append(arguments)
+                    if arguments[1] == "digest":
+                        return subprocess.CompletedProcess(arguments, 0, digest, "")
+                    if arguments[1] == "api":
+                        if arguments[-1] == f"repos/{repository}/git/ref/tags/{tag}":
+                            info = {"object": {"type": "commit", "sha": next(remote_commits)}}
+                            return subprocess.CompletedProcess(arguments, 0, json.dumps(info), "")
+                        return subprocess.CompletedProcess(arguments, 0, "[[]]", "")
+                    self.assertEqual(arguments[2], "edit")
+                    return subprocess.CompletedProcess(arguments, 0, "", "")
+
+                security = RELEASE["SECURITY"]
+                manifest = {"image": image, "image_digest": digest, "files": ["datalab.xpkg"]}
+                publish = RELEASE["publish"]
+                upload = unittest.mock.Mock(return_value=draft)
+                with patch.object(security, "verify", return_value=manifest), \
+                        patch.object(RELEASE["subprocess"], "run", side_effect=run), \
+                        patch.dict(publish.__globals__, upload_assets=upload):
+                    if final_commit == COMMIT:
+                        publish(repository, candidate, reports, tag, COMMIT, 10, 11, 12)
+                    else:
+                        with self.assertRaisesRegex(ValueError, "tag does not match the checked commit"):
+                            publish(repository, candidate, reports, tag, COMMIT, 10, 11, 12)
+                upload.assert_called_once()
+                self.assertEqual(upload.call_args.args[2][0].name, "publication.json")
+                edits = [arguments for arguments in operations if arguments[:3] == ["gh", "release", "edit"]]
+                self.assertEqual(len(edits), int(draft and final_commit == COMMIT))
+                if edits:
+                    self.assertIn("--draft=false", edits[0])
+                    self.assertIn("--verify-tag", edits[0])
+                    self.assertIn("--latest=false", edits[0])
+                    self.assertIn("--prerelease=true", edits[0])
 
 
 class RequiredChecksTests(unittest.TestCase):

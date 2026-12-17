@@ -32,8 +32,18 @@ class Links(HTMLParser):
 
 
 def check_links(root, paths):
-    documents = {path: Links(path.read_text()) for path in paths if path.is_file()}
+    resolved_root = root.resolve()
+    documents = {}
+    anchors = {}
     errors = []
+    for path in paths:
+        resolved = path.resolve()
+        if not resolved.is_relative_to(resolved_root):
+            errors.append(f'{path.relative_to(root)}: Markdown file leaves the repository')
+        elif resolved.is_file():
+            document = Links(resolved.read_text())
+            documents[path] = document
+            anchors[resolved] = document.anchors
     for path, document in documents.items():
         for link in document.links:
             target = urlsplit(link)
@@ -51,11 +61,11 @@ def check_links(root, paths):
                 continue
             resolved = ((root / unquote(own_path)) if own_path is not None else
                         (path.parent / unquote(target.path)) if target.path else path).resolve()
-            if not resolved.is_relative_to(root):
+            if not resolved.is_relative_to(resolved_root):
                 errors.append(f'{path.relative_to(root)}: link leaves the repository: {link}')
             elif not resolved.exists():
                 errors.append(f'{path.relative_to(root)}: missing {link}')
-            elif target.fragment and resolved in documents and unquote(target.fragment) not in documents[resolved].anchors:
+            elif target.fragment and resolved in anchors and unquote(target.fragment) not in anchors[resolved]:
                 errors.append(f'{path.relative_to(root)}: missing anchor {link}')
     return errors
 

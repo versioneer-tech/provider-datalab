@@ -35,13 +35,10 @@ def pages(path, key):
         page += 1
 
 
-def jobs_for(repository, run, prefix=""):
+def jobs_for(repository, run):
     path = (f"repos/{repository}/actions/runs/{run['id']}"
             f"/attempts/{run['run_attempt']}/jobs?")
-    return {
-        job["name"][len(prefix):]: job["conclusion"] for job in pages(path, "jobs")
-        if job["name"].startswith(prefix)
-    }
+    return {job["name"]: job["conclusion"] for job in pages(path, "jobs")}
 
 
 def docs_only(jobs):
@@ -77,11 +74,13 @@ def select(repository, commit, current_run, wait_seconds, report):
             continue
         latest = run["run_attempt"] - (run["id"] == current_run)
         for attempt in range(latest, 0, -1):
-            jobs = jobs_for(repository, {**run, "run_attempt": attempt}, "full_tests / ")
+            all_jobs = jobs_for(repository, {**run, "run_attempt": attempt})
+            prefix = "full_tests / "
+            jobs = {name.removeprefix(prefix): result for name, result in all_jobs.items() if name.startswith(prefix)}
             if all(jobs.get(name) == "success" for name in FULL):
                 report(f"Reuse full release Tests for `{commit}`: {run['html_url']}/attempts/{attempt}")
                 return False
-            if jobs:
+            if jobs or ("full_tests" in all_jobs and all_jobs["full_tests"] != "skipped"):
                 release_failures.append(f"{run['html_url']}/attempts/{attempt}: full Tests failed or incomplete")
     deadline = time.monotonic() + wait_seconds
     announced = set()

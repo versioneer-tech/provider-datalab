@@ -198,6 +198,11 @@ success includes its required scan.
 Publication is serialized. Version comparisons prevent older stable releases
 from moving release or documentation aliases backward.
 
+After partial publication, use **Re-run failed jobs** in the original Actions
+run to reuse the saved candidate and scan reports. The retry verifies existing
+draft assets before uploading missing ones. Stop recovery if the saved
+artifacts are unavailable or verification fails.
+
 For GPG signing, configure `user.signingkey` and `commit.gpgsign` on the computer
 that holds your key. See [commit signing](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
 CI does not verify commit or tag signatures.

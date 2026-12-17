@@ -5,10 +5,12 @@
 """Publish checked candidates and download published scan inputs."""
 
 import argparse
+import gzip
 import importlib.util
 import json
 import subprocess
 import tarfile
+import tempfile
 from pathlib import Path
 
 SPEC = importlib.util.spec_from_file_location("release_security", Path(__file__).with_name("security.py"))
@@ -18,6 +20,27 @@ SPEC.loader.exec_module(SECURITY)
 
 def api(path):
     return json.loads(SECURITY.run(["gh", "api", path], capture_output=True, text=True).stdout)
+
+
+def check_remote_tag(repository, tag, commit):
+    target = api(f"repos/{repository}/git/ref/tags/{tag}")["object"]
+    while target["type"] == "tag":
+        target = api(f"repos/{repository}/git/tags/{target['sha']}")["object"]
+    if target["type"] != "commit" or target["sha"] != commit:
+        raise ValueError("Release tag does not match the checked commit")
+
+
+def list_releases(repository):
+    result = SECURITY.run(["gh", "api", "--paginate", "--slurp", f"repos/{repository}/releases"],
+                          capture_output=True, text=True)
+    return [release for page in json.loads(result.stdout) for release in page]
+
+
+def find_release(repository, tag):
+    matches = [release for release in list_releases(repository) if release["tag_name"] == tag]
+    if len(matches) > 1:
+        raise ValueError("Multiple releases match the publication tag")
+    return matches[0] if matches else None
 
 
 def advances_latest(tag, releases):
@@ -46,6 +69,53 @@ def download(repository, tag, destination):
         raise ValueError("Published package digest does not match")
 
 
+def report_archive(reports, target):
+    # Fixed archive headers keep the same reports identical on retry.
+    with target.open("wb") as output, gzip.GzipFile(fileobj=output, mode="wb", mtime=0, filename="") as compressed:
+        with tarfile.open(fileobj=compressed, mode="w") as bundle:
+            for path in sorted(reports.rglob("*")):
+                if path.is_symlink() or (not path.is_file() and not path.is_dir()):
+                    raise ValueError("Unexpected security report member")
+                if path.is_file():
+                    member = tarfile.TarInfo("scan-records/" + path.relative_to(reports).as_posix())
+                    member.size = path.stat().st_size
+                    with path.open("rb") as source:
+                        bundle.addfile(member, source)
+
+
+def upload_assets(repository, tag, assets):
+    # Listing with write access includes drafts and exposes API errors directly.
+    info = find_release(repository, tag)
+    if info is None:
+        SECURITY.run(["gh", "release", "create", tag, "--repo", repository, "--verify-tag", "--draft",
+                      "--generate-notes", *(["--prerelease"] if "-" in tag else [])])
+        info = find_release(repository, tag)
+        if info is None:
+            raise ValueError("Could not find the newly created release draft")
+    existing = [asset["name"] for asset in info["assets"]]
+    existing_names = set(existing)
+    expected_names = {path.name for path in assets}
+    if len(existing_names) != len(existing) or existing_names - expected_names:
+        raise ValueError("Release has unexpected or duplicate assets")
+    if existing_names and "publication.json" not in existing_names:
+        raise ValueError("Existing assets have no saved candidate and report identity")
+    if not info["draft"] and existing_names != expected_names:
+        raise ValueError("Published release is missing a checked asset")
+
+    # Check all existing files before making any changes to the draft.
+    with tempfile.TemporaryDirectory(prefix="datalab-release-assets-") as temporary:
+        for path in assets:
+            if path.name in existing_names:
+                SECURITY.run(["gh", "release", "download", tag, "--repo", repository,
+                              "--pattern", path.name, "--dir", temporary])
+                if SECURITY.checksum(Path(temporary) / path.name) != SECURITY.checksum(path):
+                    raise ValueError("Existing release asset differs: " + path.name)
+        for path in assets:
+            if path.name not in existing_names:
+                SECURITY.run(["gh", "release", "upload", tag, "--repo", repository, path])
+    return info["draft"]
+
+
 def publish(repository, candidate, reports, tag, commit, candidate_id, reports_id, run_id):
     manifest = SECURITY.verify(candidate, reports, version=tag, commit=commit)
     reference = manifest["image"] + ":" + tag
@@ -53,33 +123,36 @@ def publish(repository, candidate, reports, tag, commit, candidate_id, reports_i
     existing = subprocess.run([str(SECURITY.tool("crane")), "digest", reference], capture_output=True, text=True)
     if existing.returncode == 0 and existing.stdout.strip() != manifest["image_digest"]:
         raise ValueError("The published tag already identifies another package")
-    if existing.returncode:
-        if not any(word in existing.stderr for word in ("MANIFEST_UNKNOWN", "NAME_UNKNOWN")):
-            raise ValueError("Cannot establish whether the publication tag exists")
-        SECURITY.run([SECURITY.tool("crane"), "push", candidate / "datalab.xpkg", reference])
-    actual = SECURITY.run([SECURITY.tool("crane"), "digest", reference], capture_output=True, text=True).stdout.strip()
-    if actual != manifest["image_digest"]:
-        raise ValueError("Registry did not preserve the checked package manifest")
-    with tarfile.open(candidate / "scan-records.tar.gz", "w:gz") as bundle:
-        bundle.add(reports, arcname="scan-records")
+    if existing.returncode and not any(word in existing.stderr for word in ("MANIFEST_UNKNOWN", "NAME_UNKNOWN")):
+        raise ValueError("Cannot establish whether the publication tag exists")
+    check_remote_tag(repository, tag, commit)
+    report_archive(reports, candidate / "scan-records.tar.gz")
     inventories = sorted(reports.glob("*.cdx.json"))
     SECURITY.write_json(candidate / "publication.json", {
         "repository": repository, "commit": commit, "image_digest": manifest["image_digest"],
         "candidate_artifact_id": candidate_id, "reports_artifact_id": reports_id,
+        "candidate_manifest_sha256": SECURITY.checksum(candidate / "security-manifest.json"),
+        "scan_summary_sha256": SECURITY.checksum(reports / "scan-summary.json"),
         "workflow_run_id": run_id,
     })
-    assets = [candidate / name for name in (*manifest["files"], "security-manifest.json", "scan-records.tar.gz")]
-    assets.append(candidate / "publication.json")
+    # Bind the draft to the saved pair before uploading any other asset.
+    assets = [candidate / name for name in ("publication.json", *manifest["files"],
+                                           "security-manifest.json", "scan-records.tar.gz")]
     assets.extend(inventories)
     checksums = candidate / "release-checksums.txt"
     checksums.write_text("".join(f"{SECURITY.checksum(path)}  {path.name}\n" for path in assets))
     assets.append(checksums)
-    pages = json.loads(SECURITY.run(["gh", "api", "--paginate", "--slurp", f"repos/{repository}/releases"],
-                                   capture_output=True, text=True).stdout)
-    latest = advances_latest(tag, [item for page in pages for item in page])
-    SECURITY.run(["gh", "release", "create", tag, "--repo", repository, "--verify-tag", "--generate-notes",
-                  "--latest=" + str(latest).lower(), *(["--prerelease"] if "-" in tag else []),
-                  *assets])
+    draft = upload_assets(repository, tag, assets)
+    if existing.returncode:
+        SECURITY.run([SECURITY.tool("crane"), "push", candidate / "datalab.xpkg", reference])
+    actual = SECURITY.run([SECURITY.tool("crane"), "digest", reference], capture_output=True, text=True).stdout.strip()
+    if actual != manifest["image_digest"]:
+        raise ValueError("Registry did not preserve the checked package manifest")
+    if draft:
+        latest = advances_latest(tag, list_releases(repository))
+        check_remote_tag(repository, tag, commit)
+        SECURITY.run(["gh", "release", "edit", tag, "--repo", repository, "--tag", tag, "--verify-tag", "--draft=false",
+                      "--latest=" + str(latest).lower(), "--prerelease=" + str("-" in tag).lower()])
 
 
 def main():
