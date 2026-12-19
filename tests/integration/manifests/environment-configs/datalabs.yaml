@@ -9,7 +9,7 @@ metadata:
     datalabs.versioneer.at/name: datalab
 data:
   images:
-    packageR: ghcr.io/versioneer-tech/package-r:vnext.1.4.1@sha256:3c6625d53046a864458d623183789a6a671ceec1fe9248e0c42ea63ed1d644e2
+    packageR: ghcr.io/versioneer-tech/package-r:vnext.1.5.0@sha256:6ee877cf99f4e1f43f4db9b1fdf0357c40937b19d4119017f310558df1406aa6
     registry: registry:3.1.4@sha256:41d26afe8fcc6a4207477775043700b6a3af939268b9d5b44b8af9bd6aeef2c0
     rclone: rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
     valkey: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
@@ -73,7 +73,7 @@ metadata:
     datalabs.versioneer.at/name: datalab-custom
 data:
   images:
-    packageR: ghcr.io/versioneer-tech/package-r:vnext.1.4.1@sha256:3c6625d53046a864458d623183789a6a671ceec1fe9248e0c42ea63ed1d644e2
+    packageR: ghcr.io/versioneer-tech/package-r:vnext.1.5.0@sha256:6ee877cf99f4e1f43f4db9b1fdf0357c40937b19d4119017f310558df1406aa6
     registry: registry:3.1.4@sha256:41d26afe8fcc6a4207477775043700b6a3af939268b9d5b44b8af9bd6aeef2c0
     rclone: rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
     valkey: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a

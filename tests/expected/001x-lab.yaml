@@ -239,7 +239,7 @@ spec:
         template:
           metadata:
             annotations:
-              datalabs.versioneer.at/export-config-checksum: 4aade7f39dd650cdc0e8c4dd3b0ecff407d82d36d2ffc282bbc16d57bb8a9d03
+              datalabs.versioneer.at/export-config-checksum: 1a1b3713c8f7650c4edda844fa0b0f0cc35b070d2750413f8093cecc06fd84d3
               datalabs.versioneer.at/storage-secret-checksum: 0fcb1b1408c7dfea922a8bc7de6fd0aa82607938f146e5611f7d7aa153032d69
             labels:
               app.kubernetes.io/instance: s-joe
@@ -274,7 +274,7 @@ spec:
                   secretKeyRef:
                     key: AWS_REGION
                     name: s-joe-storage
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.1@sha256:3c6625d53046a864458d623183789a6a671ceec1fe9248e0c42ea63ed1d644e2
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.5.0@sha256:6ee877cf99f4e1f43f4db9b1fdf0357c40937b19d4119017f310558df1406aa6
               imagePullPolicy: IfNotPresent
               livenessProbe:
                 httpGet:
@@ -555,7 +555,7 @@ spec:
                 value: /tmp
               - name: PACKAGE_R_DATABASE
                 value: /state/package-r.db
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.1@sha256:3c6625d53046a864458d623183789a6a671ceec1fe9248e0c42ea63ed1d644e2
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.5.0@sha256:6ee877cf99f4e1f43f4db9b1fdf0357c40937b19d4119017f310558df1406aa6
               imagePullPolicy: IfNotPresent
               name: prepare-database
               resources:
@@ -590,7 +590,7 @@ spec:
                 value: /tmp
               - name: PACKAGE_R_DATABASE
                 value: /state/package-r.db
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.1@sha256:3c6625d53046a864458d623183789a6a671ceec1fe9248e0c42ea63ed1d644e2
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.5.0@sha256:6ee877cf99f4e1f43f4db9b1fdf0357c40937b19d4119017f310558df1406aa6
               imagePullPolicy: IfNotPresent
               name: prepare-default-user
               resources:
@@ -629,7 +629,7 @@ spec:
                 value: /tmp
               - name: PACKAGE_R_DATABASE
                 value: /state/package-r.db
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.1@sha256:3c6625d53046a864458d623183789a6a671ceec1fe9248e0c42ea63ed1d644e2
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.5.0@sha256:6ee877cf99f4e1f43f4db9b1fdf0357c40937b19d4119017f310558df1406aa6
               imagePullPolicy: IfNotPresent
               name: prepare-user-0
               resources:
@@ -667,7 +667,7 @@ spec:
                 value: /tmp
               - name: PACKAGE_R_DATABASE
                 value: /state/package-r.db
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.1@sha256:3c6625d53046a864458d623183789a6a671ceec1fe9248e0c42ea63ed1d644e2
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.5.0@sha256:6ee877cf99f4e1f43f4db9b1fdf0357c40937b19d4119017f310558df1406aa6
               imagePullPolicy: IfNotPresent
               name: prepare-share-0
               resources:
@@ -705,7 +705,7 @@ spec:
                 value: /tmp
               - name: PACKAGE_R_DATABASE
                 value: /state/package-r.db
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.1@sha256:3c6625d53046a864458d623183789a6a671ceec1fe9248e0c42ea63ed1d644e2
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.5.0@sha256:6ee877cf99f4e1f43f4db9b1fdf0357c40937b19d4119017f310558df1406aa6
               imagePullPolicy: IfNotPresent
               name: prepare-share-1
               resources:
@@ -752,7 +752,7 @@ spec:
                 value: /tmp
               - name: PACKAGE_R_DATABASE
                 value: /state/package-r.db
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.1@sha256:3c6625d53046a864458d623183789a6a671ceec1fe9248e0c42ea63ed1d644e2
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.5.0@sha256:6ee877cf99f4e1f43f4db9b1fdf0357c40937b19d4119017f310558df1406aa6
               imagePullPolicy: IfNotPresent
               name: prepare-share-2
               resources:
@@ -911,6 +911,7 @@ spec:
             }
             server {
               listen 8083;
+              large_client_header_buffers 4 16k;
               location = /_ready { proxy_pass http://127.0.0.1:4181/ready; }
               location = /_live { return 200; }
               location ~ ^/(?:api/public/(?:catalog|share|dl)|share)(?:/|$) {
@@ -957,7 +958,18 @@ spec:
                 proxy_set_header Authorization $http_authorization;
                 proxy_pass http://127.0.0.1:4181/oauth2/exports/auth?allowed_groups=$export_group;
               }
+              location = /oauth2/callback {
+                proxy_buffer_size 16k;
+                proxy_buffers 4 16k;
+                proxy_busy_buffers_size 32k;
+                proxy_set_header Host $http_host;
+                proxy_set_header X-Forwarded-Proto https;
+                proxy_pass http://127.0.0.1:4180;
+              }
               location / {
+                proxy_buffer_size 16k;
+                proxy_buffers 4 16k;
+                proxy_busy_buffers_size 32k;
                 proxy_set_header Host $http_host;
                 proxy_set_header X-Forwarded-Proto https;
                 proxy_pass http://127.0.0.1:4180;
@@ -1154,6 +1166,7 @@ spec:
             include /etc/datalab/s3-profiles/authorization.conf;
             server {
               listen 8080;
+              large_client_header_buffers 4 16k;
               location = /_live { return 200; }
               location = /_ready { proxy_pass http://127.0.0.1:4180/ready; }
               location = /_auth/ping { proxy_pass http://127.0.0.1:4180/ping; }
@@ -1214,7 +1227,7 @@ spec:
         template:
           metadata:
             annotations:
-              datalabs.versioneer.at/gateway-config-checksum: e18913c492bece39e678bb3ff723900757066aaa085c808b4e8c76b17ccdb77b
+              datalabs.versioneer.at/gateway-config-checksum: e980b3733b0c2a38c98941aa69bab4236838c4e92b3809f6c7c965dcb9a8d623
               datalabs.versioneer.at/public-exports-checksum: a2eaf5b5f4da639bea6b9d6a81f85557ae03f42905f15eddf3e4d330438c2908
               datalabs.versioneer.at/storage-secret-checksum: 0fcb1b1408c7dfea922a8bc7de6fd0aa82607938f146e5611f7d7aa153032d69
             labels:
@@ -1233,6 +1246,8 @@ spec:
               - --dir-cache-time=10s
               - --read-only
               env:
+              - name: RCLONE_MAX_HEADER_BYTES
+                value: '65536'
               - name: RCLONE_CONFIG_UPSTREAM_TYPE
                 value: s3
               - name: RCLONE_CONFIG_UPSTREAM_ENV_AUTH
@@ -1330,6 +1345,8 @@ spec:
               - --dir-cache-time=10s
               - --read-only
               env:
+              - name: RCLONE_MAX_HEADER_BYTES
+                value: '65536'
               - name: RCLONE_CONFIG_UPSTREAM_TYPE
                 value: s3
               - name: RCLONE_CONFIG_UPSTREAM_ENV_AUTH

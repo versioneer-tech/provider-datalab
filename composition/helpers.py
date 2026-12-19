@@ -445,8 +445,18 @@ def _http_export_gateway(name, exports, hostname):
         '    "~^0:/share/" 1;',
         "  }",
     ])
+    # Login and session refresh can both return several Set-Cookie headers.
+    workspace_proxy = [
+        "      proxy_buffer_size 16k;",
+        "      proxy_buffers 4 16k;",
+        "      proxy_busy_buffers_size 32k;",
+        "      proxy_set_header Host $http_host;",
+        "      proxy_set_header X-Forwarded-Proto https;",
+        "      proxy_pass http://127.0.0.1:4180;",
+    ]
     lines.extend([
         "  server {", "    listen 8083;",
+        "    large_client_header_buffers 4 16k;",
         "    location = /_ready { proxy_pass http://127.0.0.1:4181/ready; }",
         "    location = /_live { return 200; }",
         "    location ~ ^/(?:api/public/(?:catalog|share|dl)|share)(?:/|$) {",
@@ -487,9 +497,8 @@ def _http_export_gateway(name, exports, hostname):
         "      proxy_set_header Cookie $http_cookie;",
         "      proxy_set_header Authorization $http_authorization;",
         "      proxy_pass http://127.0.0.1:4181/oauth2/exports/auth?allowed_groups=$export_group;", "    }",
-        "    location / {", "      proxy_set_header Host $http_host;",
-        "      proxy_set_header X-Forwarded-Proto https;",
-        "      proxy_pass http://127.0.0.1:4180;", "    }", "  }", "}", "",
+        "    location = /oauth2/callback {", *workspace_proxy, "    }",
+        "    location / {", *workspace_proxy, "    }", "  }", "}", "",
     ])
     return "\n".join(lines)
 

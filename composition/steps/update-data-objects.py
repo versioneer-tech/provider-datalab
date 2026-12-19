@@ -34,7 +34,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
     context = _to_dict(req.context)
     environment = context.get("apiextensions.crossplane.io/environment", {}) or {}
     images = environment.get("images") or {}
-    package_r_image = _safe_str(images.get("packageR")) or "ghcr.io/versioneer-tech/package-r:vnext.1.4.1@sha256:3c6625d53046a864458d623183789a6a671ceec1fe9248e0c42ea63ed1d644e2"
+    package_r_image = _safe_str(images.get("packageR")) or "ghcr.io/versioneer-tech/package-r:vnext.1.5.0@sha256:6ee877cf99f4e1f43f4db9b1fdf0357c40937b19d4119017f310558df1406aa6"
     rclone_image = _safe_str(images.get("rclone")) or "rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134"
     oauth2_proxy_image = _safe_str(images.get("oauth2Proxy")) or "quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"
     data_config = environment.get("packageR") or {}
@@ -413,6 +413,9 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
         "app.kubernetes.io/name": "data-s3",
         "app.kubernetes.io/instance": xr_name,
     }
+    # Allow S3 session tokens and keep rclone's total limit aligned with NGINX.
+    s3_header_buffers = 4
+    s3_header_buffer_kib = 16
     s3_deployment = _render_template(
         req,
         "data/s3-deployment",
@@ -421,6 +424,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
         s3_labels=s3_labels,
         storage_secret_checksum=storage_secret_checksum,
         s3_environment=[
+            {"name": "RCLONE_MAX_HEADER_BYTES", "value": str(s3_header_buffers * s3_header_buffer_kib * 1024)},
             {"name": "RCLONE_CONFIG_UPSTREAM_TYPE", "value": "s3"},
             {"name": "RCLONE_CONFIG_UPSTREAM_ENV_AUTH", "value": "true"},
             {
@@ -564,6 +568,7 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
                 "  include /etc/datalab/s3-profiles/authorization.conf;",
                 "  server {",
                 "    listen 8080;",
+                f"    large_client_header_buffers {s3_header_buffers} {s3_header_buffer_kib}k;",
                 "    location = /_live { return 200; }",
                 ("    location = /_ready { proxy_pass http://127.0.0.1:4180/ready; }" if private_exports
                  else "    location = /_ready { return 200; }"),

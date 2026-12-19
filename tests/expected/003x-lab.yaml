@@ -203,7 +203,7 @@ spec:
         template:
           metadata:
             annotations:
-              datalabs.versioneer.at/export-config-checksum: 9eec04d50b15a9ac43e783d1c28e0dd8d22efa55d9089b344cfe8b93ee4ff9e8
+              datalabs.versioneer.at/export-config-checksum: a23446abec9756ebd6ff552d0b2507e708d376af30c617aef9cbfda4ab9fb572
               datalabs.versioneer.at/oauth2-cookie-checksum: 0a54310cd42983aaa9388e08066b195548cb42c3e474db950ec352c9c839a63f
               datalabs.versioneer.at/storage-secret-checksum: c9a700bd281e2b015aebd91c419da65c343c5596b038dc7541e2109d94f68ed0
             labels:
@@ -239,7 +239,7 @@ spec:
                   secretKeyRef:
                     key: AWS_REGION
                     name: s-jane-storage
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.1@sha256:3c6625d53046a864458d623183789a6a671ceec1fe9248e0c42ea63ed1d644e2
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.5.0@sha256:6ee877cf99f4e1f43f4db9b1fdf0357c40937b19d4119017f310558df1406aa6
               imagePullPolicy: IfNotPresent
               livenessProbe:
                 httpGet:
@@ -520,7 +520,7 @@ spec:
                 value: /tmp
               - name: PACKAGE_R_DATABASE
                 value: /state/package-r.db
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.1@sha256:3c6625d53046a864458d623183789a6a671ceec1fe9248e0c42ea63ed1d644e2
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.5.0@sha256:6ee877cf99f4e1f43f4db9b1fdf0357c40937b19d4119017f310558df1406aa6
               imagePullPolicy: IfNotPresent
               name: prepare-database
               resources:
@@ -555,7 +555,7 @@ spec:
                 value: /tmp
               - name: PACKAGE_R_DATABASE
                 value: /state/package-r.db
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.1@sha256:3c6625d53046a864458d623183789a6a671ceec1fe9248e0c42ea63ed1d644e2
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.5.0@sha256:6ee877cf99f4e1f43f4db9b1fdf0357c40937b19d4119017f310558df1406aa6
               imagePullPolicy: IfNotPresent
               name: prepare-default-user
               resources:
@@ -590,7 +590,7 @@ spec:
                 value: /tmp
               - name: PACKAGE_R_DATABASE
                 value: /state/package-r.db
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.1@sha256:3c6625d53046a864458d623183789a6a671ceec1fe9248e0c42ea63ed1d644e2
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.5.0@sha256:6ee877cf99f4e1f43f4db9b1fdf0357c40937b19d4119017f310558df1406aa6
               imagePullPolicy: IfNotPresent
               name: prepare-user-0
               resources:
@@ -628,7 +628,7 @@ spec:
                 value: /tmp
               - name: PACKAGE_R_DATABASE
                 value: /state/package-r.db
-              image: ghcr.io/versioneer-tech/package-r:vnext.1.4.1@sha256:3c6625d53046a864458d623183789a6a671ceec1fe9248e0c42ea63ed1d644e2
+              image: ghcr.io/versioneer-tech/package-r:vnext.1.5.0@sha256:6ee877cf99f4e1f43f4db9b1fdf0357c40937b19d4119017f310558df1406aa6
               imagePullPolicy: IfNotPresent
               name: prepare-share-0
               resources:
@@ -783,6 +783,7 @@ spec:
             }
             server {
               listen 8083;
+              large_client_header_buffers 4 16k;
               location = /_ready { proxy_pass http://127.0.0.1:4181/ready; }
               location = /_live { return 200; }
               location ~ ^/(?:api/public/(?:catalog|share|dl)|share)(?:/|$) {
@@ -829,7 +830,18 @@ spec:
                 proxy_set_header Authorization $http_authorization;
                 proxy_pass http://127.0.0.1:4181/oauth2/exports/auth?allowed_groups=$export_group;
               }
+              location = /oauth2/callback {
+                proxy_buffer_size 16k;
+                proxy_buffers 4 16k;
+                proxy_busy_buffers_size 32k;
+                proxy_set_header Host $http_host;
+                proxy_set_header X-Forwarded-Proto https;
+                proxy_pass http://127.0.0.1:4180;
+              }
               location / {
+                proxy_buffer_size 16k;
+                proxy_buffers 4 16k;
+                proxy_busy_buffers_size 32k;
                 proxy_set_header Host $http_host;
                 proxy_set_header X-Forwarded-Proto https;
                 proxy_pass http://127.0.0.1:4180;
@@ -1020,6 +1032,7 @@ spec:
             include /etc/datalab/s3-profiles/authorization.conf;
             server {
               listen 8080;
+              large_client_header_buffers 4 16k;
               location = /_live { return 200; }
               location = /_ready { proxy_pass http://127.0.0.1:4180/ready; }
               location = /_auth/ping { proxy_pass http://127.0.0.1:4180/ping; }
@@ -1080,7 +1093,7 @@ spec:
         template:
           metadata:
             annotations:
-              datalabs.versioneer.at/gateway-config-checksum: e18913c492bece39e678bb3ff723900757066aaa085c808b4e8c76b17ccdb77b
+              datalabs.versioneer.at/gateway-config-checksum: e980b3733b0c2a38c98941aa69bab4236838c4e92b3809f6c7c965dcb9a8d623
               datalabs.versioneer.at/oauth2-cookie-checksum: 0a54310cd42983aaa9388e08066b195548cb42c3e474db950ec352c9c839a63f
               datalabs.versioneer.at/public-exports-checksum: 9c74b7e75933e3791cd044580097b218ffcd0c7540075a2758e48633980951a5
               datalabs.versioneer.at/storage-secret-checksum: c9a700bd281e2b015aebd91c419da65c343c5596b038dc7541e2109d94f68ed0
@@ -1100,6 +1113,8 @@ spec:
               - --dir-cache-time=10s
               - --read-only
               env:
+              - name: RCLONE_MAX_HEADER_BYTES
+                value: '65536'
               - name: RCLONE_CONFIG_UPSTREAM_TYPE
                 value: s3
               - name: RCLONE_CONFIG_UPSTREAM_ENV_AUTH
