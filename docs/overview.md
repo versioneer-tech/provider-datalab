@@ -1,18 +1,27 @@
 # How a Datalab fits together
 
-A Datalab represents a team's workspace. The team can use it for applications,
-persistent files, databases, and shared data access.
+In [Joe's first workload](tutorials/first-workload.md), a Pod saves a satellite
+image of Vienna to `/data/imagery/vienna-rgb.tif`. Joe deploys the Pod through
+the Kubernetes API of his virtual cluster `vc0`. He can do this without access
+to the host cluster.
 
-Declare a workspace with a `Datalab` resource in the host Kubernetes
-cluster. Its `spec` lists members and requests virtual clusters, named volumes,
-and managed stores. Shared settings come from operator-managed EnvironmentConfigs.
-These capabilities are optional; a minimal Datalab requests no virtual cluster.
+The workspace owner requests the volume and `vc0` through the host Kubernetes
+API. Crossplane uses the operator's EnvironmentConfig to create both in the
+`s-joe` namespace. A binding lets the Pod mount the workspace volume through
+a persistent volume claim (PVC) in `vc0`.
 
-The host API is the host cluster's Kubernetes API. Use it to manage Datalabs and
-shared platform resources. Application owners use their virtual cluster's
-Kubernetes API to install software. With suitable permissions, they can install
-controllers and CRDs without host Kubernetes credentials. Select the matching
-kubeconfig and context for each task.
+```text
+Host cluster                 Virtual cluster vc0
+  workspace namespace          demo namespace
+    Datalab s-joe                Pod volume-demo
+  s-joe namespace                  |
+    PVC volume-demo <----------- PVC demo
+```
+
+A [minimal workspace](how-to-guides/create-workspace.md) has no virtual
+cluster. [Add a cluster](how-to-guides/vcluster.md) when the team needs its
+own Kubernetes API to deploy applications or install controllers and
+custom resource definitions (CRDs).
 
 ## Where resources live
 
@@ -58,9 +67,10 @@ cluster is removed. Workloads can also create their own PVCs through that
 cluster's Kubernetes API; those have their own lifecycle and need separate
 backup arrangements.
 
-Declared read-only [S3 exports](how-to-guides/s3-exports.md) select a storage
-bucket and prefix. They provide HTTP shares and optional S3 access, with
-addresses in `status.exports`.
+To share the image with John, Joe uploads `vienna-rgb.tif` to object storage.
+His read-only [S3 export](how-to-guides/s3-exports.md) selects the bucket and
+prefix that contain the image. Each export provides an HTTP share and optional
+S3 access, with addresses in `status.exports`.
 Private exports require the export's role; public exports permit anonymous
 reads. Members receive private-export roles automatically; other recipients
 need a role grant. API tokens must select the export role.

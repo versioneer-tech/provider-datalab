@@ -1,27 +1,28 @@
 # Create a workspace
 
-Assume Joe has registered on your platform with the Keycloak username `joe`.
-Create his workspace, `s-joe`, through the host API. You can do this for Joe as
-the platform operator, or Joe can do it himself with permission to create
-Datalabs in the claim namespace.
+Joe wants to browse files in his team's bucket. Create a workspace named
+`s-joe` and check that he can sign in as `joe` and download a file. This
+example uses the default data browser and needs no virtual cluster.
+To run a Pod as well, see [Run your first workload](../tutorials/first-workload.md).
 
-Complete [installation](installation.md) first, including object storage and
-any public service route used below.
+Start on a platform with [Provider Datalab installed](installation.md) and
+object storage available. The browser check also needs a
+[service address](installation.md#service-addresses). Joe must already have
+an account in the configured Keycloak realm. The platform operator can create
+the Datalab for him, or Joe can use the host API if he has permission to
+create Datalabs in the claim namespace.
 
-Use the claim namespace and Keycloak realm configured during
-[installation](installation.md). Select an existing username in that realm.
 Choose a Datalab name that is unique across the host cluster and differs from
 the claim namespace. Use 1–63 lowercase letters, digits, or hyphens, starting
 and ending with a letter or digit. Do not use `default` or a
 name starting with `kube-`.
 
-The input storage Secret must have the same name as the Datalab: `s-joe`
-in this example. Its namespace is `storage.secretNamespace` (`datalab` here),
-or the claim namespace if that setting is absent.
-
-Save this as `s-joe.yaml`. Replace the names and credential placeholders.
-If `datalab/s-joe` already contains the required storage credentials, omit the
-Secret document. Creating or changing that Secret needs separate host permissions.
+Save the example as `s-joe.yaml`. Replace the example names and credential
+placeholders. The [input storage Secret](installation.md#6-supply-storage-credentials)
+must have the same name as the Datalab. It goes in `storage.secretNamespace`
+(`datalab` here), or in the claim namespace if that setting is absent.
+If the platform already provides `datalab/s-joe`, omit the Secret document.
+Creating or changing it requires separate host permissions.
 
 ```yaml
 apiVersion: v1
@@ -43,11 +44,7 @@ spec:
   users: [joe]
 ```
 
-This example uses the platform's default service settings. It requests no
-virtual cluster, database, or named volume. Add those resources in the
-following guides, or follow [Run your first workload](../tutorials/first-workload.md).
-
-Apply it and check readiness:
+Apply the manifest through the host API and check readiness.
 
 ```bash
 kubectl apply -f s-joe.yaml
@@ -58,15 +55,15 @@ kubectl get datalab s-joe -n workspace
 `Ready=True` means the requested resources are ready. If it stays false, see
 [Check provisioning](usage_concepts.md#check-provisioning).
 
-The data browser is enabled by default. With public exposure configured and
-`ingress.domain: lab.acme.com`, open `https://s-joe.lab.acme.com` from the user's
-network and sign in as `joe`. Open the workspace bucket and download a test
-file. See [Verify service access](usage_concepts.md#verify-service-access) to
+With public exposure configured and `ingress.domain: lab.acme.com`, open
+`https://s-joe.lab.acme.com` from the user's network and sign in as `joe`.
+Open the workspace bucket and download a test file.
+See [Verify service access](usage_concepts.md#verify-service-access) to
 check the S3 endpoint, and [Data and sharing](usage_concepts.md#data-and-sharing)
 to disable the browser or keep it internal.
-Then add [virtual clusters](vcluster.md) or [managed services](usage_concepts.md).
 
-The other guides show partial `spec` blocks. Merge them into this Datalab's
-manifest, keep the existing stores, volumes, and virtual clusters, then run
-`kubectl apply -f s-joe.yaml` again. Use the host cluster for Datalab changes
-and a [virtual cluster profile](vcluster-access.md#download-a-profile) for application commands.
+Add [virtual clusters](vcluster.md), [managed stores](usage_concepts.md), or
+[named volumes](volumes.md) as needed. Merge the guides' partial `spec`
+blocks into your manifest, keep all existing resources, then run
+`kubectl apply -f s-joe.yaml` again on the host. For application commands,
+use a [virtual cluster profile](vcluster-access.md).

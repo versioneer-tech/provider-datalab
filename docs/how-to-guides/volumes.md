@@ -93,18 +93,9 @@ Each named volume can have one binding. PVC targets must be unique within each
 virtual cluster. The host needs Kubernetes 1.36 or later with
 [mutating admission support](vcluster.md#host-requirements).
 
-Save the [mount Pod example](https://github.com/versioneer-tech/provider-datalab/blob/main/examples/volume-pod.yaml)
-as `volume-pod.yaml`. Apply the updated Datalab and
-[download the virtual profile](vcluster-access.md#human-access) before running these commands:
-
-```bash
-kubectl --kubeconfig ./s-joe-vc0.kubeconfig apply -f volume-pod.yaml
-kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo \
-  wait pod/volume-demo --for=condition=Ready --timeout=5m
-kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo exec volume-demo -- \
-  sh -c 'printf "saved\n" > /data/message'
-kubectl --kubeconfig ./s-joe-vc0.kubeconfig -n demo exec volume-demo -- cat /data/message
-```
+Apply the updated Datalab and [sign in to the virtual cluster](vcluster-access.md#human-access).
+To test the binding, follow [steps 4 and 5 of Joe's first workload](../tutorials/first-workload.md#4-write-a-file).
+Save `vienna-rgb.tif` on the volume and check that a replacement Pod can read it.
 
 Application installation and file access need only virtual cluster credentials.
 For a Datalab with a bound volume, see the

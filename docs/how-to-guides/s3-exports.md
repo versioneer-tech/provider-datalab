@@ -61,9 +61,10 @@ spec:
 Merge the export into the existing Datalab manifest and apply it through the
 host API.
 
-The client reads `s3://vienna/scene.tif`. The gateway retrieves
-`s3://s-joe-bucket/s2-l2a/2026/vienna/scene.tif` with the workspace's storage
-credentials. The physical prefix does not appear in the client's object key.
+Joe uploads the image from [his first workload](../tutorials/first-workload.md)
+to `s3://s-joe-bucket/s2-l2a/2026/vienna/vienna-rgb.tif`.
+John reads `s3://vienna/vienna-rgb.tif`. The gateway adds the physical prefix
+and uses the workspace's storage credentials to retrieve the image.
 
 Set optional `catalogName` to the relative path of a Parquet catalog inside the
 export source, such as `catalog.parquet` or `catalogs/imagery.parquet`. Omit it
@@ -319,10 +320,10 @@ export AWS_SESSION_TOKEN
 aws s3 ls s3://vienna/
 ```
 
-Read a known object, such as `scene.tif`, to check the data path:
+Download Joe's image to an empty directory to check the data path.
 
 ```bash
-aws s3 cp s3://vienna/scene.tif ./scene.tif
+aws s3 cp s3://vienna/vienna-rgb.tif ./vienna-rgb.tif
 ```
 
 Use an object that exists under the declared source prefix. The downloaded

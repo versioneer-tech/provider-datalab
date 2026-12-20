@@ -1,12 +1,14 @@
 # Install Provider Datalab
 
-Install Provider Datalab as a Crossplane Configuration package. On a prepared
-platform, apply the package below. For a new platform, complete the
-[platform setup](#prepare-the-platform) first.
+Platform operators install Provider Datalab as a Crossplane Configuration
+package on the host cluster.
+If the platform already supports Datalabs, [create a workspace](create-workspace.md)
+or [connect to a virtual cluster](vcluster-access.md).
 
 ## Quick install
 
-Use this path when the platform already provides:
+Use the quick install when the host cluster meets all the following
+requirements. Otherwise, start with [Prepare the platform](#prepare-the-platform).
 
 - A [supported Kubernetes cluster](#prerequisites) with a CNI that enforces
   NetworkPolicy.
@@ -18,8 +20,8 @@ Use this path when the platform already provides:
   and storage settings, plus [service routes](#service-addresses) and any
   [controllers](#optional-configuration) required by the services you enable.
 
-Select the host kubeconfig and context for kubectl. Save this resource as
-`configuration.yaml`:
+Select the host kubeconfig and context for kubectl. Save the following
+resource as `configuration.yaml`.
 
 ```yaml
 apiVersion: pkg.crossplane.io/v1

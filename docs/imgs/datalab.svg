@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 342" width="640" height="342"
+     role="img" aria-labelledby="title description" font-family="Arial, Liberation Sans, sans-serif" font-size="20" fill="#213249">
+  <title id="title">Joe’s team workspace</title>
+  <desc id="description">The platform operator supplies identity, networking and storage.
+    The workspace owner declares members and resources in Datalab s-joe.
+    The team can replace either virtual cluster and keep its declared volumes and stores.
+    John can read the vienna export from object storage without joining the team.</desc>
+  <rect width="640" height="342" rx="8" fill="white"/>
+  <g text-anchor="middle">
+    <text x="164" y="23" font-weight="bold">Platform operator</text>
+    <text x="164" y="47">Identity, network, storage</text>
+    <text x="476" y="23" font-weight="bold">Workspace owner</text>
+    <text x="476" y="47">Members and resources</text>
+  </g>
+  <path d="M164 57v25m-6-6 6 6 6-6M476 57v25m-6-6 6 6 6-6"
+        fill="none" stroke="#51647b" stroke-width="2"/>
+
+  <rect x="4" y="85" width="632" height="196" rx="12" fill="white" stroke="#51647b" stroke-width="2"/>
+  <text x="320" y="117" text-anchor="middle" font-weight="bold" font-size="23">Team Datalab · s-joe</text>
+  <g transform="translate(18 132)">
+    <rect width="294" height="135" rx="7" fill="#edf3ff"/>
+    <text x="18" y="31" font-size="21" font-weight="bold" fill="#244da0">Replaceable clusters</text>
+    <g fill="none" stroke="#355eae" stroke-width="2" stroke-linejoin="round">
+      <path d="M30 50l12 6v14l-12 6-12-6V56zM18 56l12 6 12-6M30 62v14"/>
+      <path d="M30 93l12 6v14l-12 6-12-6V99zM18 99l12 6 12-6M30 105v14"/>
+    </g>
+    <text x="55" y="70"><tspan font-weight="bold">vc0</tspan> · Processing</text>
+    <text x="55" y="113"><tspan font-weight="bold">vc1</tspan> · Experiments</text>
+  </g>
+  <g transform="translate(328 132)">
+    <rect width="294" height="135" rx="7" fill="#e6f6f1"/>
+    <text x="18" y="31" font-size="21" font-weight="bold" fill="#006451">Persistent resources</text>
+    <g fill="none" stroke="#0a7967" stroke-width="2" stroke-linejoin="round">
+      <path d="M18 54l12-6 12 6-12 6zM18 60l12 6 12-6"/>
+      <ellipse cx="30" cy="79" rx="10" ry="3.5"/>
+      <path d="M20 79v13a10 3.5 0 0 0 20 0V79M20 85a10 3.5 0 0 0 20 0"/>
+      <ellipse cx="30" cy="108" rx="11" ry="3.5"/>
+      <path d="M19 108l3 14q8 4 16 0l3-14"/>
+    </g>
+    <text x="55" y="64">Named volumes</text>
+    <text x="55" y="92">PostgreSQL, Valkey</text>
+    <text x="55" y="120">Object storage access</text>
+  </g>
+
+  <path d="M358 263v43q0 10-10 10H275m7-7-7 7 7 7" fill="none" stroke="#0a7967" stroke-width="2.5"/>
+  <text x="377" y="322" fill="#006451">Read-only export · vienna</text>
+  <circle cx="23" cy="308" r="6" fill="none" stroke="#51647b" stroke-width="2"/>
+  <path d="M12 328v-3a11 8 0 0 1 22 0v3" fill="none" stroke="#51647b" stroke-width="2"/>
+  <text x="45" y="322">John · external reader</text>
+</svg>

@@ -1,46 +1,68 @@
 # Provider Datalab
 
-Provider Datalab gives teams a Kubernetes workspace with identity, networking,
-and storage configured by the platform. Application owners can deploy their
-own software and controllers through their virtual cluster's Kubernetes API.
+A team defines its Kubernetes workspace in one `Datalab` resource. Joe's team
+processes satellite images of Vienna in one virtual cluster and tests a new
+pipeline in another. They can replace either cluster and keep the named
+volumes and PostgreSQL database declared in the workspace.
 
-A virtual machine provides an operating system to work with; a hosted
-JupyterLab session provides a prepared application environment. Provider
-Datalab exposes Kubernetes as the application interface, while the platform
-operator manages the shared infrastructure.
+[![Joe's Datalab keeps volumes and databases separate from two replaceable virtual clusters. John reads only the Vienna export from object storage.](imgs/datalab.svg)](imgs/datalab.svg)
 
-A workspace can include virtual Kubernetes clusters, persistent volumes,
-PostgreSQL, Valkey, a data browser, and an OCI registry.
+Each virtual cluster has its own Kubernetes API for applications and
+controllers. The [Datalab](overview.md) defines the team's network and trust
+boundary. Every member can administer all its virtual clusters. Use separate
+Datalabs for separate trust groups.
 
-For self-service, workspace owners request these resources through a `Datalab`
-resource, using host API access or a GitOps workflow authorized by the platform.
-The platform operator manages shared settings through `EnvironmentConfig`.
-Named volumes and managed databases live outside the application's virtual
-cluster and can remain when that cluster is removed. See [Volumes](how-to-guides/volumes.md)
-and [Managed services](how-to-guides/usage_concepts.md) for deletion and
-backup behavior.
+John needs the team's latest image of Vienna. Joe uploads `vienna-rgb.tif` to
+object storage. A [read-only export](how-to-guides/s3-exports.md) lets John
+download the image without joining the team or receiving its storage credentials.
 
-**Set up the platform:** Read [How a Datalab fits together](overview.md), then
-follow [Installation](how-to-guides/installation.md).
+## Where to start
 
-**Use an existing workspace:** Follow
-[virtual cluster access](how-to-guides/vcluster-access.md) for profile downloads
-and authentication. Continue with
-[Connect applications to workspace services](how-to-guides/additional_services.md).
+- **Platform operators** [install Provider Datalab](how-to-guides/installation.md)
+  as a Crossplane Configuration package on the host cluster.
+- **Workspace owners** [create a Datalab](how-to-guides/create-workspace.md)
+  through the host API or an authorized GitOps workflow.
+- **Team members** can [browse files](how-to-guides/usage_concepts.md#data-and-sharing)
+  or [connect to a virtual cluster](how-to-guides/vcluster-access.md) if the workspace has one.
+
+## A volume that outlives its cluster
+
+In this excerpt from [Joe's first workload](tutorials/first-workload.md#1-declare-the-workspace-through-the-host-api),
+`spec.volumes` declares the workspace volume `demo`. The binding under `vc0`
+lets a Pod in that cluster mount it.
+
+```yaml
+spec:
+  users: [joe]
+  volumes:
+    demo:
+      storage: 2Gi
+  vclusters:
+    vc0:
+      volumeBindings:
+      - name: demo
+        target: {namespace: demo, name: demo}
+```
+
+If Joe removes `vc0` and keeps `spec.volumes.demo`, he can
+[bind the same volume](how-to-guides/volumes.md#bind-to-a-virtual-cluster)
+to a new cluster. Volumes that applications create themselves have a
+[separate lifecycle](overview.md#resource-lifecycle).
+
+## Workspace tasks and reference
 
 | What you want to do | Start here |
 | --- | --- |
-| Set up the platform | [Installation](how-to-guides/installation.md) |
-| Create your first workspace | [Create a workspace](how-to-guides/create-workspace.md) |
 | Configure virtual clusters | [Virtual cluster setup](how-to-guides/vcluster.md) |
-| Run Kubernetes workloads | [Run your first workload](tutorials/first-workload.md) |
+| Save a satellite image and read it from a replacement Pod | [Run your first workload](tutorials/first-workload.md) |
 | Add databases and data services | [Managed services](how-to-guides/usage_concepts.md) |
 | Use persistent storage and backups | [Volumes](how-to-guides/volumes.md) |
-| Connect an application to a database or service | [Connections](how-to-guides/connections.md) |
+| Give an application access to a service | [Secret bindings](how-to-guides/connections.md#bind-a-connection) and [application examples](how-to-guides/additional_services.md) |
 | Share files, a STAC catalog, or S3 data | [S3 exports](how-to-guides/s3-exports.md) |
 | Set up login or token exchange | [Authentication](how-to-guides/authentication.md) |
 | Find resource fields and status | [API reference](reference-guides/api.md) |
 | Look up shared platform settings | [EnvironmentConfig reference](reference-guides/environmentconfig.md) |
+| Troubleshoot provisioning or access | [Check provisioning](how-to-guides/usage_concepts.md#check-provisioning) |
 
 Platform operators should also read the
 [security boundaries](https://github.com/versioneer-tech/provider-datalab/blob/main/SECURITY.md#deployment-boundary).

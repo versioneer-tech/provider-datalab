@@ -4,11 +4,18 @@
 [![Package version](https://img.shields.io/github/v/tag/versioneer-tech/provider-datalab?include_prereleases&sort=semver&label=package)](https://github.com/versioneer-tech/provider-datalab/pkgs/container/provider-datalab)
 [![License](https://img.shields.io/github/license/versioneer-tech/provider-datalab)](LICENSE)
 
-Provider Datalab supports self-service team workspaces on Kubernetes. A `Datalab` resource
-declares users, virtual clusters, persistent volumes, and data services.
-Crossplane creates them with the platform's identity, network, and storage settings.
-Workspace owners can manage this resource when the platform grants them access.
-The platform operator manages the host cluster and shared services.
+Provider Datalab gives teams a Kubernetes workspace. Teams can install their
+own applications and controllers through a virtual cluster's Kubernetes API.
+They can replace the cluster and keep the named volumes and managed databases
+declared in their `Datalab` resource.
+
+The workspace owner selects members and requests resources. Crossplane sets
+up the workspace using the platform operator's identity, network, and storage
+settings. Each Datalab is a [trust boundary](docs/overview.md#membership-and-access)
+for one team. A [read-only export](docs/how-to-guides/s3-exports.md) lets
+others read selected data without joining the team.
+
+![A team can replace its virtual clusters independently of its data and share selected objects with an external reader.](docs/imgs/datalab.svg)
 
 > [!NOTE]
 > The `main` branch uses `versioneer.at/v1`.
@@ -17,14 +24,17 @@ The platform operator manages the host cluster and shared services.
 
 ## Documentation
 
-Use the [documentation site](https://provider-datalab.versioneer.at/).
-Select your installed package version in the documentation site's version menu.
-The [overview](docs/overview.md) explains the host and virtual clusters and their
-Kubernetes APIs.
-Platform operators start with [Installation](docs/how-to-guides/installation.md).
-For application access, use [Access a virtual cluster](docs/how-to-guides/vcluster-access.md)
-and [Run your first workload](docs/tutorials/first-workload.md).
-Use the [API reference](docs/reference-guides/api.md) to look up resource fields.
+Select your installed package version on the
+[documentation site](https://provider-datalab.versioneer.at/).
+
+- [How a Datalab fits together](docs/overview.md) explains the two Kubernetes
+  APIs and what persists when you remove a cluster.
+- [Installation](docs/how-to-guides/installation.md) prepares the host platform.
+- [Run your first workload](docs/tutorials/first-workload.md) shows how to save
+  a satellite image on a workspace volume and read it from a replacement Pod.
+  If you have a virtual cluster, start with
+  [virtual cluster access](docs/how-to-guides/vcluster-access.md).
+- The [API reference](docs/reference-guides/api.md) lists resource fields and status.
 
 <a id="get-started"></a>
 <a id="cluster-prerequisites"></a>

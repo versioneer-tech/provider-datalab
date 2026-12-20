@@ -1,10 +1,15 @@
 # Access a virtual cluster
 
-You need a connection profile and a supported authentication method. The
-profile supplies the API endpoint, CA settings, and credential helper. Your
-token supplies the identity and roles used for authorization. Start with a ready
-[virtual cluster](vcluster.md); this guide downloads its generated connection
-files and uses them to connect.
+To run kubectl against a [virtual cluster](vcluster.md), use its kubeconfig
+and your own login or token. The kubeconfig supplies the API endpoint, CA
+settings, and a Python 3 credential helper.
+
+| What you have | Where to start |
+| --- | --- |
+| A device login kubeconfig and the Datalab OAuth client secret | [Sign in with your browser](#3-start-kubectl-and-approve-the-device-login). |
+| A kubeconfig and a short-lived access token from another service | [Use the delegated token](#3-set-the-token-file-and-run-kubectl). |
+| Host permission to read the Datalab and its connection Secrets | [Download a profile](#download-a-profile) for a ready cluster. |
+| An automated workload using the Datalab service account | [Request a machine token](#machine-access) for the selected profile. |
 
 <a id="api-access"></a>
 
@@ -17,14 +22,6 @@ https://s-joe.lab.acme.com/.vc0
 The Gateway removes `/.vc0` and forwards to that instance with backend TLS
 validation. Workload Ingress and Gateway synchronization is disabled; use
 Kubernetes port forwarding to reach a workload Service.
-
-Choose the access method that matches your caller:
-
-| Caller | Method |
-| --- | --- |
-| A person using kubectl | [Device login](#human-access); the helper can refresh the login. |
-| A person receiving limited access from another service | [Delegated access](#delegated-access) with a short-lived token file. |
-| An automated workload | [Machine access](#machine-access) with an explicitly assigned instance role. |
 
 ## Roles and profiles
 
@@ -57,16 +54,12 @@ Connection names use `vclusters.<instance>.<group>`. Profile Secrets use
 with a hash. These are connection and Secret names; roles in tokens use
 `vclusters_<instance>_<group>`.
 
-`ready: true` reports runtime, routing, identity, and RBAC readiness. The
-kubeconfig includes a Python 3 credential helper; no separate installation
-is needed. Additional profiles read a caller token file. The built-in
-`cluster-admin` profile can also log in a user through the device flow.
-Caller roles determine access in both cases.
+`ready: true` reports runtime, routing, identity, and RBAC readiness.
 
-The following cases use Datalab `s-joe`, instance `vc0`, and the additional
-`namespace-demo` profile from the [configuration example](vcluster.md). Use Bash with `kubectl`,
-`jq`, `base64`, and Python 3 installed. Set the host context used to read
-Datalab metadata and download Secrets:
+The examples use Datalab `s-joe` and virtual cluster `vc0`. Delegated access
+uses the `namespace-demo` profile from the [configuration example](vcluster.md).
+Use Bash with `kubectl`, `jq`, and `base64`. Replace `your-host-context` with
+a context that permits reading the Datalab and the required Secrets.
 
 ```bash
 set -euo pipefail
@@ -74,20 +67,14 @@ umask 077
 host_context=your-host-context
 ```
 
-Replace `your-host-context` with a host context that permits reading the
-Datalab and the Secrets needed by your selected method. Download commands use
-that context explicitly. Commands with `--kubeconfig` connect to the virtual
-cluster.
-
-If you are preparing access for Joe and he has no host access, run the download
-steps yourself. Transfer the files listed below through your platform's
-credential process. Joe then runs the local steps with those files and his
-own login or delegated token; he needs no host credentials.
+If Joe has no host access, download the profile for him. Send the files
+through your platform's credential process. Joe uses kubectl and Python 3
+on his own machine. Commands with `--kubeconfig` connect to the virtual cluster.
 
 | Case | Local kubeconfig file | Credential supplied by the caller |
 | --- | --- | --- |
-| Human device login | `s-joe-vc0.kubeconfig` | Datalab OAuth client secret; browser login identifies the user |
-| Delegated access | `s-joe-vc0-namespace-demo.kubeconfig` | An exchanged user access token for the selected profile |
+| [Human device login](#human-access) | `s-joe-vc0.kubeconfig` | Datalab OAuth client secret and the user's browser login |
+| [Delegated access](#delegated-access) | `s-joe-vc0-namespace-demo.kubeconfig` | An exchanged user access token for the selected profile |
 
 ## Human access
 
@@ -95,9 +82,6 @@ Interactive login uses the helper in the built-in `cluster-admin` profile.
 It signs in as your Keycloak user; the token must contain the selected role.
 Additional downloaded profiles accept a supplied token file and cannot start
 device login. Step 4 selects an assigned namespace role through device login.
-
-Your Keycloak user needs the realm `offline_access` role, and the realm must
-permit [offline sessions](#human-login-lifetime). Check this before signing in.
 
 ### 1. Download the profile with device login
 
@@ -129,7 +113,6 @@ only its decoded client secret value in a private file. The helper does not
 read a Secret YAML document.
 
 ```bash
-unset DATALAB_ACCESS_TOKEN_FILE
 mkdir -p "$HOME/.config/datalab"
 chmod 700 "$HOME/.config/datalab"
 export DATALAB_CLIENT_SECRET_FILE="$HOME/.config/datalab/s-joe-client-secret"
@@ -146,26 +129,32 @@ kubectl --context "${host_context}" -n "${oauth_namespace}" \
 chmod 600 "$DATALAB_CLIENT_SECRET_FILE"
 ```
 
-You can instead obtain that value through the platform's credential process.
-If `DATALAB_CLIENT_SECRET_FILE` is unset, the helper uses a saved client secret
-or asks for it in an interactive terminal without showing the input. It saves
-a prompted secret after successful authentication. See [local credential storage](#login-lifetime-and-local-credential-storage)
-to disable this storage. A valid cached access token needs no secret.
-
 ### 3. Start kubectl and approve the device login
 
-For a user with `vclusters_vc0_cluster-admin`, run:
+Use kubectl and Python 3. Your Keycloak user needs the realm `offline_access`
+role, and the realm must permit [offline sessions](#human-login-lifetime).
+
+If you received the files from the platform, set `DATALAB_CLIENT_SECRET_FILE`
+to the path of the private file containing the client secret. Step 2 sets
+this for you if you downloaded it yourself. Without a file, the helper uses
+a saved secret or prompts for one without showing the input. It saves a
+prompted secret after successful login. See [local credential storage](#login-lifetime-and-local-credential-storage)
+to disable this storage. A valid cached access token needs no secret.
+
+Use the device login kubeconfig for `s-joe` and clear any delegated token
+file setting in this shell.
 
 ```bash
+unset DATALAB_ACCESS_TOKEN_FILE
 kubectl --kubeconfig ./s-joe-vc0.kubeconfig get namespaces
 kubectl --kubeconfig ./s-joe-vc0.kubeconfig auth can-i '*' '*' --all-namespaces
 ```
 
-On the first command, the helper prints a verification URL and a user code.
+On the first login, the helper prints a verification URL and a user code.
 Open the URL in a browser, enter the code, and sign in as your Keycloak user.
 The browser can run on another device. After approval, kubectl continues.
-The authorization check returns `yes` for a user whose token contains the
-built-in administrator role and whose binding is ready.
+The authorization check returns `yes` for a user whose token contains
+`vclusters_vc0_cluster-admin` and whose binding is ready.
 
 The profile requests `openid offline_access s-joe:vclusters_vc0_cluster-admin`,
 so its token selects only that permission role.

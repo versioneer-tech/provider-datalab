@@ -1,27 +1,24 @@
 # Authentication
 
-Each Datalab has one confidential Keycloak client with the same name. For
-example, the Datalab `s-joe` has a client named `s-joe` and its own service account.
-Use that client for browser login, CLI device login, machine access, and
-user-token exchange. A user login represents the person who signs in.
-Client credentials represent the Datalab service account. Token exchange
-keeps the user's identity and selects from that user's assigned roles.
-
-Configure the
-[identity prerequisites](installation.md#identity-prerequisites).
-
-Choose the flow for your task:
+A user login identifies the person who signs in. Token exchange keeps that
+identity and selects from the user's assigned roles. Client credentials
+identify the Datalab service account.
 
 | Task | Instructions |
 | --- | --- |
 | Sign in to the data browser | Open the published data browser address and follow its sign-in page. |
-| Use kubectl as yourself | [Virtual cluster device login](vcluster-access.md#human-access) |
+| Use kubectl as yourself | [Get a profile](vcluster-access.md#download-a-profile) or [sign in with a device login profile](vcluster-access.md#3-start-kubectl-and-approve-the-device-login) |
 | Give another caller a limited user token | [User-token exchange](#user-token-exchange), then [delegated access](vcluster-access.md#delegated-access) |
 | Connect an automated workload | [Machine access](vcluster-access.md#machine-access) |
 | Read a protected HTTP share or catalog | [HTTP export shares](s3-exports.md#read-a-protected-share) |
 | Read an S3 export | [S3 client access](s3-exports.md#read-an-export) |
 
 ## Groups and roles
+
+Each Datalab has one confidential Keycloak client with the same name and
+its own service account. Browser login, device login, machine access, and
+token exchange use this client. The platform operator configures the
+[identity prerequisites](installation.md#identity-prerequisites).
 
 Users in `spec.users` must exist in the configured realm. The first user and
 users with `userOverrides.<user>.role: admin` belong to the administrator group.
