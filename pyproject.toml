@@ -10,7 +10,7 @@ dependencies = ["packaging>=26,<27", "PyYAML==6.0.4"]
 [dependency-groups]
 docs = [
   "mkdocs>=1.6,<2",
-  "mkdocs-material>=9.8.2,<10",
+  "mkdocs-material>=9.8.3,<10",
   "mike>=2,<3",
   "pymdown-extensions>=13.1.2,<14",
 ]
@@ -18,11 +18,11 @@ tools = [
   "pre-commit>=4,<5",
   "pre-commit-hooks==6.0.0",
   "pip-audit>=2.9,<3",
-  "ruff>=0.14,<1",
-  "rumdl>=0.4.0,<0.5",
+  "ruff>=0.17.8,<1",
+  "rumdl>=0.4.5,<0.5",
 ]
-test = ["boto3==1.44.20"]
-vcluster = ["psycopg[binary]==3.3.10"]
+test = ["boto3==1.45.10"]
+vcluster = ["psycopg[binary]==3.3.11"]
 
 [tool.uv]
 package = false
